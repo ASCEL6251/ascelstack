@@ -3,1234 +3,415 @@ export const prerender = false;
 
 import AdminLayout from '../../layouts/AdminLayout.astro';
 import { getAdminSession } from '../../lib/admin-auth';
-import { db, users, quotations, quotationHistory, activityLogs } from '../../db';
-import { sql, desc, eq, inArray, gte } from 'drizzle-orm';
+import { loadOverview } from '../../lib/server/overview';
 
-// Strict Server-Side Session Check before running queries
 const session = await getAdminSession(Astro);
-if (!session) {
-  return Astro.redirect('/admin/login');
-}
+if (!session) return Astro.redirect('/admin/login');
+Astro.response.headers.set('Cache-Control', 'private, no-store');
 
-// 1. Database Queries for Real Statistics with Safe Fallbacks
-let totalUsers = 0;
-let newUsers = 0;
-let totalQuotations = 0;
-let pendingQuotations = 0;
-let approvedQuotations = 0;
-let completedQuotations = 0;
-let paidQuotations = 0;
-let partiallyPaidQuotations = 0;
-let newInquiriesCount = 0;
-let totalRevenue = 0;
-let pipelineValue = 0;
-let recentQuotations: any[] = [];
-let recentHistory: any[] = [];
-
+let initial: Awaited<ReturnType<typeof loadOverview>> | null = null;
 try {
-  const usersCountResult = await db
-    .select({ totalUsers: sql<number>`count(*)::int` })
-    .from(users);
-  totalUsers = usersCountResult[0]?.totalUsers || 0;
-
-  const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-  const newUsersResult = await db
-    .select({ newUsers: sql<number>`count(*)::int` })
-    .from(users)
-    .where(gte(users.createdAt, thirtyDaysAgo));
-  newUsers = newUsersResult[0]?.newUsers || 0;
-
-  const totalQuotationsResult = await db
-    .select({ totalQuotations: sql<number>`count(*)::int` })
-    .from(quotations);
-  totalQuotations = totalQuotationsResult[0]?.totalQuotations || 0;
-
-  const pendingResult = await db
-    .select({ pendingQuotations: sql<number>`count(*)::int` })
-    .from(quotations)
-    .where(
-      inArray(quotations.quotationStatus, [
-        'New Inquiry',
-        'Under Review',
-        'Processing',
-        'Estimation in Progress',
-        'Quotation Prepared',
-        'Awaiting Customer Approval',
-      ])
-    );
-  pendingQuotations = pendingResult[0]?.pendingQuotations || 0;
-
-  const approvedResult = await db
-    .select({ approvedQuotations: sql<number>`count(*)::int` })
-    .from(quotations)
-    .where(eq(quotations.quotationStatus, 'Approved'));
-  approvedQuotations = approvedResult[0]?.approvedQuotations || 0;
-
-  const completedResult = await db
-    .select({ completedQuotations: sql<number>`count(*)::int` })
-    .from(quotations)
-    .where(eq(quotations.quotationStatus, 'Completed'));
-  completedQuotations = completedResult[0]?.completedQuotations || 0;
-
-  const paidResult = await db
-    .select({ paidQuotations: sql<number>`count(*)::int` })
-    .from(quotations)
-    .where(eq(quotations.paymentStatus, 'Payment Completed'));
-  paidQuotations = paidResult[0]?.paidQuotations || 0;
-
-  const partiallyPaidResult = await db
-    .select({ partiallyPaidQuotations: sql<number>`count(*)::int` })
-    .from(quotations)
-    .where(eq(quotations.paymentStatus, 'Partially Paid'));
-  partiallyPaidQuotations = partiallyPaidResult[0]?.partiallyPaidQuotations || 0;
-
-  const newInqResult = await db
-    .select({ newInquiriesCount: sql<number>`count(*)::int` })
-    .from(quotations)
-    .where(eq(quotations.quotationStatus, 'New Inquiry'));
-  newInquiriesCount = newInqResult[0]?.newInquiriesCount || 0;
-
-  const revenueResult = await db
-    .select({
-      totalRevenue: sql<number>`COALESCE(SUM(CASE WHEN ${quotations.paymentStatus} = 'Payment Completed' THEN ${quotations.finalQuotationAmount}::numeric ELSE 0 END), 0)::float`,
-      pipelineValue: sql<number>`COALESCE(SUM(COALESCE(${quotations.finalQuotationAmount}::numeric, ${quotations.initialEstimatedCost}::numeric, 0)), 0)::float`,
-    })
-    .from(quotations);
-  totalRevenue = revenueResult[0]?.totalRevenue || 0;
-  pipelineValue = revenueResult[0]?.pipelineValue || 0;
-
-  // 2. Fetch Recent Real Quotations & Inquiries from the database
-  // Ordered by latest update/creation so any status or payment update jumps to the top in real time!
-  recentQuotations = await db
-    .select({
-      id: quotations.id,
-      quotationNumber: quotations.quotationNumber,
-      projectTitle: quotations.projectTitle,
-      quotationStatus: quotations.quotationStatus,
-      paymentStatus: quotations.paymentStatus,
-      projectProgress: quotations.projectProgress,
-      finalQuotationAmount: quotations.finalQuotationAmount,
-      currency: quotations.currency,
-      createdAt: quotations.createdAt,
-      updatedAt: quotations.updatedAt,
-      customer: {
-        id: users.id,
-        fullName: users.fullName,
-        email: users.email,
-      },
-    })
-    .from(quotations)
-    .innerJoin(users, eq(quotations.userId, users.id))
-    .orderBy(desc(sql`COALESCE(${quotations.updatedAt}, ${quotations.createdAt})`))
-    .limit(8);
-
-  // 3. Fetch Recent Change History from the database
-  recentHistory = await db
-    .select({
-      id: quotationHistory.id,
-      quotationId: quotationHistory.quotationId,
-      fieldChanged: quotationHistory.fieldChanged,
-      previousValue: quotationHistory.previousValue,
-      newValue: quotationHistory.newValue,
-      description: quotationHistory.description,
-      adminEmail: quotationHistory.adminEmail,
-      createdAt: quotationHistory.createdAt,
-      quotationNumber: quotations.quotationNumber,
-    })
-    .from(quotationHistory)
-    .leftJoin(quotations, eq(quotationHistory.quotationId, quotations.id))
-    .orderBy(desc(quotationHistory.createdAt))
-    .limit(6);
-} catch (dbErr) {
-  console.warn('Non-fatal error loading admin dashboard metrics:', dbErr);
+  initial = await loadOverview();
+} catch {
+  console.error('Admin overview failed to load');
 }
-
-// Donut math for Big Circular Chart
-// Radius = 75, Circumference = 2 * PI * 75 = 471.24
-const CIRCUMFERENCE = 471.24;
-const totalQuotesCount = Math.max(1, totalQuotations);
-
-// Fractions of circle
-const paidLen = (paidQuotations / totalQuotesCount) * CIRCUMFERENCE;
-const approvedLen = (approvedQuotations / totalQuotesCount) * CIRCUMFERENCE;
-const pendingLen = (pendingQuotations / totalQuotesCount) * CIRCUMFERENCE;
-const otherLen = Math.max(0, CIRCUMFERENCE - (paidLen + approvedLen + pendingLen));
-
-// Offsets
-const paidOffset = 0;
-const approvedOffset = -(paidLen);
-const pendingOffset = -(paidLen + approvedLen);
-const otherOffset = -(paidLen + approvedLen + pendingLen);
-
-const healthRatePct = totalQuotations > 0 ? Math.round(((approvedQuotations + completedQuotations + paidQuotations) / (totalQuotations * 2 || 1)) * 100) : 0;
-const paidPct = totalQuotations > 0 ? Math.round((paidQuotations / totalQuotations) * 100) : 0;
-const pendingPct = totalQuotations > 0 ? Math.round((pendingQuotations / totalQuotations) * 100) : 0;
-const approvedPct = totalQuotations > 0 ? Math.round((approvedQuotations / totalQuotations) * 100) : 0;
+const firstName = (session.name || session.email).split(/[\s@]/)[0];
 ---
 
 <AdminLayout title="Overview" activeNav="overview" breadcrumbs={[{ label: 'Overview' }]} session={session}>
-  <!-- Dashboard Hero Welcome Card -->
-  <div class="dash-welcome-card">
-    <div class="welcome-copy">
-      <div class="welcome-tag-row">
-        <span class="eyebrow">Enterprise Control Plane</span>
-        <div class="live-pulse-badge" title="Live sync with the shared database">
-          <span class="buzzblink-dot"></span>
-          <span class="mono text-xs">REAL-TIME AUTO-SYNC</span>
-        </div>
-      </div>
-      <h1 class="display welcome-title">Ascelstack <em>Overview</em></h1>
-      <p class="welcome-desc">
-        Real-time pipeline monitoring, live quotation tracking, customer activity audit, and project progress oversight synchronised with the shared AscelStack database.
-      </p>
-    </div>
-    <div class="welcome-actions">
-      <a href="/admin/quotations" class="btn btn-primary">
-        <span>Manage Quotations</span>
-        <span class="arrow">→</span>
-      </a>
-      <a href="/admin/users" class="btn btn-ghost">
-        <span>Registered Users</span>
-        <span class="arrow">→</span>
-      </a>
-      <a href="/admin/logs" class="btn btn-ghost">
-        <span>Activity Trail</span>
-      </a>
-    </div>
-  </div>
-
-  <!-- 4 Compact Statistic Cards with Circular Indicators -->
-  <div class="metrics-grid">
-    <!-- Card 1: Total Registered Users -->
-    <div class="metric-card metric-card--total">
-      <div class="metric-top-row">
-        <div class="metric-meta">
-          <span class="mono metric-label">REGISTERED USERS</span>
-          <span class="metric-dot"></span>
-        </div>
-        <div class="circ-indicator" title="Total unique accounts">
-          <svg viewBox="0 0 36 36" class="circ-svg">
-            <path class="circ-bg" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"></path>
-            <path class="circ-fill circ-blue" stroke-dasharray="100, 100" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"></path>
-          </svg>
-          <span class="mono circ-val">100%</span>
-        </div>
-      </div>
-      <div class="metric-value" id="stat-total-users">{totalUsers}</div>
-      <span class="metric-hint">Deduplicated & Synced</span>
-    </div>
-
-    <!-- Card 2: Total Quotations -->
-    <div class="metric-card metric-card--completed">
-      <div class="metric-top-row">
-        <div class="metric-meta">
-          <span class="mono metric-label">TOTAL PIPELINES</span>
-          <span class="metric-dot dot-accent"></span>
-        </div>
-        <div class="circ-indicator" title="Total project scopes">
-          <svg viewBox="0 0 36 36" class="circ-svg">
-            <path class="circ-bg" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"></path>
-            <path class="circ-fill circ-accent" stroke-dasharray="100, 100" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"></path>
-          </svg>
-          <span class="mono circ-val">{totalQuotations}</span>
-        </div>
-      </div>
-      <div class="metric-value text-accent" id="stat-total-quotations">{totalQuotations}</div>
-      <span class="metric-hint">Client project scopes</span>
-    </div>
-
-    <!-- Card 3: Fully Paid & Verified Revenue -->
-    <div class="metric-card metric-card--paid">
-      <div class="metric-top-row">
-        <div class="metric-meta">
-          <span class="mono metric-label">FULLY PAID & APPROVED</span>
-          <span class="metric-dot dot-success"></span>
-        </div>
-        <div class="circ-indicator" title={`${paidPct}% of quotations fully paid`}>
-          <svg viewBox="0 0 36 36" class="circ-svg">
-            <path class="circ-bg" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"></path>
-            <path class="circ-fill circ-green" id="circ-fill-paid" stroke-dasharray={`${paidPct}, 100`} d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"></path>
-          </svg>
-          <span class="mono circ-val" id="circ-val-paid">{paidPct}%</span>
-        </div>
-      </div>
-      <div class="metric-value text-success" id="stat-paid-quotations">{paidQuotations}</div>
-      <span class="metric-hint" id="stat-revenue-hint">₹{totalRevenue.toLocaleString()} Verified</span>
-    </div>
-
-    <!-- Card 4: Pending Review / Action -->
-    <div class="metric-card metric-card--pending">
-      <div class="metric-top-row">
-        <div class="metric-meta">
-          <span class="mono metric-label">PENDING REVIEW</span>
-          <span class="metric-dot dot-warn"></span>
-        </div>
-        <div class="circ-indicator" title={`${pendingPct}% of quotations awaiting review or pricing`}>
-          <svg viewBox="0 0 36 36" class="circ-svg">
-            <path class="circ-bg" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"></path>
-            <path class="circ-fill circ-warn" id="circ-fill-pending" stroke-dasharray={`${pendingPct}, 100`} d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"></path>
-          </svg>
-          <span class="mono circ-val" id="circ-val-pending">{pendingPct}%</span>
-        </div>
-      </div>
-      <div class="metric-value text-warn" id="stat-pending-quotations">{pendingQuotations}</div>
-      <span class="metric-hint">Awaiting quote prep</span>
-    </div>
-  </div>
-
-  <!-- ============================================================== -->
-  <!-- BIG CIRCULAR VISUAL RADAR: Live Status & Fulfillment Ring -->
-  <!-- ============================================================== -->
-  <div class="card-panel radar-panel">
-    <div class="panel-header radar-header">
+  <div class="ov" data-ov>
+    <header class="ov-head">
       <div>
-        <div class="radar-tag-row">
-          <span class="eyebrow">Visual Telemetry</span>
-          <div class="buzzblink-badge">
-            <span class="buzzblink-dot"></span>
-            <span class="mono text-xs">BUZZBLINK TELEMETRY</span>
-          </div>
-        </div>
-        <h2 class="display h3 panel-title">Pipeline & Fulfillment Radar</h2>
-        <p class="panel-subtitle">
-          Instant high-contrast circular visualization of current project stages, payments, and approvals across all customer services
-        </p>
+        <p class="ov-eyebrow" data-ov-today></p>
+        <h1 class="ov-title"><span data-ov-greet>Hello</span>, <em>{firstName}</em></h1>
+        <p class="ov-sub">Here’s what needs you today across requests, enquiries and customers.</p>
       </div>
-
-      <div class="radar-quick-stats mono">
-        <span class="radar-stat-chip">
-          <span class="chip-dot chip-dot-paid"></span> Paid: <strong id="chip-paid-count">{paidQuotations}</strong>
-        </span>
-        <span class="radar-stat-chip">
-          <span class="chip-dot chip-dot-approved"></span> Approved: <strong id="chip-approved-count">{approvedQuotations}</strong>
-        </span>
-        <span class="radar-stat-chip">
-          <span class="chip-dot chip-dot-pending"></span> Pending: <strong id="chip-pending-count">{pendingQuotations}</strong>
-        </span>
+      <div class="ov-head-actions">
+        <span class="ov-live" data-ov-live><i></i><span>Live</span></span>
+        <a class="ov-btn ov-btn-ghost" href="/admin/inquiries">Enquiries</a>
+        <a class="ov-btn" href="/admin/quotations">Requests &amp; quotes →</a>
       </div>
-    </div>
+    </header>
 
-    <div class="radar-layout">
-      <!-- The Big Circular Ring Visualization -->
-      <div class="radar-circle-wrap">
-        <div class="radar-circle-container">
-          <svg viewBox="0 0 200 200" class="radar-svg" id="radar-svg-elem">
-            <!-- Background track -->
-            <circle cx="100" cy="100" r="75" class="radar-track-bg" />
+    {!initial && <p class="ov-error" role="alert">The overview could not be loaded just now. It will retry automatically.</p>}
 
-            <!-- Segment 1: Fully Paid (Emerald Green) -->
-            <circle
-              cx="100"
-              cy="100"
-              r="75"
-              class="radar-segment segment-paid"
-              id="seg-paid"
-              stroke-dasharray={`${paidLen} ${CIRCUMFERENCE}`}
-              stroke-dashoffset={paidOffset}
-            />
+    <section class="ov-kpis" data-ov-kpis aria-label="Key figures"></section>
 
-            <!-- Segment 2: Approved Workflows (Cyan/Teal) -->
-            <circle
-              cx="100"
-              cy="100"
-              r="75"
-              class="radar-segment segment-approved"
-              id="seg-approved"
-              stroke-dasharray={`${approvedLen} ${CIRCUMFERENCE}`}
-              stroke-dashoffset={approvedOffset}
-            />
-
-            <!-- Segment 3: In Review / Pending (Amber) -->
-            <circle
-              cx="100"
-              cy="100"
-              r="75"
-              class="radar-segment segment-pending"
-              id="seg-pending"
-              stroke-dasharray={`${pendingLen} ${CIRCUMFERENCE}`}
-              stroke-dashoffset={pendingOffset}
-            />
-
-            <!-- Segment 4: Other / New Inquiries (Indigo) -->
-            <circle
-              cx="100"
-              cy="100"
-              r="75"
-              class="radar-segment segment-other"
-              id="seg-other"
-              stroke-dasharray={`${otherLen} ${CIRCUMFERENCE}`}
-              stroke-dashoffset={otherOffset}
-            />
-          </svg>
-
-          <!-- Center Information with Buzzblink Pulse -->
-          <div class="radar-center-content">
-            <div class="center-pulse-wrap">
-              <span class="buzzblink-dot-large"></span>
-            </div>
-            <strong class="radar-center-pct" id="radar-center-pct">{paidPct}%</strong>
-            <span class="radar-center-label">PAID / COMPLETE</span>
-            <span class="radar-center-sub" id="radar-center-sub">₹{totalRevenue.toLocaleString()}</span>
-          </div>
+    <section class="ov-grid ov-grid-chart">
+      <article class="ov-card">
+        <div class="ov-card-head">
+          <div><h2>Last 30 days</h2><p class="ov-muted">New requests, website enquiries and sign-ups per day</p></div>
+          <ul class="ov-legend" data-ov-legend></ul>
         </div>
-      </div>
+        <div class="ov-chart" data-ov-chart></div>
+      </article>
+      <article class="ov-card">
+        <div class="ov-card-head"><div><h2>Request pipeline</h2><p class="ov-muted">Every request by its current stage</p></div></div>
+        <div data-ov-status></div>
+      </article>
+    </section>
 
-      <!-- Radar Legend & Metric Breakdown Cards -->
-      <div class="radar-legend-grid">
-        <!-- Legend Item 1: Fully Paid -->
-        <div class="radar-card card-paid">
-          <div class="radar-card-top">
-            <span class="radar-badge-dot dot-emerald"></span>
-            <span class="mono radar-card-cat">PAYMENT COMPLETED</span>
-          </div>
-          <div class="radar-card-body">
-            <span class="radar-card-num" id="radar-num-paid">{paidQuotations}</span>
-            <div class="radar-card-details">
-              <strong class="radar-card-val text-success">₹{totalRevenue.toLocaleString()}</strong>
-              <span class="mono text-xs text-muted">{paidPct}% of total orders</span>
-            </div>
-          </div>
-          <div class="radar-progress-mini">
-            <div class="progress-bar-fill fill-emerald" id="bar-paid" style={`width: ${paidPct}%;`}></div>
-          </div>
-        </div>
+    <section class="ov-grid ov-grid-half">
+      <article class="ov-card">
+        <div class="ov-card-head"><div><h2>Needs attention</h2><p class="ov-muted">New requests and enquiries nobody has picked up yet</p></div></div>
+        <div data-ov-attention></div>
+      </article>
+      <article class="ov-card">
+        <div class="ov-card-head"><div><h2>Newest customers</h2><p class="ov-muted">Latest sign-ups on the website</p></div><a class="ov-link" href="/admin/users">All users →</a></div>
+        <div data-ov-signups></div>
+      </article>
+    </section>
 
-        <!-- Legend Item 2: Approved Workflows -->
-        <div class="radar-card card-approved">
-          <div class="radar-card-top">
-            <span class="radar-badge-dot dot-cyan"></span>
-            <span class="mono radar-card-cat">APPROVED WORKFLOWS</span>
-          </div>
-          <div class="radar-card-body">
-            <span class="radar-card-num" id="radar-num-approved">{approvedQuotations}</span>
-            <div class="radar-card-details">
-              <strong class="radar-card-val text-accent">Active Delivery</strong>
-              <span class="mono text-xs text-muted">{approvedPct}% approved scopes</span>
-            </div>
-          </div>
-          <div class="radar-progress-mini">
-            <div class="progress-bar-fill fill-cyan" id="bar-approved" style={`width: ${approvedPct}%;`}></div>
-          </div>
-        </div>
+    <section class="ov-card">
+      <div class="ov-card-head"><div><h2>Recent requests</h2><p class="ov-muted">Most recently created or updated</p></div><a class="ov-link" href="/admin/quotations">Open requests →</a></div>
+      <div class="ov-table-wrap" data-ov-recent></div>
+    </section>
 
-        <!-- Legend Item 3: Under Review / Estimation -->
-        <div class="radar-card card-pending">
-          <div class="radar-card-top">
-            <span class="radar-badge-dot dot-amber"></span>
-            <span class="mono radar-card-cat">UNDER REVIEW</span>
-          </div>
-          <div class="radar-card-body">
-            <span class="radar-card-num" id="radar-num-pending">{pendingQuotations}</span>
-            <div class="radar-card-details">
-              <strong class="radar-card-val text-warn">Awaiting Preparation</strong>
-              <span class="mono text-xs text-muted">{pendingPct}% requiring action</span>
-            </div>
-          </div>
-          <div class="radar-progress-mini">
-            <div class="progress-bar-fill fill-amber" id="bar-pending" style={`width: ${pendingPct}%;`}></div>
-          </div>
-        </div>
-
-        <!-- Legend Item 4: New Customer Inquiries -->
-        <div class="radar-card card-inquiries">
-          <div class="radar-card-top">
-            <span class="radar-badge-dot dot-indigo"></span>
-            <span class="mono radar-card-cat">NEW INQUIRIES</span>
-          </div>
-          <div class="radar-card-body">
-            <span class="radar-card-num" id="radar-num-inquiries">{newInquiriesCount}</span>
-            <div class="radar-card-details">
-              <strong class="radar-card-val">Client Inbound</strong>
-              <span class="mono text-xs text-muted">Awaiting initial triage</span>
-            </div>
-          </div>
-          <div class="radar-progress-mini">
-            <div class="progress-bar-fill fill-indigo" id="bar-inquiries" style={`width: ${Math.round((newInquiriesCount / totalQuotesCount) * 100)}%;`}></div>
-          </div>
-        </div>
-      </div>
-    </div>
+    <section class="ov-grid ov-grid-half">
+      <article class="ov-card">
+        <div class="ov-card-head"><div><h2>Activity</h2><p class="ov-muted">Team and customer actions</p></div><a class="ov-link" href="/admin/logs">Full log →</a></div>
+        <div data-ov-activity></div>
+      </article>
+      <article class="ov-card ov-shortcuts">
+        <div class="ov-card-head"><div><h2>Shortcuts</h2><p class="ov-muted">Jump straight to common tasks</p></div></div>
+        <nav class="ov-quick">
+          <a href="/admin/quotations"><b>Review requests</b><small>Price, approve and track delivery</small></a>
+          <a href="/admin/inquiries"><b>Answer enquiries</b><small>Contact-form messages and replies</small></a>
+          <a href="/admin/users"><b>Manage users</b><small>Accounts, access and profiles</small></a>
+          <a href="/admin/pricing"><b>Update pricing</b><small>Service prices shown on the site</small></a>
+          <a href="/admin/agreements"><b>Agreements</b><small>Prepare and track signatures</small></a>
+          <a href="/admin/workspace"><b>Workspace</b><small>Leads, invoices and projects</small></a>
+        </nav>
+      </article>
+    </section>
   </div>
-
-  <!-- Two Column Content Grid -->
-  <div class="overview-columns">
-    <!-- Left Column: Recent Customer Inquiries & Quotations -->
-    <div class="card-panel">
-      <div class="panel-header">
-        <div>
-          <h2 class="panel-title display h3">Recent Quotations & Inquiries</h2>
-          <p class="panel-subtitle">Latest customer requirements and status updates</p>
-        </div>
-        <a href="/admin/quotations" class="text-link mono">View All ({totalQuotations}) →</a>
-      </div>
-
-      <div class="requests-table-wrap">
-        <table class="data-table" id="recent-quotes-table">
-          <thead>
-            <tr>
-              <th>Quotation Ref & Title</th>
-              <th>Customer</th>
-              <th>Quotation Status</th>
-              <th>Payment Status</th>
-              <th>Progress</th>
-              <th>Action</th>
-            </tr>
-          </thead>
-          <tbody id="recent-quotes-tbody">
-            {recentQuotations.length === 0 ? (
-              <tr>
-                <td colspan="6" class="text-center py-4 text-muted">No quotations recorded yet.</td>
-              </tr>
-            ) : (
-              recentQuotations.map((q) => (
-                <tr class="table-row-hover">
-                  <td>
-                    <strong class="table-proj-title">{q.projectTitle}</strong>
-                    <span class="mono table-code">{q.quotationNumber}</span>
-                  </td>
-                  <td>
-                    <div class="cust-cell">
-                      <a href={`/admin/users/${q.customer.id}`} class="cust-name-link" title="Open customer account">
-                        {q.customer.fullName || 'Ascelstack Customer'}
-                      </a>
-                      <span class="mono cust-email">{q.customer.email}</span>
-                    </div>
-                  </td>
-                  <td>
-                    <span class={`status-tag status-${q.quotationStatus.toLowerCase().replace(/\s+/g, '-')}`}>
-                      {q.quotationStatus}
-                    </span>
-                  </td>
-                  <td>
-                    <span class={`payment-pill payment-${q.paymentStatus.toLowerCase().replace(/\s+/g, '-')}`}>
-                      {q.paymentStatus}
-                    </span>
-                  </td>
-                  <td>
-                    <div class="progress-cell">
-                      <div class="mini-progress-bar">
-                        <div class="mini-progress-fill" style={`width: ${q.projectProgress}%;`}></div>
-                      </div>
-                      <span class="mono text-xs">{q.projectProgress}%</span>
-                    </div>
-                  </td>
-                  <td>
-                    <a href={`/admin/quotations/${q.id}`} class="btn-table-action" title="Open Quotation">
-                      Manage →
-                    </a>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-    <!-- Right Column: Recent Activity Logs -->
-    <div class="card-panel">
-      <div class="panel-header">
-        <div>
-          <h2 class="panel-title display h3">Recent Activity Trail</h2>
-          <p class="panel-subtitle">Audit log of quotation updates & administrative actions</p>
-        </div>
-        <a href="/admin/logs" class="text-link mono">Full Log →</a>
-      </div>
-
-      <div class="activity-feed" id="recent-activity-feed">
-        {recentHistory.length === 0 ? (
-          <p class="empty-subtext">No historical updates recorded yet. Modifications made to quotations will appear here.</p>
-        ) : (
-          recentHistory.map((act) => (
-            <div class="activity-item">
-              <div class="activity-bullet"></div>
-              <div class="activity-body">
-                <div class="activity-header">
-                  {act.quotationNumber && (
-                    <span class="mono activity-ref-pill">{act.quotationNumber}</span>
-                  )}
-                  <span class="mono activity-admin-email">{act.adminEmail}</span>
-                </div>
-                <p class="activity-desc">{act.description}</p>
-                <span class="mono activity-time">
-                  {new Date(act.createdAt).toLocaleDateString('en-IN', {
-                    month: 'short',
-                    day: 'numeric',
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  })}
-                </span>
-              </div>
-            </div>
-          ))
-        )}
-      </div>
-    </div>
-  </div>
-
-  <style is:global>
-    .welcome-tag-row {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-      margin-bottom: 0.4rem;
-      flex-wrap: wrap;
-    }
-    .live-pulse-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.4rem;
-      padding: 0.15rem 0.55rem;
-      border-radius: 999px;
-      background: rgba(16, 185, 129, 0.12);
-      border: 1px solid rgba(16, 185, 129, 0.3);
-      color: #065f46;
-      font-weight: 600;
-    }
-
-    /* Buzzblink Animation: Pulsing radar effect */
-    .buzzblink-dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: #10b981;
-      display: inline-block;
-      box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
-      animation: buzzblink 2s infinite cubic-bezier(0.66, 0, 0, 1);
-    }
-    .buzzblink-dot-large {
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-      background: #10b981;
-      display: inline-block;
-      box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.8);
-      animation: buzzblink 1.8s infinite cubic-bezier(0.66, 0, 0, 1);
-    }
-
-    @keyframes buzzblink {
-      0% {
-        transform: scale(0.95);
-        box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
-      }
-      70% {
-        transform: scale(1);
-        box-shadow: 0 0 0 8px rgba(16, 185, 129, 0);
-      }
-      100% {
-        transform: scale(0.95);
-        box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
-      }
-    }
-
-    .metric-top-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      width: 100%;
-    }
-    .circ-indicator {
-      width: 34px;
-      height: 34px;
-      position: relative;
-      display: grid;
-      place-items: center;
-    }
-    .circ-svg {
-      width: 100%;
-      height: 100%;
-      transform: rotate(-90deg);
-    }
-    .circ-bg {
-      fill: none;
-      stroke: var(--paper-sunk);
-      stroke-width: 3.8;
-    }
-    .circ-fill {
-      fill: none;
-      stroke-width: 3.8;
-      stroke-linecap: round;
-      transition: stroke-dasharray 0.6s ease;
-    }
-    .circ-blue { stroke: var(--ink); }
-    .circ-accent { stroke: var(--accent); }
-    .circ-green { stroke: #10b981; }
-    .circ-warn { stroke: #f59e0b; }
-    .circ-val {
-      position: absolute;
-      font-size: 0.58rem;
-      font-weight: 700;
-      color: var(--ink);
-    }
-
-    /* Radar Section Styling */
-    .radar-panel {
-      margin-bottom: 2rem;
-      background: var(--paper-raised);
-      border: 1px solid var(--line);
-      border-radius: var(--radius-l);
-      box-shadow: 0 12px 36px -16px rgba(20, 33, 48, 0.08);
-      padding: clamp(1.25rem, 3vw, 2rem);
-    }
-    .radar-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      margin-bottom: 1.5rem;
-      flex-wrap: wrap;
-      gap: 1rem;
-    }
-    .radar-tag-row {
-      display: flex;
-      align-items: center;
-      gap: 0.65rem;
-      margin-bottom: 0.25rem;
-    }
-    .buzzblink-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.35rem;
-      background: rgba(14, 165, 233, 0.1);
-      color: #0369a1;
-      padding: 0.15rem 0.5rem;
-      border-radius: 999px;
-      font-size: 0.68rem;
-      font-weight: 700;
-    }
-    .radar-quick-stats {
-      display: flex;
-      gap: 0.75rem;
-      flex-wrap: wrap;
-      align-items: center;
-    }
-    .radar-stat-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.35rem;
-      font-size: 0.75rem;
-      background: var(--paper-sunk);
-      padding: 0.25rem 0.65rem;
-      border-radius: 999px;
-      color: var(--text);
-    }
-    .chip-dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-    }
-    .chip-dot-paid { background: #10b981; }
-    .chip-dot-approved { background: #06b6d4; }
-    .chip-dot-pending { background: #f59e0b; }
-
-    /* Radar Main Layout */
-    .radar-layout {
-      display: grid;
-      grid-template-columns: 240px 1fr;
-      gap: 2rem;
-      align-items: center;
-    }
-    .radar-circle-wrap {
-      display: flex;
-      justify-content: center;
-      align-items: center;
-    }
-    .radar-circle-container {
-      width: 220px;
-      height: 220px;
-      position: relative;
-      display: grid;
-      place-items: center;
-    }
-    .radar-svg {
-      width: 100%;
-      height: 100%;
-      transform: rotate(-90deg);
-    }
-    .radar-track-bg {
-      fill: none;
-      stroke: var(--paper-sunk);
-      stroke-width: 14;
-    }
-    .radar-segment {
-      fill: none;
-      stroke-width: 14;
-      stroke-linecap: round;
-      transition: stroke-dasharray 0.75s cubic-bezier(0.4, 0, 0.2, 1), stroke-dashoffset 0.75s cubic-bezier(0.4, 0, 0.2, 1);
-    }
-    .segment-paid { stroke: #10b981; }
-    .segment-approved { stroke: #06b6d4; }
-    .segment-pending { stroke: #f59e0b; }
-    .segment-other { stroke: #6366f1; }
-
-    .radar-center-content {
-      position: absolute;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      pointer-events: none;
-    }
-    .center-pulse-wrap {
-      margin-bottom: 0.2rem;
-    }
-    .radar-center-pct {
-      font-size: 1.85rem;
-      font-family: var(--font-mono);
-      font-weight: 700;
-      color: var(--ink);
-      line-height: 1;
-    }
-    .radar-center-label {
-      font-size: 0.65rem;
-      font-family: var(--font-mono);
-      font-weight: 700;
-      color: var(--text-muted);
-      letter-spacing: 0.05em;
-      margin-top: 0.2rem;
-    }
-    .radar-center-sub {
-      font-size: 0.75rem;
-      font-family: var(--font-mono);
-      font-weight: 600;
-      color: #10b981;
-    }
-
-    /* Radar Legend Breakdown Cards */
-    .radar-legend-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-      gap: 1rem;
-    }
-    .radar-card {
-      background: var(--paper-sunk);
-      border: 1px solid var(--line);
-      border-radius: var(--radius);
-      padding: 1rem 1.15rem;
-      display: grid;
-      gap: 0.6rem;
-      transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
-    }
-    .radar-card:hover {
-      transform: translateY(-2px);
-      border-color: rgba(89, 128, 166, 0.35);
-      box-shadow: 0 6px 18px -8px rgba(29, 45, 61, 0.12);
-    }
-    .radar-card-top {
-      display: flex;
-      align-items: center;
-      gap: 0.45rem;
-    }
-    .radar-badge-dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-    }
-    .dot-emerald { background: #10b981; }
-    .dot-cyan { background: #06b6d4; }
-    .dot-amber { background: #f59e0b; }
-    .dot-indigo { background: #6366f1; }
-    .radar-card-cat {
-      font-size: 0.68rem;
-      font-weight: 700;
-      color: var(--text-muted);
-      letter-spacing: 0.04em;
-    }
-    .radar-card-body {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 0.5rem;
-    }
-    .radar-card-num {
-      font-size: 1.65rem;
-      font-family: var(--font-mono);
-      font-weight: 700;
-      color: var(--ink);
-      line-height: 1;
-    }
-    .radar-card-details {
-      display: grid;
-      text-align: right;
-      gap: 0.1rem;
-    }
-    .radar-card-val {
-      font-size: 0.88rem;
-    }
-    .radar-progress-mini {
-      height: 4px;
-      background: rgba(29, 45, 61, 0.08);
-      border-radius: 999px;
-      overflow: hidden;
-    }
-    .progress-bar-fill {
-      height: 100%;
-      border-radius: 999px;
-      transition: width 0.6s ease;
-    }
-    .fill-emerald { background: #10b981; }
-    .fill-cyan { background: #06b6d4; }
-    .fill-amber { background: #f59e0b; }
-    .fill-indigo { background: #6366f1; }
-
-    /* Tables & Common */
-    .table-proj-title {
-      display: block;
-      color: var(--ink);
-      font-size: 0.92rem;
-    }
-    .table-code {
-      display: block;
-      font-size: 0.72rem;
-      color: var(--text-muted);
-    }
-    .cust-cell {
-      display: grid;
-      gap: 0.1rem;
-    }
-    .cust-name-link {
-      font-size: 0.88rem;
-      font-weight: 600;
-      color: var(--ink);
-      text-decoration: none;
-    }
-    .cust-name-link:hover {
-      color: var(--accent);
-      text-decoration: underline;
-    }
-    .cust-email {
-      font-size: 0.72rem;
-      color: var(--text-muted);
-    }
-    .progress-cell {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-    }
-    .mini-progress-bar {
-      width: 48px;
-      height: 6px;
-      background: var(--paper-sunk);
-      border-radius: 999px;
-      overflow: hidden;
-    }
-    .mini-progress-fill {
-      height: 100%;
-      background: var(--accent);
-      border-radius: 999px;
-      transition: width 0.5s ease;
-    }
-    .btn-table-action {
-      display: inline-flex;
-      align-items: center;
-      font-size: 0.78rem;
-      font-weight: 600;
-      color: var(--accent);
-      padding: 0.3rem 0.65rem;
-      border-radius: 999px;
-      background: var(--paper-sunk);
-      text-decoration: none;
-      transition: all 0.2s;
-    }
-    .btn-table-action:hover {
-      background: var(--ink);
-      color: var(--paper);
-    }
-    .activity-header {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      margin-bottom: 0.2rem;
-      flex-wrap: wrap;
-    }
-    .activity-ref-pill {
-      font-size: 0.65rem;
-      background: var(--paper-sunk);
-      padding: 0.1rem 0.4rem;
-      border-radius: 4px;
-      color: var(--accent);
-    }
-    .activity-admin-email {
-      font-size: 0.68rem;
-      color: var(--text-muted);
-    }
-    .payment-pill {
-      display: inline-block;
-      padding: 0.2rem 0.55rem;
-      border-radius: 999px;
-      font-size: 0.7rem;
-      font-weight: 600;
-      font-family: var(--font-mono);
-      background: var(--paper-sunk);
-      color: var(--text-muted);
-    }
-    .payment-payment-completed {
-      background: #ecfdf5;
-      color: #065f46;
-      border: 1px solid #a7f3d0;
-    }
-    .payment-payment-pending {
-      background: #fffbeb;
-      color: #92400e;
-      border: 1px solid #fde68a;
-    }
-    .payment-partially-paid {
-      background: #f0fdfa;
-      color: #0f766e;
-      border: 1px solid #99f6e4;
-    }
-    .payment-not-required {
-      background: var(--paper-sunk);
-      color: var(--text-muted);
-    }
-
-    /* Mobile & Tablet Responsiveness for Overview */
-    @media (max-width: 900px) {
-      .radar-layout {
-        grid-template-columns: 1fr;
-        justify-items: center;
-      }
-      .radar-legend-grid {
-        width: 100%;
-        grid-template-columns: repeat(2, 1fr);
-      }
-    }
-
-    @media (max-width: 640px) {
-      .welcome-tag-row {
-        flex-direction: column;
-        align-items: flex-start;
-      }
-      .radar-header {
-        flex-direction: column;
-      }
-      .radar-quick-stats {
-        width: 100%;
-      }
-      .radar-legend-grid {
-        grid-template-columns: 1fr;
-      }
-      .overview-columns {
-        grid-template-columns: 1fr;
-      }
-    }
-  </style>
-
-  <!-- ============================================================== -->
-  <!-- REAL-TIME SYNC ENGINE: BroadcastChannel, SSE & Auto-Update -->
-  <!-- ============================================================== -->
-  <script>
-    const CIRCUMFERENCE = 471.24;
-    let isUpdating = false;
-
-    async function refreshOverview(silent = false) {
-      if (isUpdating) return;
-      isUpdating = true;
-
-      try {
-        const res = await fetch('/api/admin/stats', {
-          headers: { 'Cache-Control': 'no-cache' },
-          cache: 'no-store',
-        });
-
-        if (!res.ok) {
-          isUpdating = false;
-          return;
-        }
-
-        const data = await res.json();
-        const s = data.stats;
-
-        // 1. Update Top Metric Cards
-        const totalUsersEl = document.getElementById('stat-total-users');
-        const totalQuotesEl = document.getElementById('stat-total-quotations');
-        const paidQuotesEl = document.getElementById('stat-paid-quotations');
-        const pendingQuotesEl = document.getElementById('stat-pending-quotations');
-        const revenueHintEl = document.getElementById('stat-revenue-hint');
-
-        if (totalUsersEl) totalUsersEl.textContent = String(s.totalUsers);
-        if (totalQuotesEl) totalQuotesEl.textContent = String(s.totalQuotations);
-        if (paidQuotesEl) paidQuotesEl.textContent = String(s.paidQuotations || 0);
-        if (pendingQuotesEl) pendingQuotesEl.textContent = String(s.pendingQuotations);
-        if (revenueHintEl) revenueHintEl.textContent = `₹${(s.totalRevenue || 0).toLocaleString()} Verified`;
-
-        // Circular indicators in top cards
-        const circFillPaid = document.getElementById('circ-fill-paid');
-        const circValPaid = document.getElementById('circ-val-paid');
-        const circFillPending = document.getElementById('circ-fill-pending');
-        const circValPending = document.getElementById('circ-val-pending');
-
-        const totalQ = Math.max(1, s.totalQuotations);
-        const paidPct = Math.round(((s.paidQuotations || 0) / totalQ) * 100);
-        const pendingPct = Math.round((s.pendingQuotations / totalQ) * 100);
-        const approvedPct = Math.round(((s.approvedQuotations || 0) / totalQ) * 100);
-        const newInqCount = s.newInquiriesCount || 0;
-
-        if (circFillPaid) circFillPaid.setAttribute('stroke-dasharray', `${paidPct}, 100`);
-        if (circValPaid) circValPaid.textContent = `${paidPct}%`;
-        if (circFillPending) circFillPending.setAttribute('stroke-dasharray', `${pendingPct}, 100`);
-        if (circValPending) circValPending.textContent = `${pendingPct}%`;
-
-        // 2. Update Big Radar SVG Donut Arcs & Calculations
-        const paidLen = ((s.paidQuotations || 0) / totalQ) * CIRCUMFERENCE;
-        const approvedLen = ((s.approvedQuotations || 0) / totalQ) * CIRCUMFERENCE;
-        const pendingLen = (s.pendingQuotations / totalQ) * CIRCUMFERENCE;
-        const otherLen = Math.max(0, CIRCUMFERENCE - (paidLen + approvedLen + pendingLen));
-
-        const paidOffset = 0;
-        const approvedOffset = -paidLen;
-        const pendingOffset = -(paidLen + approvedLen);
-        const otherOffset = -(paidLen + approvedLen + pendingLen);
-
-        const segPaid = document.getElementById('seg-paid');
-        const segApproved = document.getElementById('seg-approved');
-        const segPending = document.getElementById('seg-pending');
-        const segOther = document.getElementById('seg-other');
-
-        if (segPaid) {
-          segPaid.setAttribute('stroke-dasharray', `${paidLen} ${CIRCUMFERENCE}`);
-          segPaid.setAttribute('stroke-dashoffset', String(paidOffset));
-        }
-        if (segApproved) {
-          segApproved.setAttribute('stroke-dasharray', `${approvedLen} ${CIRCUMFERENCE}`);
-          segApproved.setAttribute('stroke-dashoffset', String(approvedOffset));
-        }
-        if (segPending) {
-          segPending.setAttribute('stroke-dasharray', `${pendingLen} ${CIRCUMFERENCE}`);
-          segPending.setAttribute('stroke-dashoffset', String(pendingOffset));
-        }
-        if (segOther) {
-          segOther.setAttribute('stroke-dasharray', `${otherLen} ${CIRCUMFERENCE}`);
-          segOther.setAttribute('stroke-dashoffset', String(otherOffset));
-        }
-
-        // Radar center
-        const radarPctEl = document.getElementById('radar-center-pct');
-        const radarSubEl = document.getElementById('radar-center-sub');
-        if (radarPctEl) radarPctEl.textContent = `${paidPct}%`;
-        if (radarSubEl) radarSubEl.textContent = `₹${(s.totalRevenue || 0).toLocaleString()}`;
-
-        // Radar Chips & Legend
-        const chipPaid = document.getElementById('chip-paid-count');
-        const chipApproved = document.getElementById('chip-approved-count');
-        const chipPending = document.getElementById('chip-pending-count');
-        if (chipPaid) chipPaid.textContent = String(s.paidQuotations || 0);
-        if (chipApproved) chipApproved.textContent = String(s.approvedQuotations || 0);
-        if (chipPending) chipPending.textContent = String(s.pendingQuotations);
-
-        const numPaid = document.getElementById('radar-num-paid');
-        const numApproved = document.getElementById('radar-num-approved');
-        const numPending = document.getElementById('radar-num-pending');
-        const numInquiries = document.getElementById('radar-num-inquiries');
-        if (numPaid) numPaid.textContent = String(s.paidQuotations || 0);
-        if (numApproved) numApproved.textContent = String(s.approvedQuotations || 0);
-        if (numPending) numPending.textContent = String(s.pendingQuotations);
-        if (numInquiries) numInquiries.textContent = String(newInqCount);
-
-        const barPaid = document.getElementById('bar-paid');
-        const barApproved = document.getElementById('bar-approved');
-        const barPending = document.getElementById('bar-pending');
-        const barInquiries = document.getElementById('bar-inquiries');
-        if (barPaid) barPaid.style.width = `${paidPct}%`;
-        if (barApproved) barApproved.style.width = `${approvedPct}%`;
-        if (barPending) barPending.style.width = `${pendingPct}%`;
-        if (barInquiries) barInquiries.style.width = `${Math.round((newInqCount / totalQ) * 100)}%`;
-
-        // 3. Update Recent Quotations Table (Live Reactive Row Rendering)
-        if (Array.isArray(data.recentQuotations)) {
-          const tbody = document.getElementById('recent-quotes-tbody');
-          if (tbody) {
-            tbody.innerHTML = data.recentQuotations.map((q: any) => `
-              <tr class="table-row-hover">
-                <td>
-                  <strong class="table-proj-title">${escapeHtml(q.projectTitle)}</strong>
-                  <span class="mono table-code">${escapeHtml(q.quotationNumber)}</span>
-                </td>
-                <td>
-                  <div class="cust-cell">
-                    <a href="/admin/users/${q.customer.id}" class="cust-name-link" title="Open customer account">
-                      ${escapeHtml(q.customer.fullName || 'Ascelstack Customer')}
-                    </a>
-                    <span class="mono cust-email">${escapeHtml(q.customer.email)}</span>
-                  </div>
-                </td>
-                <td>
-                  <span class="status-tag status-${q.quotationStatus.toLowerCase().replace(/\\s+/g, '-')}">
-                    ${escapeHtml(q.quotationStatus)}
-                  </span>
-                </td>
-                <td>
-                  <span class="payment-pill payment-${q.paymentStatus.toLowerCase().replace(/\\s+/g, '-')}">
-                    ${escapeHtml(q.paymentStatus)}
-                  </span>
-                </td>
-                <td>
-                  <div class="progress-cell">
-                    <div class="mini-progress-bar">
-                      <div class="mini-progress-fill" style="width: ${q.projectProgress}%;"></div>
-                    </div>
-                    <span class="mono text-xs">${q.projectProgress}%</span>
-                  </div>
-                </td>
-                <td>
-                  <a href="/admin/quotations/${q.id}" class="btn-table-action" title="Open Quotation">
-                    Manage →
-                  </a>
-                </td>
-              </tr>
-            `).join('');
-          }
-        }
-
-        if (!silent) {
-          (window as any).showAdminToast?.('Dashboard synchronized with latest database changes', 'info');
-        }
-      } catch (err) {
-        // silent
-      } finally {
-        isUpdating = false;
-      }
-    }
-
-    function escapeHtml(str: string) {
-      if (!str) return '';
-      return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-    }
-
-    // 1. Cross-tab BroadcastChannel listener
-    try {
-      const bc = new BroadcastChannel('asc_admin_sync');
-      bc.onmessage = (event) => {
-        refreshOverview(false);
-      };
-    } catch (e) {}
-
-    // 2. Storage event for cross-tab sync
-    window.addEventListener('storage', (e) => {
-      if (e.key === 'asc_admin_sync_tick') {
-        refreshOverview(false);
-      }
-    });
-
-    // 3. Heartbeat event dispatched by AdminLayout
-    window.addEventListener('asc:db-sync', () => {
-      refreshOverview(true);
-    });
-
-    // 4. Back / Forward cache navigation: instantly sync fresh data
-    window.addEventListener('pageshow', (e) => {
-      refreshOverview(true);
-    });
-
-    // 5. Visibility change: when admin switches back to this tab, refresh
-    document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) {
-        refreshOverview(true);
-      }
-    });
-  </script>
+  <script id="ov-data" type="application/json" set:html={JSON.stringify(initial).replace(/</g, '\\u003c')}></script>
 </AdminLayout>
+
+<script>
+  type Ov = {
+    generatedAt: string; summary: Record<string, number>;
+    series: { day: string; requests: number; enquiries: number; signups: number }[];
+    statuses: { status: string; n: number }[];
+    attention: { kind: 'request' | 'enquiry'; id: string; ref: string; title: string; who: string; at: string | null; amount: number | null }[];
+    recent: { id: string; ref: string; title: string; status: string; payment: string; progress: number; amount: number | null; final: boolean; at: string | null; who: string; email: string }[];
+    signups: { id: string; name: string; email: string; avatar: string; role: string; at: string | null; requests: number }[];
+    activity: { kind: 'admin' | 'customer'; who: string; action: string; text: string; at: string | null }[];
+  };
+  const root = document.querySelector<HTMLElement>('[data-ov]')!;
+  const $ = (s: string) => root.querySelector<HTMLElement>(s)!;
+  let data: Ov | null = JSON.parse(document.getElementById('ov-data')!.textContent || 'null');
+
+  /** Safe element builder: text is always set as text, never parsed as HTML. */
+  function h(tag: string, props: Record<string, any> = {}, ...kids: any[]): HTMLElement {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(props)) {
+      if (v === undefined || v === null || v === false) continue;
+      if (k === 'class') el.className = v; else if (k === 'text') el.textContent = v; else el.setAttribute(k, String(v));
+    }
+    for (const kid of kids.flat()) if (kid !== null && kid !== undefined && kid !== false) el.append(kid);
+    return el;
+  }
+  const SVG = 'http://www.w3.org/2000/svg';
+  function s(tag: string, attrs: Record<string, any> = {}, ...kids: Element[]) {
+    const el = document.createElementNS(SVG, tag);
+    for (const [k, v] of Object.entries(attrs)) if (v !== undefined && v !== null) el.setAttribute(k, String(v));
+    el.append(...kids); return el;
+  }
+  const inr = (n: number) => '₹' + Math.round(n).toLocaleString('en-IN');
+  const compact = (n: number) => n >= 1e7 ? `₹${(n / 1e7).toFixed(1)}Cr` : n >= 1e5 ? `₹${(n / 1e5).toFixed(1)}L` : inr(n);
+  function ago(iso: string | null) {
+    if (!iso) return '';
+    const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+    if (m < 1) return 'just now'; if (m < 60) return `${m}m ago`;
+    const hr = Math.round(m / 60); if (hr < 24) return `${hr}h ago`;
+    const d = Math.round(hr / 24); if (d < 30) return `${d}d ago`;
+    return new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+  }
+  const tone = (st: string) => /Cancel|Reject/.test(st) ? 'bad' : /Completed|Payment Completed/.test(st) ? 'good' : /Approved|In Progress/.test(st) ? 'accent' : /Hold|Partially/.test(st) ? 'warn' : 'info';
+  const initials = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join('') || '?';
+
+  function delta(now: number, prev: number) {
+    if (!prev && !now) return null;
+    if (!prev) return { text: 'new this month', cls: 'up' };
+    const pct = Math.round(((now - prev) / prev) * 100);
+    return { text: `${pct >= 0 ? '+' : ''}${pct}% vs previous 30 days`, cls: pct >= 0 ? 'up' : 'down' };
+  }
+
+  function renderKpis(d: Ov) {
+    const m = d.summary;
+    const cards = [
+      { label: 'Open requests', value: String(m.open_requests), hint: `${m.new_requests} new · ${m.awaiting_customer} with customer`, href: '/admin/quotations', hot: m.new_requests > 0 },
+      { label: 'New enquiries', value: String(m.new_enquiries), hint: `${m.enquiries_30d} in the last 30 days`, href: '/admin/inquiries', hot: m.new_enquiries > 0 },
+      { label: 'Customers', value: String(m.users), hint: `+${m.users_30d} in the last 30 days`, href: '/admin/users', delta: delta(m.users_30d, m.users_prev_30d) },
+      { label: 'Open pipeline', value: compact(m.pipeline), hint: `${m.in_delivery} in delivery · ${m.completed} completed`, href: '/admin/quotations', title: inr(m.pipeline) },
+      { label: 'Payments received', value: compact(m.received), hint: m.part_paid ? `${compact(m.part_paid)} part-paid` : 'Fully paid quotations', href: '/admin/quotations', title: inr(m.received) },
+    ];
+    $('[data-ov-kpis]').replaceChildren(...cards.map((c) => h('a', { class: `ov-kpi${c.hot ? ' is-hot' : ''}`, href: c.href, title: c.title },
+      h('span', { class: 'ov-kpi-label', text: c.label }, c.hot ? h('i', { class: 'ov-dot', 'aria-label': 'needs attention' }) : null),
+      h('b', { text: c.value }),
+      h('small', { text: c.hint }),
+      c.delta ? h('span', { class: `ov-delta ${c.delta.cls}`, text: c.delta.text }) : null)));
+  }
+
+  const SERIES = [
+    { key: 'requests', label: 'Requests', cls: 'c1' },
+    { key: 'enquiries', label: 'Enquiries', cls: 'c2' },
+    { key: 'signups', label: 'Sign-ups', cls: 'c3' },
+  ] as const;
+  function renderChart(d: Ov) {
+    const totals = Object.fromEntries(SERIES.map((x) => [x.key, d.series.reduce((a, r) => a + r[x.key], 0)]));
+    $('[data-ov-legend]').replaceChildren(...SERIES.map((x) => h('li', {}, h('i', { class: x.cls }), `${x.label} `, h('b', { text: String(totals[x.key]) }))));
+    const W = 720, H = 220, P = { t: 12, r: 8, b: 26, l: 28 };
+    const n = d.series.length || 1;
+    const max = Math.max(4, ...d.series.map((r) => Math.max(r.requests + r.enquiries, r.signups)));
+    const step = Math.ceil(max / 4);
+    const top = step * 4;
+    const x = (i: number) => P.l + (i + 0.5) * ((W - P.l - P.r) / n);
+    const y = (v: number) => P.t + (H - P.t - P.b) * (1 - v / top);
+    const bw = Math.max(4, ((W - P.l - P.r) / n) * 0.58);
+    const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `Daily activity: ${totals.requests} requests, ${totals.enquiries} enquiries, ${totals.signups} sign-ups in 30 days` });
+    for (let v = 0; v <= top; v += step) {
+      svg.append(s('line', { x1: P.l, x2: W - P.r, y1: y(v), y2: y(v), class: v === 0 ? 'ov-axis' : 'ov-gridline' }));
+      const t = s('text', { x: P.l - 8, y: y(v) + 4, class: 'ov-tick', 'text-anchor': 'end' }); t.textContent = String(v); svg.append(t);
+    }
+    d.series.forEach((r, i) => {
+      const g = s('g', { class: 'ov-col' });
+      const title = s('title'); title.textContent = `${new Date(r.day).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}: ${r.requests} requests, ${r.enquiries} enquiries, ${r.signups} sign-ups`;
+      g.append(title, s('rect', { x: x(i) - ((W - P.l - P.r) / n) / 2, y: P.t, width: (W - P.l - P.r) / n, height: H - P.t - P.b, class: 'ov-hit' }));
+      if (r.requests) g.append(s('rect', { x: x(i) - bw / 2, y: y(r.requests), width: bw, height: y(0) - y(r.requests), rx: 2, class: 'c1' }));
+      if (r.enquiries) g.append(s('rect', { x: x(i) - bw / 2, y: y(r.requests + r.enquiries), width: bw, height: y(r.requests) - y(r.requests + r.enquiries), rx: 2, class: 'c2' }));
+      svg.append(g);
+      if ((n - 1 - i) % 7 === 0) {
+        const t = s('text', { x: x(i), y: H - 8, class: 'ov-tick', 'text-anchor': 'middle' });
+        t.textContent = new Date(r.day).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }); svg.append(t);
+      }
+    });
+    const pts = d.series.map((r, i) => `${x(i).toFixed(1)},${y(r.signups).toFixed(1)}`).join(' ');
+    svg.append(s('polyline', { points: pts, class: 'ov-line c3' }));
+    d.series.forEach((r, i) => { if (r.signups) svg.append(s('circle', { cx: x(i), cy: y(r.signups), r: 3, class: 'ov-pt c3' })); });
+    $('[data-ov-chart]').replaceChildren(svg);
+  }
+
+  function renderStatus(d: Ov) {
+    const total = d.statuses.reduce((a, r) => a + r.n, 0);
+    if (!total) { $('[data-ov-status]').replaceChildren(h('p', { class: 'ov-empty', text: 'No requests yet.' })); return; }
+    $('[data-ov-status]').replaceChildren(
+      h('div', { class: 'ov-total' }, h('b', { text: String(total) }), h('span', { text: 'requests in total' })),
+      h('ul', { class: 'ov-bars' }, ...d.statuses.map((r) => h('li', {},
+        h('div', { class: 'ov-bar-top' }, h('span', { text: r.status }), h('b', { text: `${r.n}` }), h('small', { text: `${Math.round((r.n / total) * 100)}%` })),
+        h('div', { class: 'ov-bar' }, h('i', { class: tone(r.status), style: `width:${Math.max(2, (r.n / total) * 100)}%` }))))));
+  }
+
+  function renderAttention(d: Ov) {
+    const box = $('[data-ov-attention]');
+    if (!d.attention.length) { box.replaceChildren(h('div', { class: 'ov-clear' }, h('b', { text: 'All caught up' }), h('span', { text: 'No new requests or enquiries are waiting.' }))); return; }
+    box.replaceChildren(h('ul', { class: 'ov-list' }, ...d.attention.map((a) => h('li', {},
+      h('a', { class: 'ov-row', href: a.kind === 'request' ? `/admin/quotations/${encodeURIComponent(a.id)}` : '/admin/inquiries' },
+        h('span', { class: `ov-tag ${a.kind}`, text: a.kind === 'request' ? 'Request' : 'Enquiry' }),
+        h('div', { class: 'ov-row-main' }, h('b', { text: a.title || a.ref }), h('small', { text: `${a.who} · ${a.ref}` })),
+        h('div', { class: 'ov-row-side' }, a.amount ? h('b', { text: inr(a.amount) }) : null, h('small', { text: ago(a.at) })))))));
+  }
+
+  function renderSignups(d: Ov) {
+    const box = $('[data-ov-signups]');
+    if (!d.signups.length) { box.replaceChildren(h('p', { class: 'ov-empty', text: 'No sign-ups yet.' })); return; }
+    box.replaceChildren(h('ul', { class: 'ov-list' }, ...d.signups.map((u) => h('li', {},
+      h('a', { class: 'ov-row', href: `/admin/users/${encodeURIComponent(u.id)}` },
+        u.avatar && /^https:\/\//.test(u.avatar) ? h('img', { class: 'ov-av', src: u.avatar, alt: '', width: 34, height: 34, loading: 'lazy', referrerpolicy: 'no-referrer' }) : h('span', { class: 'ov-av', text: initials(u.name) }),
+        h('div', { class: 'ov-row-main' }, h('b', { text: u.name }), h('small', { text: u.email })),
+        h('div', { class: 'ov-row-side' }, u.role === 'admin' ? h('span', { class: 'ov-pill accent', text: 'Admin' }) : h('small', { text: `${u.requests} request${u.requests === 1 ? '' : 's'}` }), h('small', { text: ago(u.at) })))))));
+  }
+
+  function renderRecent(d: Ov) {
+    const box = $('[data-ov-recent]');
+    if (!d.recent.length) { box.replaceChildren(h('p', { class: 'ov-empty', text: 'No requests yet.' })); return; }
+    box.replaceChildren(h('table', { class: 'ov-table' },
+      h('thead', {}, h('tr', {}, ...['Request', 'Customer', 'Stage', 'Payment', 'Amount', 'Updated'].map((t) => h('th', { scope: 'col', text: t })))),
+      h('tbody', {}, ...d.recent.map((r) => {
+        const tr = h('tr', { tabindex: 0, 'data-href': `/admin/quotations/${encodeURIComponent(r.id)}` },
+          h('td', { 'data-label': 'Request' }, h('a', { href: `/admin/quotations/${encodeURIComponent(r.id)}`, class: 'ov-cell-main' }, h('b', { text: r.title || r.ref }), h('small', { class: 'ov-mono', text: r.ref }))),
+          h('td', { 'data-label': 'Customer' }, h('div', { class: 'ov-cell-main' }, h('span', { text: r.who }), h('small', { text: r.email }))),
+          h('td', { 'data-label': 'Stage' }, h('span', { class: `ov-pill ${tone(r.status)}`, text: r.status }),
+            r.progress > 0 ? h('div', { class: 'ov-prog', title: `${r.progress}% complete` }, h('i', { style: `width:${Math.min(100, r.progress)}%` })) : null),
+          h('td', { 'data-label': 'Payment' }, h('span', { class: `ov-pill ${tone(r.payment)} soft`, text: r.payment || '—' })),
+          h('td', { 'data-label': 'Amount', class: 'ov-num' }, r.amount ? h('span', {}, h('b', { text: inr(r.amount) }), h('small', { text: r.final ? 'final' : 'estimate' })) : '—'),
+          h('td', { 'data-label': 'Updated', class: 'ov-when', text: ago(r.at) }));
+        return tr;
+      }))));
+    box.querySelectorAll<HTMLTableRowElement>('tr[data-href]').forEach((tr) => {
+      tr.addEventListener('click', (e) => { if (!(e.target as HTMLElement).closest('a')) location.href = tr.dataset.href!; });
+      tr.addEventListener('keydown', (e) => { if (e.key === 'Enter') location.href = tr.dataset.href!; });
+    });
+  }
+
+  const ACTIONS: Record<string, string> = { DELETE: 'Deleted', UPDATE: 'Updated', CREATE: 'Created', LOGIN: 'Signed in' };
+  function renderActivity(d: Ov) {
+    const box = $('[data-ov-activity]');
+    if (!d.activity.length) { box.replaceChildren(h('p', { class: 'ov-empty', text: 'No activity recorded yet.' })); return; }
+    box.replaceChildren(h('ol', { class: 'ov-feed' }, ...d.activity.map((a) => h('li', { class: a.kind },
+      h('i', {}),
+      h('div', {}, h('p', { text: a.text || ACTIONS[a.action] || a.action }), h('small', { text: `${a.kind === 'admin' ? 'Team' : 'Customer'} · ${a.who} · ${ago(a.at)}` }))))));
+  }
+
+  function render(d: Ov) {
+    renderKpis(d); renderChart(d); renderStatus(d); renderAttention(d); renderSignups(d); renderRecent(d); renderActivity(d);
+    const live = $('[data-ov-live]'); live.classList.remove('is-stale');
+    live.querySelector('span')!.textContent = `Live · updated ${new Date(d.generatedAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`;
+  }
+
+  const now = new Date();
+  $('[data-ov-today]').textContent = now.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const hr = now.getHours();
+  $('[data-ov-greet]').textContent = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
+
+  async function refresh() {
+    if (document.hidden) return;
+    try {
+      const res = await fetch('/api/admin/overview', { cache: 'no-store' });
+      if (res.status === 401) { location.href = '/admin/login'; return; }
+      if (!res.ok) throw new Error();
+      data = await res.json(); render(data!);
+      root.querySelector('.ov-error')?.remove();
+    } catch { $('[data-ov-live]').classList.add('is-stale'); }
+  }
+  if (data) render(data); else refresh();
+  setInterval(refresh, 30000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+</script>
+
+<style is:global>
+  /* Global on purpose: the overview is drawn in the browser, where scoped styles don't reach. Namespaced under .ov. */
+  .ov { display: grid; gap: 1.25rem; max-width: 1400px; margin: 0 auto; }
+  .ov-head { display: flex; justify-content: space-between; align-items: end; gap: 1rem; flex-wrap: wrap; }
+  .ov-eyebrow { margin: 0; font: 500 0.72rem var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+  .ov-title { margin: 0.3rem 0 0.25rem; font: 400 clamp(1.8rem, 1.3rem + 1.6vw, 2.5rem)/1.1 var(--font-display); color: var(--ink); }
+  .ov-title em { color: var(--accent); }
+  .ov-sub { margin: 0; color: var(--text-muted); font-size: 0.95rem; }
+  .ov-head-actions { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; }
+  .ov-live { display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.4rem 0.75rem; border-radius: 999px; background: #e9f5ee; color: #23683b; font: 600 0.75rem var(--font-body); }
+  .ov-live i { width: 7px; height: 7px; border-radius: 50%; background: #2f9a58; box-shadow: 0 0 0 0 rgba(47, 154, 88, 0.5); animation: ov-pulse 2s infinite; }
+  .ov-live.is-stale { background: #fbf1dc; color: #8a5a00; } .ov-live.is-stale i { background: #c58b16; animation: none; }
+  @keyframes ov-pulse { 70% { box-shadow: 0 0 0 7px rgba(47, 154, 88, 0); } 100% { box-shadow: 0 0 0 0 rgba(47, 154, 88, 0); } }
+  .ov-btn { display: inline-flex; align-items: center; min-height: 40px; padding: 0 1rem; border-radius: 999px; background: var(--ink); color: #fff; font: 600 0.86rem var(--font-body); text-decoration: none; border: 1px solid var(--ink); }
+  .ov-btn:hover { background: var(--accent); border-color: var(--accent); }
+  .ov-btn-ghost { background: #fff; color: var(--ink); border-color: var(--line); }
+  .ov-btn-ghost:hover { background: #fff; color: var(--accent); border-color: var(--accent); }
+  .ov-error { margin: 0; padding: 0.8rem 1rem; border-radius: 12px; background: #fbeceb; color: #8a2b24; }
+
+  .ov-kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1rem; }
+  .ov-kpi { position: relative; display: grid; gap: 0.3rem; align-content: start; padding: 1.1rem 1.15rem; border-radius: 18px; background: #fff; border: 1px solid var(--line); text-decoration: none; color: inherit; transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s; }
+  .ov-kpi:hover { border-color: rgba(89, 128, 166, 0.5); transform: translateY(-1px); box-shadow: 0 14px 30px -24px rgba(29, 45, 61, 0.55); }
+  .ov-kpi:first-child { background: linear-gradient(150deg, var(--ink), var(--ink-deep)); border-color: transparent; color: #fff; }
+  .ov-kpi-label { display: flex; align-items: center; gap: 0.45rem; font: 600 0.8rem var(--font-body); color: var(--text-muted); }
+  .ov-kpi:first-child .ov-kpi-label, .ov-kpi:first-child small { color: var(--text-on-ink-muted); }
+  .ov-kpi b { font: 400 2.2rem/1.05 var(--font-display); color: var(--ink); }
+  .ov-kpi:first-child b { color: #fff; }
+  .ov-kpi small { color: var(--text-muted); font-size: 0.78rem; }
+  .ov-dot { width: 8px; height: 8px; border-radius: 50%; background: #e0742b; box-shadow: 0 0 0 3px rgba(224, 116, 43, 0.2); }
+  .ov-delta { font-size: 0.74rem; font-weight: 600; } .ov-delta.up { color: #23683b; } .ov-delta.down { color: #8a2b24; }
+
+  .ov-grid { display: grid; gap: 1.25rem; }
+  .ov-grid-chart { grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); }
+  .ov-grid-half { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ov-card { display: grid; gap: 1rem; align-content: start; padding: clamp(1rem, 2vw, 1.4rem); border-radius: 20px; background: #fff; border: 1px solid var(--line); min-width: 0; }
+  .ov-card h2 { margin: 0; font: 400 1.3rem/1.2 var(--font-display); color: var(--ink); }
+  .ov-card-head { display: flex; justify-content: space-between; align-items: start; gap: 1rem; flex-wrap: wrap; }
+  .ov-muted { margin: 0.2rem 0 0; color: var(--text-muted); font-size: 0.84rem; }
+  .ov-link { color: var(--accent); font: 600 0.84rem var(--font-body); text-decoration: none; white-space: nowrap; }
+  .ov-link:hover { text-decoration: underline; }
+  .ov-empty { margin: 0; padding: 1.5rem 0; text-align: center; color: var(--text-muted); font-size: 0.9rem; }
+
+  /* Chart */
+  .ov-legend { list-style: none; display: flex; gap: 1rem; margin: 0; padding: 0; flex-wrap: wrap; font-size: 0.8rem; color: var(--text-muted); }
+  .ov-legend li { display: inline-flex; align-items: center; gap: 0.4rem; }
+  .ov-legend b { color: var(--ink); }
+  .ov-legend i { width: 10px; height: 10px; border-radius: 3px; }
+  .ov-legend i.c1 { background: var(--ink); } .ov-legend i.c2 { background: var(--tint); } .ov-legend i.c3 { background: #2f9a58; border-radius: 50%; }
+  .ov-chart svg { width: 100%; height: auto; display: block; overflow: visible; }
+  .ov-chart .ov-gridline { stroke: rgba(29, 45, 61, 0.08); } .ov-chart .ov-axis { stroke: rgba(29, 45, 61, 0.25); }
+  .ov-chart .ov-tick { font: 500 10px var(--font-mono); fill: #7b8794; }
+  .ov-chart rect.c1 { fill: var(--ink); } .ov-chart rect.c2 { fill: var(--tint); }
+  .ov-chart .ov-hit { fill: transparent; } .ov-chart .ov-col:hover .ov-hit { fill: rgba(89, 128, 166, 0.08); }
+  .ov-chart .ov-line { fill: none; stroke: #2f9a58; stroke-width: 2; stroke-linejoin: round; }
+  .ov-chart .ov-pt { fill: #fff; stroke: #2f9a58; stroke-width: 2; }
+
+  /* Status bars */
+  .ov-total { display: flex; align-items: baseline; gap: 0.5rem; } .ov-total b { font: 400 2rem/1 var(--font-display); color: var(--ink); } .ov-total span { color: var(--text-muted); font-size: 0.85rem; }
+  .ov-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.8rem; }
+  .ov-bar-top { display: flex; align-items: baseline; gap: 0.5rem; font-size: 0.86rem; margin-bottom: 0.3rem; }
+  .ov-bar-top span { flex: 1; color: var(--ink); } .ov-bar-top b { color: var(--ink); } .ov-bar-top small { color: var(--text-muted); width: 2.6rem; text-align: right; }
+  .ov-bar { height: 8px; border-radius: 99px; background: #eef0f3; overflow: hidden; }
+  .ov-bar i { display: block; height: 100%; border-radius: 99px; }
+  .ov-bar i.info { background: var(--accent); } .ov-bar i.accent { background: var(--ink); } .ov-bar i.good { background: #2f9a58; } .ov-bar i.warn { background: #d9a033; } .ov-bar i.bad { background: #d2867f; }
+
+  /* Lists */
+  .ov-list { list-style: none; margin: 0; padding: 0; display: grid; }
+  .ov-list li + li { border-top: 1px solid var(--line); }
+  .ov-row { display: flex; align-items: center; gap: 0.8rem; padding: 0.7rem 0.4rem; border-radius: 10px; text-decoration: none; color: inherit; }
+  .ov-row:hover { background: #f5f7fa; }
+  .ov-row-main { display: grid; gap: 0.1rem; min-width: 0; flex: 1; }
+  .ov-row-main b { color: var(--ink); font-size: 0.92rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ov-row-main small, .ov-row-side small { color: var(--text-muted); font-size: 0.77rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ov-row-side { display: grid; justify-items: end; gap: 0.15rem; flex: none; }
+  .ov-row-side b { color: var(--ink); font-size: 0.88rem; }
+  .ov-tag { flex: none; padding: 0.22rem 0.55rem; border-radius: 6px; font: 600 0.68rem var(--font-mono); text-transform: uppercase; letter-spacing: 0.04em; }
+  .ov-tag.request { background: #e6eef7; color: #2f5579; } .ov-tag.enquiry { background: #f1ebfa; color: #5b3f8c; }
+  .ov-av { width: 34px; height: 34px; border-radius: 50%; flex: none; object-fit: cover; display: grid; place-items: center; background: linear-gradient(140deg, var(--ink), var(--accent)); color: #fff; font: 600 0.78rem var(--font-body); }
+  .ov-clear { display: grid; gap: 0.25rem; padding: 1.4rem; border-radius: 14px; background: #f1f8f3; color: #23683b; text-align: center; }
+  .ov-clear span { color: var(--text-muted); font-size: 0.88rem; }
+
+  .ov-pill { display: inline-block; padding: 0.22rem 0.6rem; border-radius: 999px; font-size: 0.73rem; font-weight: 600; white-space: nowrap; }
+  .ov-pill.info { background: #e6eef7; color: #2f5579; } .ov-pill.accent { background: #e3e8ee; color: var(--ink); } .ov-pill.good { background: #e3f3e8; color: #23683b; }
+  .ov-pill.warn { background: #fbf1dc; color: #8a5a00; } .ov-pill.bad { background: #f6e7e5; color: #8a2b24; }
+  .ov-pill.soft { background: transparent; padding-left: 0; }
+
+  /* Table */
+  .ov-table-wrap { overflow-x: auto; margin: 0 -0.25rem; }
+  .ov-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+  .ov-table th { text-align: left; padding: 0.6rem 0.75rem; font: 600 0.7rem var(--font-mono); text-transform: uppercase; letter-spacing: 0.05em; color: #7b8794; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  .ov-table td { padding: 0.75rem; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  .ov-table tbody tr { cursor: pointer; transition: background 0.15s; }
+  .ov-table tbody tr:hover, .ov-table tbody tr:focus-visible { background: #f5f7fa; outline: none; }
+  .ov-table tbody tr:last-child td { border-bottom: 0; }
+  .ov-cell-main { display: grid; gap: 0.1rem; text-decoration: none; color: var(--ink); min-width: 0; max-width: 22rem; }
+  .ov-cell-main b, .ov-cell-main span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ov-cell-main small { color: var(--text-muted); font-size: 0.75rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ov-mono { font-family: var(--font-mono); }
+  .ov-num span { display: grid; } .ov-num b { color: var(--ink); } .ov-num small { color: var(--text-muted); font-size: 0.72rem; }
+  .ov-when { color: var(--text-muted); white-space: nowrap; }
+  .ov-prog { margin-top: 0.4rem; width: 6rem; height: 4px; border-radius: 99px; background: #eef0f3; overflow: hidden; }
+  .ov-prog i { display: block; height: 100%; background: var(--accent); }
+
+  /* Activity */
+  .ov-feed { list-style: none; margin: 0; padding: 0; display: grid; }
+  .ov-feed li { display: grid; grid-template-columns: 14px 1fr; gap: 0.75rem; padding: 0.6rem 0; position: relative; }
+  .ov-feed li::before { content: ''; position: absolute; left: 6px; top: 1.6rem; bottom: -0.6rem; width: 2px; background: #eef0f3; }
+  .ov-feed li:last-child::before { display: none; }
+  .ov-feed li > i { width: 10px; height: 10px; margin-top: 0.3rem; border-radius: 50%; border: 2px solid var(--accent); background: #fff; position: relative; z-index: 1; }
+  .ov-feed li.customer > i { border-color: #2f9a58; }
+  .ov-feed p { margin: 0; color: var(--ink); font-size: 0.88rem; overflow-wrap: anywhere; }
+  .ov-feed small { color: var(--text-muted); font-size: 0.76rem; overflow-wrap: anywhere; }
+
+  .ov-quick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+  .ov-quick a { display: grid; gap: 0.2rem; padding: 0.9rem 1rem; border-radius: 14px; border: 1px solid var(--line); text-decoration: none; color: inherit; transition: border-color 0.2s, background 0.2s; }
+  .ov-quick a:hover { border-color: var(--accent); background: #f7f9fc; }
+  .ov-quick b { color: var(--ink); font-size: 0.92rem; } .ov-quick small { color: var(--text-muted); font-size: 0.78rem; }
+
+  @media (max-width: 1280px) { .ov-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 1100px) { .ov-grid-chart, .ov-grid-half { grid-template-columns: 1fr; } }
+  @media (max-width: 720px) {
+    .ov-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem; }
+    .ov-kpi { padding: 0.9rem; } .ov-kpi b { font-size: 1.7rem; }
+    .ov-kpi:first-child { grid-column: 1 / -1; }
+    .ov-head-actions { width: 100%; } .ov-head-actions .ov-btn { flex: 1; justify-content: center; }
+    .ov-table thead { display: none; }
+    .ov-table, .ov-table tbody, .ov-table tr, .ov-table td { display: block; width: 100%; }
+    .ov-table tr { padding: 0.75rem 0.5rem; border-bottom: 1px solid var(--line); }
+    .ov-table td { display: flex; justify-content: space-between; gap: 1rem; padding: 0.3rem 0; border: 0; }
+    .ov-table td::before { content: attr(data-label); color: #7b8794; font: 600 0.68rem var(--font-mono); text-transform: uppercase; padding-top: 0.2rem; }
+    .ov-table td:first-child::before { display: none; }
+    .ov-cell-main { max-width: 100%; }
+    .ov-quick { grid-template-columns: 1fr; }
+  }
+</style>

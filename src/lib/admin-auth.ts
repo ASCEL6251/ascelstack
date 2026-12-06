@@ -1,5 +1,6 @@
 import type { APIContext } from 'astro';
 import { clerkClient, createClerkClient } from '@clerk/astro/server';
+import { env as workerEnv } from 'cloudflare:workers';
 import { db, adminActivityLogs } from '../db';
 
 /**
@@ -29,8 +30,12 @@ export function getEnvVariable(name: string, context?: APIContext | any): string
     const cfEnv = context?.locals?.cfContext?.env ?? context?.locals?.runtime?.env;
     if (cfEnv && typeof cfEnv[name] === 'string' && cfEnv[name]) return cfEnv[name];
   } catch {}
+  // Runtime sources only. import.meta.env is never used for settings: the build would copy values into the bundle.
+  const runtime = (workerEnv as any)?.[name];
+  if (typeof runtime === 'string' && runtime) return runtime;
   if (typeof process !== 'undefined' && process.env?.[name]) return process.env[name];
-  if (typeof import.meta !== 'undefined' && (import.meta as any).env?.[name]) return (import.meta as any).env[name];
+  // Local development only (.env.development.local); this branch is removed from production builds.
+  if (import.meta.env.DEV) return (import.meta as any).env?.[name] || undefined;
   return undefined;
 }
 
@@ -67,6 +72,7 @@ export async function getClerkAdminUser(
 ): Promise<{ email: string; name: string; avatarUrl: string; userId: string } | null> {
   const auth = typeof context?.locals?.auth === 'function' ? context.locals.auth() : null;
   if (!auth?.userId) return null;
+  if (import.meta.env.DEV && context.locals?.__previewAdmin) return context.locals.__previewAdmin;
   const cache = (context.locals.__adminLookup ??= new Map<string, unknown>()) as Map<string, any>;
   if (cache.has(auth.userId)) return cache.get(auth.userId);
   let result: { email: string; name: string; avatarUrl: string; userId: string } | null = null;

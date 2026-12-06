@@ -19,9 +19,9 @@ function connection(): { url: string; viaHyperdrive: boolean } {
   const hyperdrive = (workerEnv as any)?.HYPERDRIVE?.connectionString as string | undefined;
   if (hyperdrive) return { url: hyperdrive, viaHyperdrive: true };
   // WEB_DATABASE_URL: the website's restricted login on the shared database (local development and scripts).
+  // Read at runtime only. Never via import.meta.env: the build would copy the value into the bundle.
   const env = (typeof process !== 'undefined' && process.env) || {};
-  const meta = (typeof import.meta !== 'undefined' && (import.meta as any).env) || {};
-  const url = env.WEB_DATABASE_URL || meta.WEB_DATABASE_URL;
+  const url = (workerEnv as any)?.WEB_DATABASE_URL || env.WEB_DATABASE_URL;
   if (!url) throw new Error('Database is not configured.');
   return { url, viaHyperdrive: false };
 }

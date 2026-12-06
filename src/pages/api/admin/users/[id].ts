@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 import { db, users, businesses, quotations, activityLogs, serviceRequests, services } from '../../../../db';
-import { getAdminSession, isAuthorizedAdminEmail, logAdminAction } from '../../../../lib/admin-auth';
+import { getAdminSession, getEnvVariable, isAuthorizedAdminEmail, logAdminAction } from '../../../../lib/admin-auth';
 import { clientIp, fail, json, readJson, sameOrigin } from '../../../../lib/server/http';
 import { z } from 'zod';
 import { clerkClient, createClerkClient } from '@clerk/astro/server';
@@ -15,7 +15,7 @@ async function getClerkData(context: any, clerkUserId: string) {
       client = clerkClient(context);
     } catch {
       const secretKey =
-        process.env.CLERK_SECRET_KEY || (import.meta as any).env?.CLERK_SECRET_KEY;
+        getEnvVariable('CLERK_SECRET_KEY');
       client = createClerkClient({ secretKey });
     }
     const clerkUser = await client.users.getUser(clerkUserId);
@@ -268,7 +268,7 @@ function accounts(context: any) {
   try {
     return clerkClient(context);
   } catch {
-    return createClerkClient({ secretKey: process.env.CLERK_SECRET_KEY || (import.meta as any).env?.CLERK_SECRET_KEY });
+    return createClerkClient({ secretKey: getEnvVariable('CLERK_SECRET_KEY') });
   }
 }
 

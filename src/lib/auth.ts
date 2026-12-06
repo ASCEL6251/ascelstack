@@ -2,7 +2,7 @@ import type { APIContext } from 'astro';
 import { clerkClient, createClerkClient } from '@clerk/astro/server';
 import { eq, desc, sql } from 'drizzle-orm';
 import { db, users, businesses, activityLogs, type User, type Business } from '../db';
-import { isAdminAuthorized } from './admin-auth';
+import { getEnvVariable, isAdminAuthorized } from './admin-auth';
 
 export type UserRole = 'admin' | 'customer';
 
@@ -33,6 +33,9 @@ export async function getAuthenticatedUser(
     .where(eq(users.clerkUserId, clerkUserId))
     .limit(1);
 
+  // Local preview stand-ins never create accounts (development builds only).
+  if (!user && import.meta.env.DEV && (context.locals as any).__previewAdmin) return null;
+
   // 2. If user doesn't exist by clerkUserId in Neon, fetch from Clerk API and check by email to prevent duplicate accounts
   if (!user) {
     let email = '';
@@ -45,7 +48,7 @@ export async function getAuthenticatedUser(
         client = clerkClient(context);
       } catch {
         const secretKey =
-          process.env.CLERK_SECRET_KEY || (import.meta as any).env?.CLERK_SECRET_KEY;
+          getEnvVariable('CLERK_SECRET_KEY');
         client = createClerkClient({ secretKey });
       }
 
