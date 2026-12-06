@@ -1,5 +1,6 @@
 ---
 import GoogleTag from '../components/GoogleTag.astro';
+import BrandMark from '../components/BrandMark.astro';
 export const prerender = false;
 
 import type { AdminSession } from '../lib/admin-auth';
@@ -91,7 +92,7 @@ const inTabs = TABS.some(([k]) => k === activeNav);
 
     <header class="o-titlebar">
       <button class="o-icon-btn o-menu-btn" type="button" data-drawer aria-label="Open menu"><svg class="i"><use href="#i-dots"/></svg></button>
-      <a class="o-logo" href="/admin" aria-label="Admin overview">A</a>
+      <a class="o-logo" href="/admin" aria-label="Admin overview"><BrandMark /></a>
       <nav class="o-tb-crumb" aria-label="Breadcrumb">
         <a class="hide-sm" href="/admin">Admin</a>
         {breadcrumbs.map((c, i) => (
@@ -110,7 +111,7 @@ const inTabs = TABS.some(([k]) => k === activeNav);
 
     <div class="o-shell">
       <aside class="o-side" aria-label="Admin menu">
-        <div class="o-ws"><span class="o-logo" aria-hidden="true">A</span><div><b>Ascelstack</b><small>Admin console</small></div>
+        <div class="o-ws"><span class="o-logo" aria-hidden="true"><BrandMark /></span><div><b>Ascelstack</b><small>Admin console</small></div>
           <button class="o-icon-btn o-drawer-close" type="button" data-drawer-close aria-label="Close menu"><svg class="i"><use href="#i-x"/></svg></button></div>
         <div class="o-sec">Work</div>
         <nav class="o-nav" aria-label="Work">

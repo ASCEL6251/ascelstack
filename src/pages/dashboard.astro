@@ -1,6 +1,7 @@
 ---
 export const prerender = false;
 import GoogleTag from '../components/GoogleTag.astro';
+import BrandMark from '../components/BrandMark.astro';
 import '../styles/one.css';
 import { getAuthenticatedUser } from '../lib/auth';
 import { listCustomerActivity, listCustomerAgreements, listCustomerRequests } from '../lib/server/requests';
@@ -73,7 +74,7 @@ const avatar = /^https:\/\//.test(initial.user.avatar) ? initial.user.avatar : '
 
     <header class="o-titlebar">
       <button class="o-icon-btn o-menu-btn" type="button" data-drawer aria-label="Open menu"><svg class="i"><use href="#i-dots"/></svg></button>
-      <a class="o-logo" href="/" aria-label="Ascelstack home">A</a>
+      <a class="o-logo" href="/" aria-label="Ascelstack home"><BrandMark /></a>
       <nav class="o-tb-crumb" aria-label="Breadcrumb"><span class="hide-sm">Ascelstack</span><span class="hide-sm" aria-hidden="true">›</span><b data-crumb>Overview</b></nav>
       <button class="o-tb-search" type="button" data-go="services"><svg class="i"><use href="#i-search"/></svg><span>Search services…</span></button>
       <div class="o-tb-right">
@@ -84,7 +85,7 @@ const avatar = /^https:\/\//.test(initial.user.avatar) ? initial.user.avatar : '
 
     <div class="o-shell">
       <aside class="o-side" aria-label="Dashboard menu">
-        <div class="o-ws"><span class="o-logo" aria-hidden="true">A</span><div><b>Ascelstack</b><small>Your account</small></div>
+        <div class="o-ws"><span class="o-logo" aria-hidden="true"><BrandMark /></span><div><b>Ascelstack</b><small>Your account</small></div>
           <button class="o-icon-btn o-drawer-close" type="button" data-drawer-close aria-label="Close menu"><svg class="i"><use href="#i-x"/></svg></button></div>
         <div class="o-sec">Workspace</div>
         <nav class="o-nav" aria-label="Dashboard">
@@ -737,7 +738,6 @@ const avatar = /^https:\/\//.test(initial.user.avatar) ? initial.user.avatar : '
 <style is:global>
   .one .o-nav-link { display: flex; align-items: center; gap: 9px; height: 30px; padding: 0 8px; border-radius: var(--r); color: var(--text-muted); font-size: .88rem; text-decoration: none; }
   .one .o-nav-link:hover { background: var(--hover); color: var(--text); }
-  .one a.o-logo { color: #94bce3; }
   .one .o-me { position: relative; }
   .one .o-me > div { flex: 1; min-width: 0; }
   .one .o-me small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

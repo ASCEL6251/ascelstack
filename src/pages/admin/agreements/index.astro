@@ -3,531 +3,255 @@ export const prerender = false;
 
 import AdminLayout from '../../../layouts/AdminLayout.astro';
 import { getAdminSession } from '../../../lib/admin-auth';
-import { db, agreements, users, businesses } from '../../../db';
-import { sql, desc, asc, ilike, or, eq, and } from 'drizzle-orm';
+import { db, agreements } from '../../../db';
+import { sql, desc, ilike, or, inArray, and } from 'drizzle-orm';
 
-// Strict Server-Side Session Check
 const session = await getAdminSession(Astro);
-if (!session) {
-  return Astro.redirect('/admin/login');
-}
+if (!session) return Astro.redirect('/admin/login');
 
+// Filters group the raw statuses the way the team thinks about them
+const GROUPS: Record<string, string[]> = {
+  draft: ['draft', 'pending_review'],
+  awaiting: ['sent', 'viewed', 'pending_signature'],
+  partial: ['partially_signed'],
+  signed: ['signed'],
+  closed: ['rejected', 'expired', 'cancelled'],
+};
 const url = Astro.url;
-const search = url.searchParams.get('q')?.trim() || '';
-const statusFilter = url.searchParams.get('status')?.trim() || '';
-const page = Math.max(1, parseInt(url.searchParams.get('page') || '1', 10));
+const search = (url.searchParams.get('q') || '').trim().slice(0, 120);
+const filter = GROUPS[url.searchParams.get('status') || ''] ? (url.searchParams.get('status') as string) : 'all';
+const page = Math.max(1, parseInt(url.searchParams.get('page') || '1', 10) || 1);
 const limit = 15;
-const offset = (page - 1) * limit;
 
 const conditions = [];
-
 if (search) {
-  conditions.push(
-    or(
-      ilike(agreements.agreementNumber, `%${search}%`),
-      ilike(agreements.title, `%${search}%`),
-      ilike(agreements.projectName, `%${search}%`),
-      ilike(agreements.clientName, `%${search}%`),
-      ilike(agreements.clientEmail, `%${search}%`),
-      ilike(agreements.clientCompany, `%${search}%`)
-    )
-  );
+  const like = `%${search.replace(/[%_\\]/g, (c) => '\\' + c)}%`;
+  conditions.push(or(
+    ilike(agreements.agreementNumber, like), ilike(agreements.title, like), ilike(agreements.projectName, like),
+    ilike(agreements.clientName, like), ilike(agreements.clientEmail, like), ilike(agreements.clientCompany, like),
+  ));
 }
+if (filter !== 'all') conditions.push(inArray(agreements.status, GROUPS[filter]));
+const where = conditions.length ? and(...conditions) : undefined;
 
-if (statusFilter && statusFilter !== 'all') {
-  conditions.push(eq(agreements.status, statusFilter));
-}
-
-const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
-
-// Safe Total matching count
+let counts: Record<string, number> = {};
 let totalCount = 0;
+let list: any[] = [];
 try {
-  const countResult = await db
-    .select({ totalCount: sql<number>`count(*)::int` })
-    .from(agreements)
-    .where(whereClause);
-  totalCount = Number((countResult[0] as any)?.totalCount ?? (countResult[0] as any)?.count ?? 0);
-} catch (err) {
-  console.warn('[Admin/Agreements/index] Error counting agreements:', err);
-  totalCount = 0;
+  const [byStatus, matching, rows] = await Promise.all([
+    db.select({ status: agreements.status, n: sql<number>`count(*)::int` }).from(agreements).groupBy(agreements.status),
+    db.select({ n: sql<number>`count(*)::int` }).from(agreements).where(where),
+    db.select({
+      id: agreements.id, number: agreements.agreementNumber, token: agreements.secureToken, title: agreements.title,
+      status: agreements.status, version: agreements.version, locked: agreements.isImmutable,
+      clientName: agreements.clientName, clientEmail: agreements.clientEmail, clientCompany: agreements.clientCompany,
+      project: agreements.projectName, currency: agreements.currency, total: agreements.totalAmount,
+      advance: agreements.advanceAmount, advancePct: agreements.advancePercentage,
+      clientSignedAt: agreements.clientSignedAt, providerSignedAt: agreements.providerSignedAt, createdAt: agreements.createdAt,
+    }).from(agreements).where(where).orderBy(desc(agreements.createdAt)).limit(limit).offset((page - 1) * limit),
+  ]);
+  for (const r of byStatus) counts[r.status] = Number(r.n);
+  totalCount = Number(matching[0]?.n ?? 0);
+  list = rows;
+} catch {
+  console.error('[admin/agreements] could not load agreements');
 }
-
-// Safe Metric counts across all agreements
-let allAgreements: any[] = [];
-try {
-  allAgreements = await db
-    .select({
-      status: agreements.status,
-    })
-    .from(agreements);
-} catch (err) {
-  console.warn('[Admin/Agreements/index] Error loading agreement statuses:', err);
-  allAgreements = [];
-}
-
-const totalAgreements = allAgreements.length;
-const pendingSignatureCount = allAgreements.filter((a) =>
-  ['sent', 'viewed', 'pending_signature'].includes(a.status)
-).length;
-const partiallySignedCount = allAgreements.filter((a) => a.status === 'partially_signed').length;
-const fullySignedCount = allAgreements.filter((a) => a.status === 'signed').length;
-const draftCount = allAgreements.filter((a) => ['draft', 'pending_review'].includes(a.status)).length;
-
-let agreementList: any[] = [];
-try {
-  agreementList = await db
-    .select({
-      id: agreements.id,
-      agreementNumber: agreements.agreementNumber,
-      secureToken: agreements.secureToken,
-      title: agreements.title,
-      status: agreements.status,
-      version: agreements.version,
-      isImmutable: agreements.isImmutable,
-      clientName: agreements.clientName,
-      clientEmail: agreements.clientEmail,
-      clientCompany: agreements.clientCompany,
-      projectName: agreements.projectName,
-      currency: agreements.currency,
-      totalAmount: agreements.totalAmount,
-      advanceAmount: agreements.advanceAmount,
-      clientSignedAt: agreements.clientSignedAt,
-      providerSignedAt: agreements.providerSignedAt,
-      signedAt: agreements.signedAt,
-      createdAt: agreements.createdAt,
-      updatedAt: agreements.updatedAt,
-    })
-    .from(agreements)
-    .where(whereClause)
-    .orderBy(desc(agreements.createdAt))
-    .limit(limit)
-    .offset(offset);
-} catch (err) {
-  console.warn('[Admin/Agreements/index] Error loading agreement list:', err);
-  agreementList = [];
-}
-
+const sumOf = (k: string) => GROUPS[k].reduce((a, s) => a + (counts[s] ?? 0), 0);
+const total = Object.values(counts).reduce((a, b) => a + b, 0);
 const totalPages = Math.max(1, Math.ceil(totalCount / limit));
 
-function formatCurrency(amount: string | number, curr = 'INR') {
-  const num = typeof amount === 'string' ? parseFloat(amount) : amount;
-  if (isNaN(num)) return '₹0';
-  if (curr === 'USD') return `$${num.toLocaleString('en-US')}`;
-  return `₹${num.toLocaleString('en-IN')}`;
-}
-
-const statusLabels: Record<string, string> = {
-  draft: 'Draft',
-  pending_review: 'Pending Review',
-  sent: 'Sent to Client',
-  viewed: 'Viewed by Client',
-  pending_signature: 'Pending Signature',
-  partially_signed: 'Partially Signed',
-  signed: 'Signed & Active',
-  rejected: 'Rejected',
-  expired: 'Expired',
-  cancelled: 'Cancelled',
+const money = (v: unknown, curr = 'INR') => {
+  const n = Number(v) || 0;
+  return curr === 'USD' ? `$${n.toLocaleString('en-US')}` : `₹${n.toLocaleString('en-IN')}`;
 };
+const date = (d: Date | string) => new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+const LABEL: Record<string, [string, string]> = {
+  draft: ['Draft', 'neutral'], pending_review: ['In review', 'neutral'], sent: ['Sent', 'info'], viewed: ['Viewed by client', 'info'],
+  pending_signature: ['Awaiting signature', 'warn'], partially_signed: ['Partly signed', 'warn'], signed: ['Signed', 'good'],
+  rejected: ['Declined', 'bad'], expired: ['Expired', 'bad'], cancelled: ['Cancelled', 'bad'],
+};
+const qs = (over: Record<string, string | number | undefined>) => {
+  const p = new URLSearchParams();
+  const v = { status: filter === 'all' ? undefined : filter, q: search || undefined, ...over };
+  for (const [k, x] of Object.entries(v)) if (x !== undefined && x !== '' && x !== 'all' && !(k === 'page' && x === 1)) p.set(k, String(x));
+  const s = p.toString(); return `/admin/agreements${s ? '?' + s : ''}`;
+};
+const FILTERS: [string, string, number][] = [
+  ['all', 'All', total], ['draft', 'Drafts', sumOf('draft')], ['awaiting', 'Awaiting client', sumOf('awaiting')],
+  ['partial', 'Partly signed', sumOf('partial')], ['signed', 'Signed', sumOf('signed')], ['closed', 'Closed', sumOf('closed')],
+];
 ---
 
-<AdminLayout
-  title="Client Agreements"
-  activeNav="agreements"
-  breadcrumbs={[{ label: 'Agreements' }]}
-  session={session}
->
-  <div class="dash-view is-active">
-    <!-- Header banner -->
-    <div class="dash-welcome-card" style="margin-bottom: 2rem;">
-      <div class="welcome-copy">
-        <p class="eyebrow">Legal Operations · Contract Management</p>
-        <h1 class="display welcome-title">Client <em>Agreements</em></h1>
-        <p class="welcome-desc">
-          Generate, customize, and manage legally structured Professional Service Agreements (PSAs) compliant with Indian contract and IT laws. Track secure electronic signatures, enforce immutability, and generate corporate branded PDFs.
-        </p>
-      </div>
-      <div class="welcome-actions">
-        <a href="/admin/agreements/new" class="btn btn-primary">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-            <line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line>
-          </svg>
-          <span>Create Agreement</span>
-        </a>
-        <a href="/admin/agreements/settings" class="btn btn-ghost">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="12" cy="12" r="3"></circle>
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-          </svg>
-          <span>Company Branding & GSTIN</span>
-        </a>
+<AdminLayout title="Agreements" activeNav="agreements" breadcrumbs={[{ label: 'Agreements' }]} session={session}>
+  <div class="agr">
+    <div class="o-page-head">
+      <div><h1>Agreements</h1><p class="o-sub">Prepare service agreements, send them for signature and track who has signed.</p></div>
+      <div class="o-actions">
+        <a class="o-btn o-btn-secondary" href="/admin/agreements/settings"><svg class="i"><use href="#i-gear"/></svg>Branding &amp; GSTIN</a>
+        <a class="o-btn o-btn-primary" href="/admin/agreements/new"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>New agreement</a>
       </div>
     </div>
 
-    <!-- 4 KPI Metrics -->
-    <div class="metrics-grid">
-      <div class="metric-card metric-card--total">
-        <div class="metric-meta">
-          <span class="mono metric-label">TOTAL AGREEMENTS</span>
-          <span class="metric-dot"></span>
-        </div>
-        <div class="metric-value">{totalAgreements}</div>
-        <span class="metric-hint">All created contracts</span>
-      </div>
-
-      <div class="metric-card metric-card--pending">
-        <div class="metric-meta">
-          <span class="mono metric-label">AWAITING CLIENT SIGNATURE</span>
-          <span class="metric-dot dot-warn"></span>
-        </div>
-        <div class="metric-value text-warn">{pendingSignatureCount}</div>
-        <span class="metric-hint">Sent or viewed by client</span>
-      </div>
-
-      <div class="metric-card" style="border-left: 3px solid #a855f7;">
-        <div class="metric-meta">
-          <span class="mono metric-label">PARTIALLY SIGNED</span>
-          <span class="metric-dot" style="background: #a855f7;"></span>
-        </div>
-        <div class="metric-value" style="color: #7e22ce;">{partiallySignedCount}</div>
-        <span class="metric-hint">One party signature affixed</span>
-      </div>
-
-      <div class="metric-card metric-card--completed">
-        <div class="metric-meta">
-          <span class="mono metric-label">FULLY SIGNED & IMMUTABLE</span>
-          <span class="metric-dot dot-success"></span>
-        </div>
-        <div class="metric-value text-success">{fullySignedCount}</div>
-        <span class="metric-hint">Legally executed contracts</span>
-      </div>
+    <div class="o-kpis" style="--n:4">
+      <a class="o-kpi" href={qs({ status: 'all', page: 1 })}><span class="o-kpi-l"><svg class="i"><use href="#i-sign"/></svg>All agreements</span><span class="o-kpi-v">{total}</span><span class="o-kpi-d">{sumOf('draft')} draft{sumOf('draft') === 1 ? '' : 's'}</span></a>
+      <a class={`o-kpi${sumOf('awaiting') ? ' hot' : ''}`} href={qs({ status: 'awaiting', page: 1 })}><span class="o-kpi-l"><svg class="i"><use href="#i-msg"/></svg>Awaiting client</span><span class="o-kpi-v">{sumOf('awaiting')}</span><span class="o-kpi-d">Sent or viewed, not signed</span></a>
+      <a class="o-kpi" href={qs({ status: 'partial', page: 1 })}><span class="o-kpi-l"><svg class="i"><use href="#i-pulse"/></svg>Partly signed</span><span class="o-kpi-v">{sumOf('partial')}</span><span class="o-kpi-d">One signature in</span></a>
+      <a class="o-kpi" href={qs({ status: 'signed', page: 1 })}><span class="o-kpi-l"><svg class="i"><use href="#i-doc"/></svg>Fully signed</span><span class="o-kpi-v">{sumOf('signed')}</span><span class="o-kpi-d">Locked and final</span></a>
     </div>
 
-    <!-- Main Panel -->
-    <div class="card-panel">
-      <!-- Toolbar: Search & Filters -->
-      <div class="matrix-filter-bar" style="margin-bottom: 1.25rem;">
-        <form method="get" class="matrix-search" style="flex: 1; max-width: 480px;">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path>
-          </svg>
-          <input
-            type="search"
-            name="q"
-            value={search}
-            placeholder="Search by agreement #, client, email, project..."
-          />
-          {statusFilter && <input type="hidden" name="status" value={statusFilter} />}
-        </form>
+    <div class="o-toolbar agr-toolbar">
+      <form method="get" class="o-field agr-search" role="search">
+        <svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input type="search" name="q" value={search} placeholder="Search number, client, email or project" aria-label="Search agreements" />
+        {filter !== 'all' && <input type="hidden" name="status" value={filter} />}
+      </form>
+      <nav class="o-seg agr-filters" aria-label="Filter by status">
+        {FILTERS.map(([key, label, n]) => (
+          <a href={qs({ status: key, page: 1 })} aria-pressed={String(filter === key)}>{label}<em>{n}</em></a>
+        ))}
+      </nav>
+    </div>
 
-        <!-- Status Filter Pills -->
-        <div class="matrix-layer-pills" style="overflow-x: auto; padding-bottom: 4px;">
-          <a
-            href={`/admin/agreements?status=all${search ? `&q=${encodeURIComponent(search)}` : ''}`}
-            class:list={['mlp-btn', { 'is-on': !statusFilter || statusFilter === 'all' }]}
-          >
-            All ({totalAgreements})
-          </a>
-          <a
-            href={`/admin/agreements?status=draft${search ? `&q=${encodeURIComponent(search)}` : ''}`}
-            class:list={['mlp-btn', { 'is-on': statusFilter === 'draft' }]}
-          >
-            Drafts ({draftCount})
-          </a>
-          <a
-            href={`/admin/agreements?status=sent${search ? `&q=${encodeURIComponent(search)}` : ''}`}
-            class:list={['mlp-btn', { 'is-on': statusFilter === 'sent' }]}
-          >
-            Sent
-          </a>
-          <a
-            href={`/admin/agreements?status=partially_signed${search ? `&q=${encodeURIComponent(search)}` : ''}`}
-            class:list={['mlp-btn', { 'is-on': statusFilter === 'partially_signed' }]}
-          >
-            Partially Signed ({partiallySignedCount})
-          </a>
-          <a
-            href={`/admin/agreements?status=signed${search ? `&q=${encodeURIComponent(search)}` : ''}`}
-            class:list={['mlp-btn', { 'is-on': statusFilter === 'signed' }]}
-          >
-            Signed ({fullySignedCount})
-          </a>
+    <section class="o-card">
+      {list.length === 0 ? (
+        <div class="o-empty">
+          <b>{search || filter !== 'all' ? 'No agreements match' : 'No agreements yet'}</b>
+          <p>{search || filter !== 'all' ? 'Try another filter or clear the search.' : 'Create one from a template and send it to the client to sign.'}</p>
+          {search || filter !== 'all'
+            ? <a class="o-btn o-btn-secondary o-btn-sm" href="/admin/agreements">Clear filters</a>
+            : <a class="o-btn o-btn-primary o-btn-sm" href="/admin/agreements/new">New agreement</a>}
         </div>
-      </div>
-
-      <!-- Agreements Table -->
-      <div class="requests-table-wrap">
-        {agreementList.length === 0 ? (
-          <div class="empty-state">
-            <div class="empty-icon">
-              <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                <polyline points="14 2 14 8 20 8"></polyline>
-              </svg>
+      ) : (
+        <>
+          <div class="agr-head" aria-hidden="true"><span>Agreement</span><span>Client</span><span>Value</span><span>Status</span><span></span></div>
+          <ul class="agr-list">
+            {list.map((a) => {
+              const [label, tone] = LABEL[a.status] ?? [a.status, 'neutral'];
+              const company = a.clientCompany && a.clientCompany !== a.clientName ? a.clientCompany : '';
+              return (
+                <li class="agr-row" data-row>
+                  <a class="agr-main" href={`/admin/agreements/${a.id}`}>
+                    <b>{a.project || a.title}</b>
+                    <small class="o-mono">{a.number} · v{a.version} · {date(a.createdAt)}</small>
+                  </a>
+                  <div class="agr-client">
+                    <b>{a.clientName}</b>
+                    <small>{company ? `${company} · ` : ''}{a.clientEmail}</small>
+                  </div>
+                  <div class="agr-value">
+                    <b>{money(a.total, a.currency)}</b>
+                    {Number(a.advance) > 0 && <small>{money(a.advance, a.currency)} advance{a.advancePct ? ` (${a.advancePct}%)` : ''}</small>}
+                  </div>
+                  <div class="agr-status">
+                    <span class={`o-pill ${tone}`}>{label}</span>
+                    <span class="agr-sigs">
+                      <span class={a.providerSignedAt ? 'ok' : ''} title={a.providerSignedAt ? 'Signed by Ascelstack' : 'Awaiting Ascelstack signature'}>{a.providerSignedAt ? '✓' : '○'} Ascelstack</span>
+                      <span class={a.clientSignedAt ? 'ok' : ''} title={a.clientSignedAt ? 'Signed by client' : 'Awaiting client signature'}>{a.clientSignedAt ? '✓' : '○'} Client</span>
+                    </span>
+                  </div>
+                  <div class="agr-actions">
+                    <a class="o-btn o-btn-secondary o-btn-sm" href={`/admin/agreements/${a.id}`}>Open</a>
+                    {!a.locked && a.status !== 'signed' && <a class="o-btn o-btn-ghost o-btn-sm" href={`/admin/agreements/${a.id}/edit`}>Edit</a>}
+                    <button class="o-icon-btn" type="button" data-copy-link={a.token} title="Copy client signing link" aria-label={`Copy signing link for ${a.number}`}>
+                      <svg class="i" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>
+                    </button>
+                    <a class="o-icon-btn" href={`/agreements/${a.token}/print`} target="_blank" rel="noopener" title="Download PDF" aria-label={`Download PDF of ${a.number}`}>
+                      <svg class="i" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M4 20h16"/></svg>
+                    </a>
+                    <button class="o-icon-btn agr-del" type="button" data-delete={a.id} data-number={a.number} title="Delete agreement" aria-label={`Delete ${a.number}`}>
+                      <svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          {totalPages > 1 && (
+            <div class="agr-pages">
+              <span class="o-faint">Page {page} of {totalPages} · {totalCount} agreements</span>
+              <span class="o-spacer"></span>
+              {page > 1 && <a class="o-btn o-btn-secondary o-btn-sm" href={qs({ page: page - 1 })}>Previous</a>}
+              {page < totalPages && <a class="o-btn o-btn-secondary o-btn-sm" href={qs({ page: page + 1 })}>Next</a>}
             </div>
-            <h3 class="display empty-title">No client agreements found</h3>
-            <p class="empty-desc">
-              {search || statusFilter ? 'Try clearing your search query or status filter.' : 'Generate your first corporate client agreement using pre-loaded legal templates.'}
-            </p>
-            <div class="empty-actions">
-              <a href="/admin/agreements/new" class="btn btn-primary">
-                <span>Create New Agreement</span>
-                <span class="arrow">→</span>
-              </a>
-            </div>
-          </div>
-        ) : (
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>Agreement Details</th>
-                <th>Client / Entity</th>
-                <th>Project Scope</th>
-                <th>Commercials</th>
-                <th>Status</th>
-                <th>Signatures</th>
-                <th style="text-align: right;">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {agreementList.map((agr) => {
-                const clientSigned = Boolean(agr.clientSignedAt);
-                const providerSigned = Boolean(agr.providerSignedAt);
-                return (
-                  <tr>
-                    <td>
-                      <a href={`/admin/agreements/${agr.id}`} class="table-service-name" style="text-decoration: none;">
-                        <strong class="mono" style="color: var(--ink);">{agr.agreementNumber}</strong>
-                        <div style="font-size: 0.78rem; color: var(--text-muted); display: flex; align-items: center; gap: 0.4rem; margin-top: 2px;">
-                          <span>v{agr.version}</span>
-                          <span>·</span>
-                          <span>{new Date(agr.createdAt).toLocaleDateString('en-IN', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
-                        </div>
-                      </a>
-                    </td>
-
-                    <td>
-                      <strong>{agr.clientName}</strong>
-                      {agr.clientCompany && <span class="text-muted text-xs" style="display: block;">{agr.clientCompany}</span>}
-                      <span class="mono text-muted text-xs" style="display: block;">{agr.clientEmail}</span>
-                    </td>
-
-                    <td>
-                      <strong style="color: var(--ink);">{agr.projectName}</strong>
-                    </td>
-
-                    <td>
-                      <span class="mono" style="font-weight: 700; color: var(--ink);">
-                        {formatCurrency(agr.totalAmount, agr.currency)}
-                      </span>
-                      {Number(agr.advanceAmount) > 0 && (
-                        <span class="text-muted text-xs mono" style="display: block;">
-                          Advance: {formatCurrency(agr.advanceAmount, agr.currency)} ({agr.advancePercentage}%)
-                        </span>
-                      )}
-                    </td>
-
-                    <td>
-                      <span class={`status-tag status-${agr.status}`}>
-                        {statusLabels[agr.status] || agr.status}
-                      </span>
-                      {agr.isImmutable && (
-                        <span class="mono" style="display: block; font-size: 0.65rem; color: #047857; margin-top: 2px;">
-                          LOCKED (IMMUTABLE)
-                        </span>
-                      )}
-                    </td>
-
-                    <td>
-                      <div style="display: flex; flex-direction: column; gap: 3px; font-size: 0.75rem;">
-                        <span style={providerSigned ? 'color: #047857; font-weight: 600;' : 'color: #94a3b8;'}>
-                          {providerSigned ? '✓ Ascelstack Signed' : '○ Awaiting Ascelstack'}
-                        </span>
-                        <span style={clientSigned ? 'color: #047857; font-weight: 600;' : 'color: #94a3b8;'}>
-                          {clientSigned ? '✓ Client Signed' : '○ Awaiting Client'}
-                        </span>
-                      </div>
-                    </td>
-
-                    <td style="text-align: right;">
-                      <div style="display: inline-flex; align-items: center; gap: 0.4rem;">
-                        <a
-                          href={`/admin/agreements/${agr.id}`}
-                          class="btn btn-sm btn-ghost"
-                          title="Manage Agreement"
-                        >
-                          Manage
-                        </a>
-
-                        <a
-                          href={`/admin/agreements/${agr.id}/edit`}
-                          class="btn btn-sm btn-ghost"
-                          title="Edit Agreement"
-                        >
-                          Edit
-                        </a>
-
-                        <button
-                          type="button"
-                          class="btn btn-sm btn-ghost"
-                          data-action="delete-agreement"
-                          data-id={agr.id}
-                          data-code={agr.agreementNumber}
-                          title="Delete Agreement"
-                          style="color: #ef4444;"
-                        >
-                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <polyline points="3 6 5 6 21 6"></polyline>
-                            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-                          </svg>
-                        </button>
-
-                        <button
-                          type="button"
-                          class="btn btn-sm btn-ghost"
-                          data-action="copy-code"
-                          data-code={agr.agreementNumber}
-                          title={`Copy Code: ${agr.agreementNumber}`}
-                        >
-                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <polyline points="16 18 22 12 16 6"></polyline>
-                            <polyline points="8 6 2 12 8 18"></polyline>
-                          </svg>
-                        </button>
-
-                        <button
-                          type="button"
-                          class="btn btn-sm btn-ghost"
-                          data-action="copy-link"
-                          data-token={agr.secureToken}
-                          title="Copy Client Signing Link"
-                        >
-                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
-                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-                          </svg>
-                        </button>
-
-                        <a
-                          href={`/agreements/${agr.secureToken}/print`}
-                          target="_blank"
-                          rel="noreferrer"
-                          class="btn btn-sm btn-ghost"
-                          title="Download / Print PDF"
-                        >
-                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                            <polyline points="7 10 12 15 17 10"></polyline>
-                            <line x1="12" y1="15" x2="12" y2="3"></line>
-                          </svg>
-                        </a>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        )}
-      </div>
-
-      <!-- Pagination -->
-      {totalPages > 1 && (
-        <div class="pagination-bar" style="display: flex; justify-content: space-between; align-items: center; margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--line);">
-          <span class="mono text-muted text-xs">
-            Showing Page {page} of {totalPages} ({totalCount} agreements)
-          </span>
-          <div style="display: flex; gap: 0.5rem;">
-            {page > 1 && (
-              <a
-                href={`/admin/agreements?page=${page - 1}${statusFilter ? `&status=${statusFilter}` : ''}${search ? `&q=${encodeURIComponent(search)}` : ''}`}
-                class="btn btn-sm btn-ghost"
-              >
-                ← Previous
-              </a>
-            )}
-            {page < totalPages && (
-              <a
-                href={`/admin/agreements?page=${page + 1}${statusFilter ? `&status=${statusFilter}` : ''}${search ? `&q=${encodeURIComponent(search)}` : ''}`}
-                class="btn btn-sm btn-ghost"
-              >
-                Next →
-              </a>
-            )}
-          </div>
-        </div>
+          )}
+        </>
       )}
-    </div>
+    </section>
   </div>
-
-  <!-- Toast Notification Hub -->
-  <div class="toast-hub" id="toast-hub" aria-live="polite"></div>
 </AdminLayout>
 
 <script>
-  function showToast(message: string, type: 'success' | 'error' = 'success') {
-    const hub = document.getElementById('toast-hub');
-    if (!hub) return;
-    const toast = document.createElement('div');
-    toast.className = `toast-item toast-${type}`;
-    toast.innerHTML = `<span>${message}</span>`;
-    hub.appendChild(toast);
-    setTimeout(() => {
-      toast.classList.add('fade-out');
-      setTimeout(() => toast.remove(), 300);
-    }, 3000);
+  const toast = (m: string, t: 'success' | 'error' = 'success') => (window as any).showAdminToast?.(m, t);
+
+  document.querySelectorAll<HTMLButtonElement>('[data-copy-link]').forEach((btn) => btn.addEventListener('click', async () => {
+    const link = `${location.origin}/agreements/${btn.dataset.copyLink}`;
+    try { await navigator.clipboard.writeText(link); toast('Signing link copied. Send it to the client.'); }
+    catch { prompt('Copy the signing link:', link); }
+  }));
+
+  document.querySelectorAll<HTMLButtonElement>('[data-delete]').forEach((btn) => btn.addEventListener('click', async () => {
+    const number = btn.dataset.number;
+    if (!confirm(`Delete agreement ${number}? This cannot be undone.`)) return;
+    btn.disabled = true;
+    try {
+      const res = await fetch(`/api/admin/agreements/${btn.dataset.delete}`, { method: 'DELETE' });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || 'Could not delete this agreement.');
+      btn.closest('[data-row]')?.remove();
+      toast(`Agreement ${number} deleted.`);
+    } catch (e: any) { toast(e.message, 'error'); btn.disabled = false; }
+  }));
+
+  // Live: refresh the list when the team or a client changes an agreement
+  addEventListener('asc:db-sync', () => { if (!document.querySelector('dialog[open]') && document.activeElement?.tagName !== 'INPUT') location.reload(); });
+</script>
+
+<style>
+  .agr .o-kpi { color: inherit; } .agr .o-kpi:hover { background: var(--hover); }
+  .agr-toolbar { align-items: flex-start; }
+  .agr-search { flex: 1 1 260px; max-width: 420px; }
+  .agr-filters { flex-wrap: wrap; height: auto; }
+  .agr-filters a { height: 24px; padding: 0 9px; border-radius: 4px; font-size: .82rem; color: var(--text-muted); display: inline-flex; align-items: center; gap: 6px; }
+  .agr-filters a[aria-pressed='true'] { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgb(0 0 0 / .08); font-weight: 560; }
+  .agr-filters em { font-style: normal; color: var(--text-faint); font-size: .76rem; }
+
+  /* Desktop: one aligned row per agreement */
+  .agr-head, .agr-row { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.3fr) minmax(0, .8fr) minmax(0, 1fr) auto; gap: 16px; align-items: center; padding: 0 var(--pad); }
+  .agr-head { height: 34px; border-bottom: 1px solid var(--border); background: var(--surface-sunken); color: var(--text-faint); font-size: .76rem; font-weight: 560; border-radius: var(--r-lg) var(--r-lg) 0 0; }
+  .agr-list { list-style: none; margin: 0; padding: 0; }
+  .agr-row { padding-block: 12px; border-top: 1px solid var(--border-subtle); }
+  .agr-row:first-child { border-top: 0; }
+  .agr-row:hover { background: var(--hover); }
+  .agr-row b { display: block; font-weight: 560; font-size: .88rem; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .agr-row small { display: block; color: var(--text-faint); font-size: .76rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .agr-main { min-width: 0; color: inherit; }
+  .agr-main:hover b { color: var(--accent-text); }
+  .agr-client, .agr-value, .agr-status { min-width: 0; }
+  .agr-value b { font-variant-numeric: tabular-nums; }
+  .agr-status { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; }
+  .agr-sigs { display: flex; gap: 10px; font-size: .74rem; color: var(--text-faint); white-space: nowrap; }
+  .agr-sigs .ok { color: var(--green); font-weight: 560; }
+  .agr-actions { display: flex; align-items: center; gap: 4px; justify-content: flex-end; }
+  .agr-actions .o-icon-btn { color: var(--text-muted); }
+  .agr-del:hover { color: var(--red) !important; background: var(--red-soft) !important; }
+  .agr-pages { display: flex; align-items: center; gap: 8px; padding: 10px var(--pad); border-top: 1px solid var(--border-subtle); font-size: .82rem; }
+
+  /* Tablet: two lines per agreement */
+  @media (max-width: 1180px) {
+    .agr-head { display: none; }
+    .agr-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; grid-template-areas: "main client value" "status status actions"; row-gap: 10px; }
+    .agr-main { grid-area: main; } .agr-client { grid-area: client; } .agr-value { grid-area: value; text-align: right; }
+    .agr-status { grid-area: status; flex-direction: row; align-items: center; gap: 12px; }
+    .agr-actions { grid-area: actions; }
   }
 
-  // Copy Code Handlers
-  document.querySelectorAll('[data-action="copy-code"]').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const code = btn.getAttribute('data-code');
-      if (!code) return;
-      try {
-        await navigator.clipboard.writeText(code);
-        showToast(`Agreement Code "${code}" copied! Send this code to client.`);
-      } catch {
-        prompt('Copy agreement code:', code);
-      }
-    });
-  });
-
-  // Copy Link Handlers
-  document.querySelectorAll('[data-action="copy-link"]').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const token = btn.getAttribute('data-token');
-      if (!token) return;
-      const fullUrl = `${window.location.origin}/agreements/${token}`;
-      try {
-        await navigator.clipboard.writeText(fullUrl);
-        showToast('Secure signing link copied to clipboard!');
-      } catch {
-        prompt('Copy secure signing link:', fullUrl);
-      }
-    });
-  });
-
-  // Delete Agreement Handlers
-  document.querySelectorAll('[data-action="delete-agreement"]').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const id = btn.getAttribute('data-id');
-      const code = btn.getAttribute('data-code');
-      if (!id) return;
-      if (!confirm(`Are you sure you want to permanently delete agreement "${code}"? This action cannot be undone.`)) {
-        return;
-      }
-      try {
-        const res = await fetch(`/api/admin/agreements/${id}`, {
-          method: 'DELETE',
-          headers: { 'Content-Type': 'application/json' },
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Failed to delete agreement');
-        showToast(`Agreement "${code}" deleted successfully!`);
-        btn.closest('tr')?.remove();
-      } catch (err: any) {
-        alert(err.message || 'Failed to delete agreement');
-      }
-    });
-  });
-</script>
+  /* Phone: one card per agreement */
+  @media (max-width: 640px) {
+    .agr-search { max-width: none; flex-basis: 100%; }
+    .agr-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "main value" "client client" "status status" "actions actions"; row-gap: 8px; padding-block: 14px; }
+    .agr-status { flex-wrap: wrap; }
+    .agr-actions { justify-content: flex-start; border-top: 1px solid var(--border-subtle); padding-top: 10px; }
+    .agr-actions .o-btn { flex: 1; }
+    .agr-pages { flex-wrap: wrap; }
+  }
+</style>

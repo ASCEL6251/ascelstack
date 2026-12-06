@@ -76,8 +76,9 @@ button.o-synced { height: 26px; padding: 0 8px; border-radius: var(--r); } butto
 .o-shell { display: grid; grid-template-columns: 248px minmax(0, 1fr); min-height: calc(100vh - 44px); }
 .o-side { position: sticky; top: 44px; height: calc(100vh - 44px); overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; gap: 2px; padding: 10px 10px 12px; background: var(--sidebar); border-right: 1px solid var(--border-subtle); }
 .o-ws { display: flex; align-items: center; gap: 10px; padding: 6px 8px 10px; }
-.o-logo { width: 28px; height: 28px; border-radius: 7px; display: grid; place-items: center; background: #1d2d3d; color: #94bce3; font-weight: 750; font-size: .85rem; flex: none; }
-.one[data-theme='dark'] .o-logo { background: #2a3f55; color: #cfe0f2; }
+.o-logo { width: 28px; height: 28px; display: grid; place-items: center; flex: none; color: #1d2d3d; }
+.one[data-theme='dark'] .o-logo { color: #e7e8eb; }
+.o-mark { display: block; }
 .o-ws b { display: block; font-size: .92rem; } .o-ws small { color: var(--text-muted); font-size: .76rem; }
 .o-side-search { display: flex; align-items: center; gap: 8px; height: 30px; margin: 0 2px 6px; padding: 0 6px 0 9px; border: 1px solid var(--border); border-radius: var(--r); background: var(--surface); color: var(--text-faint); font-size: .86rem; }
 .o-side-search span { flex: 1; text-align: left; }
@@ -332,7 +333,7 @@ html:has(> body.one)::-webkit-scrollbar { display: none; width: 0; height: 0; }
 /* Forms */
 .o-form { display: grid; gap: 12px; }
 .o-form label { display: grid; gap: 5px; font-size: .8rem; font-weight: 560; color: var(--text-muted); }
-.o-form input, .o-form select, .o-form textarea, .o-select { width: 100%; min-height: 34px; padding: 7px 10px; border: 1px solid var(--border); border-radius: var(--r); background: var(--surface); color: var(--text); font-size: .9rem; font-weight: 400; }
+.o-form input:not([type="radio"]):not([type="checkbox"]), .o-form select, .o-form textarea, .o-select { width: 100%; min-height: 34px; padding: 7px 10px; border: 1px solid var(--border); border-radius: var(--r); background: var(--surface); color: var(--text); font-size: .9rem; font-weight: 400; }
 .o-form textarea { resize: vertical; min-height: 96px; }
 .o-form input:focus, .o-form select:focus, .o-form textarea:focus, .o-select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .o-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }

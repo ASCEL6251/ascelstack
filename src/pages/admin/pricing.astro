@@ -73,481 +73,177 @@ const startingCount = serviceItems.filter((s) => s.pricing.type === 'starting').
 const disciplines = Array.from(new Set(serviceItems.map((s) => s.discipline))).sort();
 ---
 
-<AdminLayout
-  title="Service Pricing & Coming Soon Controls"
-  activeNav="pricing"
-  breadcrumbs={[{ label: 'Service Pricing' }]}
-  session={session}
->
-  <!-- Page Header -->
-  <div class="pricing-admin-header">
-    <div>
-      <div class="header-tags">
-        <span class="eyebrow">Database Catalog Controls</span>
-        <span class="live-sync-pill">
-          <span class="live-dot"></span> Live Sync
-        </span>
+<AdminLayout title="Services & pricing" activeNav="pricing" breadcrumbs={[{ label: 'Services & pricing' }]} session={session}>
+  <div class="pr">
+    <div class="o-page-head">
+      <div><h1>Services &amp; pricing</h1><p class="o-sub">Prices and availability for all {totalCount} services. Changes go live on the website as soon as you save.</p></div>
+      <div class="o-actions">
+        <a class="o-btn o-btn-secondary" href="/services" target="_blank" rel="noopener">View on website</a>
       </div>
-      <h1 class="display h2">Service Pricing & Availability</h1>
-      <p class="header-subtitle">
-        Directly modify pricing, tiers, and unplug "Coming Soon" across all {totalCount} catalogue services with instant real-time synchronization to the main website.
-      </p>
     </div>
 
-    <div class="header-actions">
-      <a href="/services" target="_blank" rel="noopener noreferrer" class="btn btn-outline" title="Open Main Website Service Catalogue in new tab">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
-          <polyline points="15 3 21 3 21 9"></polyline>
-          <line x1="10" y1="14" x2="21" y2="3"></line>
-        </svg>
-        <span>View Live Site</span>
-      </a>
-    </div>
-  </div>
-
-  <!-- Metric Statistics Ribbon -->
-  <div class="pricing-stats-grid">
-    <div class="stat-box is-active-stat" data-stat-filter="all">
-      <span class="mono stat-label">Total Services</span>
-      <strong class="stat-number">{totalCount}</strong>
-      <span class="stat-desc">Complete catalog</span>
+    <div class="o-kpis pr-stats" style="--n:5">
+      <button type="button" class="o-kpi stat-box is-active-stat" data-stat-filter="all"><span class="o-kpi-l">All services</span><span class="o-kpi-v">{totalCount}</span><span class="o-kpi-d">Full catalogue</span></button>
+      <button type="button" class="o-kpi stat-box" data-stat-filter="open"><span class="o-kpi-l"><i class="pr-dot live"></i>Live</span><span class="o-kpi-v" id="stat-live-count">{liveCount}</span><span class="o-kpi-d">Bookable on the site</span></button>
+      <button type="button" class="o-kpi stat-box" data-stat-filter="soon"><span class="o-kpi-l"><i class="pr-dot soon"></i>Coming soon</span><span class="o-kpi-v" id="stat-soon-count">{soonCount}</span><span class="o-kpi-d">Interest only</span></button>
+      <button type="button" class="o-kpi stat-box" data-stat-filter="package"><span class="o-kpi-l">Packages</span><span class="o-kpi-v">{packageCount}</span><span class="o-kpi-d">Tiered options</span></button>
+      <button type="button" class="o-kpi stat-box" data-stat-filter="fixed"><span class="o-kpi-l">Fixed &amp; from</span><span class="o-kpi-v">{fixedCount + startingCount}</span><span class="o-kpi-d">{fixedCount} fixed · {startingCount} from</span></button>
     </div>
 
-    <div class="stat-box stat-live" data-stat-filter="open">
-      <span class="mono stat-label">Live / Open</span>
-      <strong class="stat-number text-success" id="stat-live-count">{liveCount}</strong>
-      <span class="stat-desc">Live on main site</span>
-    </div>
-
-    <div class="stat-box stat-soon" data-stat-filter="soon">
-      <span class="mono stat-label">Coming Soon</span>
-      <strong class="stat-number text-amber" id="stat-soon-count">{soonCount}</strong>
-      <span class="stat-desc">Click to unplug status</span>
-    </div>
-
-    <div class="stat-box" data-stat-filter="package">
-      <span class="mono stat-label">Package Services</span>
-      <strong class="stat-number text-accent">{packageCount}</strong>
-      <span class="stat-desc">Multi-tier (5 packages)</span>
-    </div>
-
-    <div class="stat-box" data-stat-filter="fixed">
-      <span class="mono stat-label">Fixed & Starting</span>
-      <strong class="stat-number">{fixedCount + startingCount}</strong>
-      <span class="stat-desc">{fixedCount} fixed · {startingCount} starting</span>
-    </div>
-  </div>
-
-  <!-- Filter & Search Toolbar -->
-  <div class="pricing-toolbar card-panel">
-    <div class="toolbar-search">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="search-icon">
-        <circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-      </svg>
-      <input
-        type="search"
-        id="search-input"
-        placeholder="Search 233 services by code (ASC-0001), name, or keyword..."
-        autocomplete="off"
-      />
-      <span class="mono search-count" id="search-count">{totalCount} services</span>
-    </div>
-
-    <div class="toolbar-filters">
-      <!-- Status Filter Tabs -->
-      <div class="filter-group">
-        <span class="filter-label mono">Status:</span>
-        <div class="segmented-control" id="status-filter">
+    <div class="o-card pr-filters">
+      <label class="o-field pr-search">
+        <svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input type="search" id="search-input" placeholder="Search by code, name or keyword" autocomplete="off" aria-label="Search services" />
+        <span class="o-faint pr-count" id="search-count">{totalCount} services</span>
+      </label>
+      <div class="pr-filter-row">
+        <div class="o-seg" id="status-filter" role="radiogroup" aria-label="Status">
           <button type="button" class="seg-btn is-active" data-val="all">All</button>
-          <button type="button" class="seg-btn" data-val="open">Live Only</button>
-          <button type="button" class="seg-btn" data-val="soon">Coming Soon</button>
+          <button type="button" class="seg-btn" data-val="open">Live</button>
+          <button type="button" class="seg-btn" data-val="soon">Coming soon</button>
         </div>
-      </div>
-
-      <!-- Layer Filter -->
-      <div class="filter-group">
-        <span class="filter-label mono">Layer:</span>
-        <select id="layer-filter" class="filter-select">
-          <option value="all">All Layers</option>
-          <option value="build">Build</option>
-          <option value="grow">Grow</option>
-          <option value="run">Run</option>
-        </select>
-      </div>
-
-      <!-- Discipline Filter -->
-      <div class="filter-group">
-        <span class="filter-label mono">Discipline:</span>
-        <select id="discipline-filter" class="filter-select">
-          <option value="all">All Disciplines ({disciplines.length})</option>
-          {disciplines.map((d) => <option value={d}>{d}</option>)}
-        </select>
-      </div>
-
-      <!-- Type Filter -->
-      <div class="filter-group">
-        <span class="filter-label mono">Type:</span>
-        <select id="type-filter" class="filter-select">
-          <option value="all">All Types</option>
-          <option value="package">Package (5 options)</option>
-          <option value="fixed">Fixed Price</option>
-          <option value="starting">Starting Price</option>
-        </select>
-      </div>
-
-      <button type="button" id="reset-filters-btn" class="btn btn-ghost btn-sm" title="Reset all filters">
-        Reset
-      </button>
-    </div>
-  </div>
-
-  <!-- Services Table Container -->
-  <div class="card-panel table-panel">
-    <div class="table-wrapper">
-      <table class="pricing-table" id="pricing-table">
-        <thead>
-          <tr>
-            <th class="col-code mono">Code</th>
-            <th class="col-name">Service & Discipline</th>
-            <th class="col-status">Status / Unplug</th>
-            <th class="col-type mono">Model</th>
-            <th class="col-small">Small Business Price</th>
-            <th class="col-mid">Mid-Size Price</th>
-            <th class="col-market">Market Benchmark</th>
-            <th class="col-actions text-right">Action</th>
-          </tr>
-        </thead>
-        <tbody id="pricing-tbody">
-          {serviceItems.map((s) => {
-            const isOpen = s.pricing.status === 'open';
-            const price = s.cardPricing;
-            const searchHaystack = `${s.code} ${s.name} ${s.discipline} ${s.description} ${s.pricing.type} ${s.pricing.billing || ''}`.toLowerCase();
-            return (
-              <tr
-                class:list={['service-row', { 'is-soon': !isOpen }]}
-                data-code={s.code}
-                data-status={s.pricing.status}
-                data-layer={s.layer}
-                data-discipline={s.discipline}
-                data-type={s.pricing.type}
-                data-search={searchHaystack}
-              >
-                <!-- Code -->
-                <td class="col-code">
-                  <div class="code-wrapper">
-                    <span class="mono code-tag">{s.code}</span>
-                    <span class:list={['layer-tag-sm', `layer-${s.layer}`]}>{s.layer}</span>
-                  </div>
-                </td>
-
-                <!-- Name & Description -->
-                <td class="col-name">
-                  <div class="service-meta-box">
-                    <strong class="service-name">{s.name}</strong>
-                    <span class="service-desc">{s.description}</span>
-                    <span class="mono discipline-badge">{s.discipline}</span>
-                  </div>
-                </td>
-
-                <!-- Status & 1-Click Unplug Toggle -->
-                <td class="col-status">
-                  <div class="status-action-cell">
-                    <span class:list={['status-badge', isOpen ? 'badge-live' : 'badge-soon']} data-status-label>
-                      <span class="status-circle"></span>
-                      {isOpen ? 'LIVE' : 'COMING SOON'}
-                    </span>
-                    <button
-                      type="button"
-                      class="btn-toggle-status"
-                      data-action="toggle-status"
-                      data-code={s.code}
-                      data-target-status={isOpen ? 'soon' : 'open'}
-                      title={isOpen ? 'Change to Coming Soon' : 'Unplug Coming Soon and publish live pricing'}
-                    >
-                      {isOpen ? 'Set Coming Soon' : '⚡ Unplug (Go Live)'}
-                    </button>
-                  </div>
-                </td>
-
-                <!-- Pricing Model -->
-                <td class="col-type mono">
-                  <span class:list={['type-pill', `type-${s.pricing.type}`]}>
-                    {s.pricing.type === 'package' ? '5 Packages' : s.pricing.type === 'fixed' ? 'Fixed' : 'Starting'}
-                  </span>
-                  {s.pricing.billing && <span class="billing-hint">{s.pricing.billing}</span>}
-                </td>
-
-                <!-- Small Biz Price -->
-                <td class="col-small">
-                  <div class="price-val-box">
-                    <strong class="price-val">
-                      {s.pricing.small.price !== null ? formatINR(s.pricing.small.price) : (s.pricing.small.text || 'On quote')}
-                    </strong>
-                    {s.pricing.small.unit && <span class="unit-val mono">{s.pricing.small.unit}</span>}
-                  </div>
-                </td>
-
-                <!-- Mid-Size Price -->
-                <td class="col-mid">
-                  <div class="price-val-box">
-                    <strong class="price-val">
-                      {s.pricing.mid.price !== null ? formatINR(s.pricing.mid.price) : (s.pricing.mid.text || 'On quote')}
-                    </strong>
-                    {s.pricing.mid.unit && <span class="unit-val mono">{s.pricing.mid.unit}</span>}
-                  </div>
-                </td>
-
-                <!-- Market Benchmark -->
-                <td class="col-market">
-                  <span class="market-val" title={s.pricing.market || 'No market rate noted'}>
-                    {s.pricing.market || '—'}
-                  </span>
-                </td>
-
-                <!-- Actions -->
-                <td class="col-actions text-right">
-                  <div class="actions-group">
-                    <button
-                      type="button"
-                      class="btn btn-sm btn-outline btn-edit"
-                      data-action="edit-pricing"
-                      data-code={s.code}
-                    >
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
-                        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
-                      </svg>
-                      <span>Edit</span>
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-
-      <!-- Empty State -->
-      <div class="pricing-empty" id="pricing-empty" hidden>
-        <p class="mono text-muted">No services match the current search or filters.</p>
-        <button type="button" class="btn btn-sm btn-outline" id="clear-search-btn">Clear Search & Filters</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Slide-Over Full Pricing Editor Drawer -->
-  <div class="pricing-drawer-backdrop" id="drawer-backdrop" hidden></div>
-  <aside class="pricing-drawer" id="pricing-drawer" aria-hidden="true">
-    <div class="drawer-header">
-      <div>
-        <div class="header-tags">
-          <span class="mono code-pill" id="drawer-code">ASC-0001</span>
-          <span class="mono discipline-badge" id="drawer-discipline">Discipline</span>
-        </div>
-        <h2 class="display h3" id="drawer-name">Service Name</h2>
-        <p class="drawer-desc" id="drawer-desc">Service description</p>
-      </div>
-      <button type="button" class="drawer-close" id="drawer-close-btn" aria-label="Close drawer">×</button>
-    </div>
-
-    <!-- Live Card Preview Card -->
-    <div class="drawer-preview-section">
-      <span class="mono preview-label">Live Site Preview</span>
-      <div class="preview-card" id="preview-card">
-        <div class="preview-top">
-          <span class="mono preview-id" id="preview-id">ASC-0001</span>
-          <span class="preview-badge" id="preview-badge" hidden>Coming soon</span>
-        </div>
-        <h3 class="preview-name" id="preview-name">Service Name</h3>
-        <p class="preview-desc" id="preview-desc">Service description</p>
-        <div class="preview-price-box" id="preview-price-box">
-          <span class="mono preview-type-label" id="preview-type-label">5 packages</span>
-          <div class="preview-price-row">
-            <span class="preview-prefix" id="preview-prefix">From</span>
-            <strong class="preview-amt" id="preview-amt">₹2,999</strong>
-            <span class="preview-unit" id="preview-unit">one-time</span>
-          </div>
-          <span class="preview-market" id="preview-market">Market: ₹10,000–₹80,000</span>
-        </div>
-        <div class="preview-cta-row">
-          <span class="preview-btn" id="preview-btn">Choose package +</span>
-        </div>
+        <select id="layer-filter" class="o-select" aria-label="Layer"><option value="all">All layers</option><option value="build">Build</option><option value="grow">Grow</option><option value="run">Run</option></select>
+        <select id="discipline-filter" class="o-select" aria-label="Discipline"><option value="all">All disciplines</option>{disciplines.map((d) => <option value={d}>{d}</option>)}</select>
+        <select id="type-filter" class="o-select" aria-label="Pricing model"><option value="all">All models</option><option value="package">Packages</option><option value="fixed">Fixed price</option><option value="starting">From price</option></select>
+        <button type="button" id="reset-filters-btn" class="o-btn o-btn-ghost o-btn-sm">Reset</button>
       </div>
     </div>
 
-    <!-- Drawer Form -->
-    <form class="drawer-form" id="pricing-form">
-      <input type="hidden" id="form-code" name="serviceCode" />
-
-      <!-- Section 1: Availability Status & Unplug Coming Soon -->
-      <div class="form-section">
-        <h3 class="form-section-title">Availability & "Coming Soon" Setting</h3>
-        <p class="form-section-desc">
-          Toggle between Live (prices active on website) and Coming Soon.
-        </p>
-        <div class="status-radio-grid">
-          <label class="status-radio-card" id="status-card-open">
-            <input type="radio" name="status" value="open" id="status-open-radio" />
-            <div class="radio-card-content">
-              <div class="radio-title-row">
-                <span class="status-circle-green"></span>
-                <strong>Live & Active (Unplugged)</strong>
+    <section class="o-card">
+      <div class="pr-head" aria-hidden="true"><span>Service</span><span>Model</span><span>Small business</span><span>Mid-size</span><span class="pr-col-market">Market rate</span><span>Status</span><span></span></div>
+      <ul class="pr-list" id="pricing-tbody">
+        {serviceItems.map((s) => {
+          const isOpen = s.pricing.status === 'open';
+          const hay = `${s.code} ${s.name} ${s.discipline} ${s.description} ${s.pricing.type} ${s.pricing.billing || ''}`.toLowerCase();
+          return (
+            <li class:list={['service-row', { 'is-soon': !isOpen }]} data-code={s.code} data-status={s.pricing.status} data-layer={s.layer} data-discipline={s.discipline} data-type={s.pricing.type} data-search={hay}>
+              <div class="pr-svc">
+                <small class="o-mono">{s.code} · <span class="pr-layer">{s.layer}</span></small>
+                <b>{s.name}</b>
+                <small>{s.discipline}</small>
               </div>
-              <p>Prices displayed on main site. Users can choose packages or add to estimate immediately.</p>
-            </div>
-          </label>
-
-          <label class="status-radio-card" id="status-card-soon">
-            <input type="radio" name="status" value="soon" id="status-soon-radio" />
-            <div class="radio-card-content">
-              <div class="radio-title-row">
-                <span class="status-circle-amber"></span>
-                <strong>Coming Soon</strong>
+              <div class="pr-model">
+                <span class={`type-pill type-${s.pricing.type}`}>{s.pricing.type === 'package' ? 'Packages' : s.pricing.type === 'fixed' ? 'Fixed' : 'From'}</span>
+                {s.pricing.billing && <small>{s.pricing.billing}</small>}
               </div>
-              <p>Displays "Coming soon" dashed card. Users register interest instead of adding to cart.</p>
+              <div class="pr-price col-small">
+                <small class="pr-tier">Small business</small>
+                <b class="price-val">{s.pricing.small.price !== null ? formatINR(s.pricing.small.price) : (s.pricing.small.text || 'On quote')}</b>
+                <small class="unit-val">{s.pricing.small.unit}</small>
+              </div>
+              <div class="pr-price col-mid">
+                <small class="pr-tier">Mid-size</small>
+                <b class="price-val">{s.pricing.mid.price !== null ? formatINR(s.pricing.mid.price) : (s.pricing.mid.text || 'On quote')}</b>
+                <small class="unit-val">{s.pricing.mid.unit}</small>
+              </div>
+              <div class="pr-col-market"><small class="market-val" title={s.pricing.market || ''}>{s.pricing.market || '—'}</small></div>
+              <div class="pr-status">
+                <span class:list={['status-badge', isOpen ? 'badge-live' : 'badge-soon']} data-status-label><span class="status-circle"></span>{isOpen ? 'Live' : 'Coming soon'}</span>
+                <button type="button" class="btn-toggle-status" data-action="toggle-status" data-code={s.code} data-target-status={isOpen ? 'soon' : 'open'}>{isOpen ? 'Set coming soon' : 'Go live'}</button>
+              </div>
+              <div class="pr-act">
+                <button type="button" class="o-btn o-btn-secondary o-btn-sm" data-action="edit-pricing" data-code={s.code}>Edit</button>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      <div class="o-empty" id="pricing-empty" hidden>
+        <b>No services match</b><p>Try another search or clear the filters.</p>
+        <button type="button" class="o-btn o-btn-secondary o-btn-sm" id="clear-search-btn">Clear filters</button>
+      </div>
+    </section>
+
+    <!-- Editor: slides in from the right, full screen on phones -->
+    <div class="pricing-drawer-backdrop" id="drawer-backdrop" hidden></div>
+    <aside class="pricing-drawer" id="pricing-drawer" aria-hidden="true" aria-labelledby="drawer-name">
+      <div class="drawer-header">
+        <div style="min-width:0">
+          <small class="o-mono o-faint"><span id="drawer-code">ASC-0001</span> · <span id="drawer-discipline">Discipline</span></small>
+          <h2 id="drawer-name">Service</h2>
+          <p class="o-sub" id="drawer-desc"></p>
+        </div>
+        <button type="button" class="o-icon-btn" id="drawer-close-btn" aria-label="Close editor"><svg class="i"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="drawer-body">
+        <div class="drawer-preview-section">
+          <small class="o-faint">Preview on the website</small>
+          <div class="preview-card" id="preview-card">
+            <div class="preview-top"><span class="o-mono o-faint" id="preview-id">ASC-0001</span><span class="o-pill warn" id="preview-badge" hidden>Coming soon</span></div>
+            <h3 id="preview-name">Service</h3>
+            <p id="preview-desc"></p>
+            <div class="preview-price-box" id="preview-price-box">
+              <small class="o-faint" id="preview-type-label">5 packages</small>
+              <div class="preview-price-row"><small id="preview-prefix">From</small><b id="preview-amt">₹0</b><small id="preview-unit">one-time</small></div>
+              <small class="o-faint" id="preview-market"></small>
             </div>
-          </label>
+            <div class="preview-cta-row"><span class="preview-btn" id="preview-btn">Choose package +</span></div>
+          </div>
         </div>
-      </div>
 
-      <!-- Section 2: Pricing Type Model -->
-      <div class="form-section">
-        <h3 class="form-section-title">Pricing Model</h3>
-        <div class="form-grid-3">
-          <label class="model-radio-card">
-            <input type="radio" name="type" value="package" id="type-package" />
-            <span><strong>Package</strong><small>5 defined tiers (Starter, Basic, etc.)</small></span>
-          </label>
-          <label class="model-radio-card">
-            <input type="radio" name="type" value="fixed" id="type-fixed" />
-            <span><strong>Fixed Price</strong><small>Flat project or item rate</small></span>
-          </label>
-          <label class="model-radio-card">
-            <input type="radio" name="type" value="starting" id="type-starting" />
-            <span><strong>Starting Price</strong><small>"From ₹..." scope-based rate</small></span>
-          </label>
-        </div>
-      </div>
-
-      <!-- Section 3: Small Business Tier -->
-      <div class="form-section">
-        <h3 class="form-section-title">Small Business Pricing Tier</h3>
-        <div class="form-row-2">
-          <div class="form-group">
-            <label for="smallPrice">Price (₹ INR, excl. GST)</label>
-            <div class="input-currency">
-              <span class="currency-prefix">₹</span>
-              <input type="number" id="smallPrice" name="smallPrice" min="0" step="1" placeholder="e.g. 2999" />
+        <form class="drawer-form o-form" id="pricing-form">
+          <input type="hidden" id="form-code" name="serviceCode" />
+          <fieldset class="form-section">
+            <legend>Availability</legend>
+            <div class="pr-choice-2">
+              <label class="pr-choice" id="status-card-open"><input type="radio" name="status" value="open" id="status-open-radio" /><span><b><i class="pr-dot live"></i>Live</b><small>Prices show on the website and clients can add it to their cart.</small></span></label>
+              <label class="pr-choice" id="status-card-soon"><input type="radio" name="status" value="soon" id="status-soon-radio" /><span><b><i class="pr-dot soon"></i>Coming soon</b><small>Shown as coming soon. Clients can register interest only.</small></span></label>
             </div>
-            <span class="field-hint">Leave blank if custom/on-quote.</span>
-          </div>
-
-          <div class="form-group">
-            <label for="smallUnit">Billing Unit / Frequency</label>
-            <input type="text" id="smallUnit" name="smallUnit" placeholder="e.g. one-time, per month, per SKU" />
-          </div>
-        </div>
-
-        <div class="form-row-2">
-          <div class="form-group">
-            <label for="smallDetail">Price Details / Tier Summary</label>
-            <input type="text" id="smallDetail" name="smallDetail" placeholder="e.g. 5 packages from ₹2,999" />
-          </div>
-
-          <div class="form-group">
-            <label for="smallText">Non-numeric Text (when price is on quote / %)</label>
-            <input type="text" id="smallText" name="smallText" placeholder="e.g. 15% of campaign budget, On quote" />
-          </div>
-        </div>
-      </div>
-
-      <!-- Section 4: Mid-Size Business Tier -->
-      <div class="form-section">
-        <h3 class="form-section-title">Mid-Size Business Pricing Tier</h3>
-        <div class="form-row-2">
-          <div class="form-group">
-            <label for="midPrice">Price (₹ INR, excl. GST)</label>
-            <div class="input-currency">
-              <span class="currency-prefix">₹</span>
-              <input type="number" id="midPrice" name="midPrice" min="0" step="1" placeholder="e.g. 29999" />
+          </fieldset>
+          <fieldset class="form-section">
+            <legend>Pricing model</legend>
+            <div class="pr-choice-3">
+              <label class="pr-choice"><input type="radio" name="type" value="package" id="type-package" /><span><b>Packages</b><small>Several tiers to pick from</small></span></label>
+              <label class="pr-choice"><input type="radio" name="type" value="fixed" id="type-fixed" /><span><b>Fixed</b><small>One flat price</small></span></label>
+              <label class="pr-choice"><input type="radio" name="type" value="starting" id="type-starting" /><span><b>From</b><small>“From ₹…”, scope-based</small></span></label>
             </div>
-            <span class="field-hint">Leave blank if custom/on-quote.</span>
+          </fieldset>
+          <fieldset class="form-section">
+            <legend>Small business</legend>
+            <div class="o-two">
+              <label>Price (₹, excl. GST)<span class="pr-money"><span>₹</span><input type="number" id="smallPrice" name="smallPrice" min="0" step="1" placeholder="Blank = on quote" /></span></label>
+              <label>Billing unit<input type="text" id="smallUnit" name="smallUnit" placeholder="one-time, per month…" /></label>
+            </div>
+            <div class="o-two">
+              <label>Summary<input type="text" id="smallDetail" name="smallDetail" placeholder="e.g. 5 packages from ₹2,999" /></label>
+              <label>Text instead of a price<input type="text" id="smallText" name="smallText" placeholder="e.g. On quote, 15% of budget" /></label>
+            </div>
+          </fieldset>
+          <fieldset class="form-section">
+            <legend>Mid-size business</legend>
+            <div class="o-two">
+              <label>Price (₹, excl. GST)<span class="pr-money"><span>₹</span><input type="number" id="midPrice" name="midPrice" min="0" step="1" placeholder="Blank = on quote" /></span></label>
+              <label>Billing unit<input type="text" id="midUnit" name="midUnit" placeholder="one-time, per month…" /></label>
+            </div>
+            <div class="o-two">
+              <label>Summary<input type="text" id="midDetail" name="midDetail" placeholder="e.g. Premium ₹29,999" /></label>
+              <label>Text instead of a price<input type="text" id="midText" name="midText" placeholder="e.g. Custom quote" /></label>
+            </div>
+          </fieldset>
+          <fieldset class="form-section" id="packages-section">
+            <legend>Packages</legend>
+            <div class="pr-pkg-head"><small class="o-faint">Options clients pick from when adding this service.</small><button type="button" class="o-btn o-btn-secondary o-btn-sm" id="add-pkg-btn">Add package</button></div>
+            <div class="packages-list" id="packages-list"></div>
+          </fieldset>
+          <fieldset class="form-section">
+            <legend>Market rate &amp; notes</legend>
+            <div class="o-two">
+              <label>Billing model<input type="text" id="billing" name="billing" placeholder="One-time project, monthly retainer…" /></label>
+              <label>Market rate (India)<input type="text" id="market" name="market" placeholder="e.g. ₹10,000–₹80,000" /></label>
+            </div>
+            <label>Notes for clients<textarea id="notes" name="notes" rows="2" placeholder="e.g. Domain and hosting extra. Prices exclude 18% GST."></textarea></label>
+          </fieldset>
+          <div class="drawer-footer">
+            <button type="button" class="o-btn o-btn-secondary" id="drawer-cancel-btn">Cancel</button>
+            <button type="submit" class="o-btn o-btn-primary" id="save-pricing-btn"><span class="btn-spinner" id="save-spinner" hidden></span><span id="save-btn-text">Save changes</span></button>
           </div>
-
-          <div class="form-group">
-            <label for="midUnit">Billing Unit / Frequency</label>
-            <input type="text" id="midUnit" name="midUnit" placeholder="e.g. one-time, per month, per SKU" />
-          </div>
-        </div>
-
-        <div class="form-row-2">
-          <div class="form-group">
-            <label for="midDetail">Price Details / Tier Summary</label>
-            <input type="text" id="midDetail" name="midDetail" placeholder="e.g. Premium package ₹29,999" />
-          </div>
-
-          <div class="form-group">
-            <label for="midText">Non-numeric Text</label>
-            <input type="text" id="midText" name="midText" placeholder="e.g. Custom quote" />
-          </div>
-        </div>
+        </form>
       </div>
+    </aside>
 
-      <!-- Section 5: Package Tiers Manager -->
-      <div class="form-section" id="packages-section">
-        <div class="section-head-with-action">
-          <div>
-            <h3 class="form-section-title">Package Tiers (Cart Picker)</h3>
-            <p class="form-section-desc">Manage specific options shown in the package selection popup.</p>
-          </div>
-          <button type="button" class="btn btn-sm btn-outline" id="add-pkg-btn">+ Add Package</button>
-        </div>
-
-        <div class="packages-list" id="packages-list">
-          <!-- Dynamically populated package items -->
-        </div>
-      </div>
-
-      <!-- Section 6: Market Benchmark & Billing Notes -->
-      <div class="form-section">
-        <h3 class="form-section-title">Market Benchmark & Fine Print</h3>
-        <div class="form-row-2">
-          <div class="form-group">
-            <label for="billing">Billing Model</label>
-            <input type="text" id="billing" name="billing" placeholder="e.g. One-time project, Monthly retainer" />
-          </div>
-
-          <div class="form-group">
-            <label for="market">India Market Rate Benchmark (2026)</label>
-            <input type="text" id="market" name="market" placeholder="e.g. ₹10,000–₹80,000 (freelancer)" />
-          </div>
-        </div>
-
-        <div class="form-group">
-          <label for="notes">Customer-Facing Notes & Extra Costs</label>
-          <textarea id="notes" name="notes" rows="2" placeholder="e.g. Domain + hosting ₹3,000–₹8,000/yr extra. All prices excl. 18% GST."></textarea>
-        </div>
-      </div>
-
-      <!-- Drawer Footer Actions -->
-      <div class="drawer-footer">
-        <button type="button" class="btn btn-ghost" id="drawer-cancel-btn">Cancel</button>
-        <button type="submit" class="btn btn-primary" id="save-pricing-btn">
-          <span class="btn-spinner" id="save-spinner" hidden></span>
-          <span id="save-btn-text">Save Changes</span>
-        </button>
-      </div>
-    </form>
-  </aside>
-
-  <!-- Toast Notification Container -->
-  <div class="admin-toast" id="admin-toast" role="status" aria-live="polite">
-    <span class="toast-dot"></span>
-    <span class="toast-message" id="toast-message">Pricing updated successfully!</span>
+    <div class="admin-toast" id="admin-toast" role="status" aria-live="polite"><span id="toast-message"></span></div>
   </div>
 
-  <!-- Store client-side initial services pricing cache for instant editor interactions -->
   <script id="initial-pricing-data" type="application/json" set:html={JSON.stringify(pricingMap)}></script>
   <script id="initial-services-data" type="application/json" set:html={JSON.stringify(serviceItems.map((s) => ({
     code: s.code,
@@ -559,816 +255,124 @@ const disciplines = Array.from(new Set(serviceItems.map((s) => s.discipline))).s
 </AdminLayout>
 
 <style is:global>
-  .pricing-admin-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 1.5rem;
-    margin-bottom: 2rem;
-    flex-wrap: wrap;
+  .pr .pr-stats .o-kpi { text-align: left; font: inherit; color: inherit; cursor: pointer; background: none; border-top: 0; border-right: 0; border-bottom: 0; }
+  .pr .pr-stats .o-kpi:hover { background: var(--hover); }
+  .pr .pr-stats .o-kpi.is-active-stat { background: var(--accent-soft); box-shadow: inset 0 -2px 0 var(--accent); }
+  .pr .pr-stats .o-kpi:first-child { border-left: 0; }
+  .pr-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+  .pr-dot.live { background: var(--green); } .pr-dot.soon { background: var(--amber); }
+
+  .pr-filters { padding: 12px var(--pad); margin-bottom: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .pr-search { width: 100%; }
+  .pr-count { margin-left: auto; white-space: nowrap; font-size: .78rem; }
+  .pr-filter-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .pr-filter-row .o-select { width: auto; min-width: 0; flex: 0 1 auto; height: 30px; }
+  .pr .o-seg .seg-btn { height: 24px; padding: 0 9px; border-radius: 4px; font-size: .82rem; color: var(--text-muted); }
+  .pr .o-seg .seg-btn.is-active { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgb(0 0 0 / .08); font-weight: 560; }
+
+  /* List: one aligned row per service on desktop */
+  .pr-head, .service-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, .9fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 0 var(--pad); }
+  .pr-head { height: 34px; background: var(--surface-sunken); border-bottom: 1px solid var(--border); color: var(--text-faint); font-size: .76rem; font-weight: 560; border-radius: var(--r-lg) var(--r-lg) 0 0; }
+  .pr-list { list-style: none; margin: 0; padding: 0; }
+  .service-row { padding-block: 11px; border-top: 1px solid var(--border-subtle); }
+  .service-row:first-child { border-top: 0; }
+  .service-row:hover { background: var(--hover); }
+  .service-row[hidden] { display: none; }
+  .service-row > * { min-width: 0; }
+  .service-row b { display: block; font-weight: 560; font-size: .88rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .service-row small { display: block; color: var(--text-faint); font-size: .75rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .service-row.is-soon .pr-svc b, .service-row.is-soon .price-val { color: var(--text-muted); }
+  .pr-layer { text-transform: capitalize; }
+  .pr-price .price-val { font-variant-numeric: tabular-nums; }
+  .pr-tier { display: none !important; }
+  .type-pill { display: inline-flex; height: 20px; align-items: center; padding: 0 8px; border-radius: 999px; font-size: .74rem; font-weight: 560; background: var(--neutral-soft); color: var(--text-muted); }
+  .type-pill.type-package { background: var(--accent-soft); color: var(--accent-text); }
+  .type-pill.type-fixed { background: var(--green-soft); color: var(--green); }
+  .pr-model small { margin-top: 3px; }
+  .pr-status { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+  .status-badge { display: inline-flex; align-items: center; gap: 6px; height: 20px; padding: 0 8px; border-radius: 999px; font-size: .74rem; font-weight: 560; }
+  .status-circle { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .badge-live { background: var(--green-soft); color: var(--green); }
+  .badge-soon { background: var(--amber-soft); color: var(--amber); }
+  .btn-toggle-status { font-size: .76rem; color: var(--accent-text); padding: 0; }
+  .btn-toggle-status:hover { text-decoration: underline; }
+  .btn-toggle-status:disabled { opacity: .5; }
+  .pr-act { display: flex; justify-content: flex-end; }
+
+  @media (max-width: 1320px) { .pr-col-market { display: none; } .pr-head, .service-row { grid-template-columns: minmax(0, 2fr) minmax(0, .9fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) auto; } }
+  /* Tablet: two lines per service */
+  @media (max-width: 1100px) {
+    .pr-head { display: none; }
+    .service-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) auto; grid-template-areas: "svc svc status act" "model small mid mid"; row-gap: 10px; padding-block: 13px; }
+    .pr-svc { grid-area: svc; } .pr-model { grid-area: model; } .col-small { grid-area: small; } .col-mid { grid-area: mid; } .pr-status { grid-area: status; } .pr-act { grid-area: act; }
+    .pr-tier { display: block !important; margin-bottom: 1px; }
+    .pr-stats { --n: 3 !important; }
   }
-  .header-tags {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    margin-bottom: 0.5rem;
-  }
-  .live-sync-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.45rem;
-    font-size: 0.72rem;
-    font-family: var(--font-mono);
-    color: #4ade80;
-    background: rgba(74, 222, 128, 0.1);
-    border: 1px solid rgba(74, 222, 128, 0.25);
-    padding: 0.15rem 0.55rem;
-    border-radius: 999px;
-    letter-spacing: 0.04em;
-  }
-  .live-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: #4ade80;
-    box-shadow: 0 0 8px #4ade80;
-    animation: pulse 2s infinite;
-  }
-  @keyframes pulse {
-    0%, 100% { opacity: 1; transform: scale(1); }
-    50% { opacity: 0.5; transform: scale(0.85); }
-  }
-  .header-subtitle {
-    color: var(--text-muted);
-    font-size: 0.95rem;
-    max-width: 720px;
-    line-height: 1.5;
-    margin-top: 0.35rem;
-  }
-  .header-actions {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
+  /* Phone: one card per service */
+  @media (max-width: 640px) {
+    .service-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "svc svc" "small mid" "model model" "status act"; row-gap: 10px; padding-block: 14px; }
+    .pr-model { display: flex; align-items: center; gap: 8px; } .pr-model small { margin: 0; }
+    .pr-status { flex-direction: row; align-items: center; gap: 10px; }
+    .pr-act .o-btn { min-width: 72px; }
+    .pr-stats { --n: 2 !important; }
+    .pr-stats .o-kpi:last-child { grid-column: 1 / -1; }
+    .pr-filter-row .o-select { flex: 1 1 40%; }
+    .pr-count { display: none; }
   }
 
-  /* Metric Statistics Ribbon */
-  .pricing-stats-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-    gap: 1rem;
-    margin-bottom: 1.5rem;
-  }
-  .stat-box {
-    background: var(--paper-raised);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    padding: 1rem 1.25rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-    cursor: pointer;
-    transition: all 0.2s ease;
-  }
-  .stat-box:hover {
-    border-color: rgba(148, 188, 227, 0.4);
-    transform: translateY(-2px);
-  }
-  .stat-box.is-active-stat {
-    border-color: var(--tint);
-    background: rgba(148, 188, 227, 0.06);
-  }
-  .stat-label {
-    font-size: 0.72rem;
-    color: var(--text-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-  }
-  .stat-number {
-    font-size: 1.75rem;
-    font-weight: 800;
-    line-height: 1.1;
-    font-family: var(--font-body);
-  }
-  .stat-desc {
-    font-size: 0.78rem;
-    color: var(--text-muted);
-    margin-top: 0.15rem;
-  }
-
-  /* Toolbar */
-  .pricing-toolbar {
-    margin-bottom: 1.5rem;
-    padding: 1.1rem 1.25rem;
-    display: flex;
-    flex-direction: column;
-    gap: 1rem;
-  }
-  .toolbar-search {
-    position: relative;
-    display: flex;
-    align-items: center;
-    width: 100%;
-  }
-  .search-icon {
-    position: absolute;
-    left: 1rem;
-    color: var(--text-muted);
-    pointer-events: none;
-  }
-  .toolbar-search input {
-    width: 100%;
-    height: 44px;
-    padding: 0 7rem 0 2.8rem;
-    background: var(--paper);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    color: var(--text);
-    font-size: 0.92rem;
-    transition: border-color 0.2s;
-  }
-  .toolbar-search input:focus {
-    border-color: var(--tint);
-    outline: none;
-  }
-  .search-count {
-    position: absolute;
-    right: 1rem;
-    font-size: 0.75rem;
-    color: var(--text-muted);
-  }
-  .toolbar-filters {
-    display: flex;
-    align-items: center;
-    gap: 1.25rem;
-    flex-wrap: wrap;
-  }
-  .filter-group {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-  }
-  .filter-label {
-    font-size: 0.72rem;
-    color: var(--text-muted);
-    text-transform: uppercase;
-  }
-  .segmented-control {
-    display: inline-flex;
-    background: var(--paper);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-s);
-    padding: 2px;
-  }
-  .seg-btn {
-    background: none;
-    border: none;
-    color: var(--text-muted);
-    padding: 0.35rem 0.75rem;
-    font-size: 0.8rem;
-    font-weight: 500;
-    border-radius: 4px;
-    cursor: pointer;
-    transition: all 0.2s;
-  }
-  .seg-btn.is-active {
-    background: var(--paper-raised);
-    color: var(--text);
-    font-weight: 600;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.2);
-  }
-  .filter-select {
-    background: var(--paper);
-    border: 1px solid var(--line);
-    color: var(--text);
-    padding: 0.4rem 0.85rem;
-    border-radius: var(--radius-s);
-    font-size: 0.82rem;
-    cursor: pointer;
-  }
-  .filter-select:focus {
-    border-color: var(--tint);
-    outline: none;
+  /* Editor drawer */
+  .pricing-drawer-backdrop { position: fixed; inset: 0; z-index: 60; background: rgb(10 12 16 / .38); }
+  .pricing-drawer { position: fixed; top: 0; right: 0; bottom: 0; z-index: 61; width: min(560px, 100vw); background: var(--surface); border-left: 1px solid var(--border); box-shadow: var(--shadow-pop);
+    display: flex; flex-direction: column; transform: translateX(100%); transition: transform .22s ease; visibility: hidden; }
+  .pricing-drawer.is-open { transform: none; visibility: visible; }
+  .drawer-header { display: flex; gap: 12px; align-items: flex-start; padding: 16px 18px 12px; border-bottom: 1px solid var(--border-subtle); }
+  .drawer-header > div { flex: 1; }
+  .drawer-header h2 { font-size: 1.1rem; margin: 3px 0 2px; }
+  .drawer-header .o-sub { font-size: .82rem; }
+  .drawer-body { flex: 1; overflow-y: auto; padding: 14px 18px 0; }
+  .drawer-preview-section { margin-bottom: 14px; display: grid; gap: 6px; }
+  .preview-card { border: 1px solid var(--border); border-radius: var(--r-lg); padding: 12px 14px; background: var(--surface-sunken); display: grid; gap: 4px; }
+  .preview-card.is-soon-preview { border-style: dashed; opacity: .8; }
+  .preview-top { display: flex; justify-content: space-between; align-items: center; font-size: .75rem; }
+  .preview-card h3 { font-size: .95rem; } .preview-card p { color: var(--text-muted); font-size: .8rem; }
+  .preview-price-box { margin-top: 6px; display: grid; gap: 2px; }
+  .preview-price-row { display: flex; align-items: baseline; gap: 5px; } .preview-price-row b { font-size: 1.15rem; } .preview-price-row small { color: var(--text-faint); }
+  .preview-cta-row { margin-top: 6px; } .preview-btn { display: inline-flex; height: 26px; align-items: center; padding: 0 10px; border-radius: var(--r); background: var(--accent); color: var(--on-accent); font-size: .8rem; }
+  .drawer-form fieldset { border: 0; margin: 0 0 4px; padding: 12px 0; border-top: 1px solid var(--border-subtle); display: grid; gap: 10px; min-width: 0; }
+  .drawer-form legend { font-weight: 600; font-size: .88rem; padding: 0; margin-bottom: 8px; float: left; width: 100%; }
+  .pr-choice-2, .pr-choice-3 { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pr-choice-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .pr-choice { display: flex !important; gap: 8px; align-items: flex-start; padding: 10px; border: 1px solid var(--border); border-radius: var(--r-lg); cursor: pointer; font-weight: 400 !important; }
+  .pr-choice:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+  .pr .pr-choice input { width: 15px !important; height: 15px !important; min-height: 0 !important; flex: none; margin: 2px 0 0; padding: 0; accent-color: var(--accent); box-shadow: none !important; }
+  .pr-choice b { display: block; font-weight: 600; font-size: .86rem; color: var(--text); } .pr-choice small { display: block; color: var(--text-muted); font-size: .76rem; margin-top: 2px; }
+  .pr-money { display: flex; align-items: center; border: 1px solid var(--border); border-radius: var(--r); background: var(--surface); }
+  .pr-money:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .pr-money span { padding-left: 9px; color: var(--text-faint); }
+  .pr .o-form .pr-money input { border: 0 !important; box-shadow: none !important; background: transparent; }
+  .pr-pkg-head { display: flex; align-items: center; gap: 10px; justify-content: space-between; }
+  .packages-list { display: grid; gap: 8px; }
+  .pkg-item-card { border: 1px solid var(--border); border-radius: var(--r-lg); padding: 10px 12px; display: grid; gap: 8px; }
+  .pkg-item-header { display: flex; justify-content: space-between; align-items: center; font-size: .82rem; font-weight: 600; }
+  .pkg-del-btn { color: var(--red); font-size: .78rem; }
+  .pkg-item-card .form-row-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .pkg-item-card .form-group { display: grid; gap: 4px; font-size: .78rem; color: var(--text-muted); }
+  .pkg-item-card input { height: 30px; border: 1px solid var(--border); border-radius: var(--r); padding: 0 8px; background: var(--surface); color: var(--text); font: inherit; font-size: .84rem; }
+  .drawer-footer { position: sticky; bottom: 0; display: flex; justify-content: flex-end; gap: 8px; padding: 12px 0 calc(12px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--border-subtle); margin-top: 6px; }
+  .btn-spinner { width: 12px; height: 12px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: pr-spin .7s linear infinite; }
+  @keyframes pr-spin { to { transform: rotate(360deg); } }
+  @media (max-width: 640px) {
+    .pr-choice-2, .pr-choice-3, .pkg-item-card .form-row-2 { grid-template-columns: 1fr; }
+    .drawer-footer .o-btn { flex: 1; }
   }
 
-  /* Table */
-  .table-panel {
-    padding: 0;
-    overflow: hidden;
-  }
-  .table-wrapper {
-    overflow-x: auto;
-    max-height: calc(100vh - 340px);
-    overflow-y: auto;
-  }
-  .pricing-table {
-    width: 100%;
-    border-collapse: collapse;
-    text-align: left;
-    font-size: 0.88rem;
-  }
-  .pricing-table th {
-    position: sticky;
-    top: 0;
-    background: #141c24;
-    color: var(--text-muted);
-    font-size: 0.72rem;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    padding: 0.85rem 1rem;
-    border-bottom: 1px solid var(--line);
-    z-index: 2;
-  }
-  .pricing-table td {
-    padding: 0.85rem 1rem;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-    vertical-align: middle;
-  }
-  .service-row:hover {
-    background: rgba(148, 188, 227, 0.03);
-  }
-  .service-row.is-soon {
-    opacity: 0.88;
-  }
-
-  /* Columns */
-  .code-wrapper {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-  }
-  .code-tag {
-    white-space: nowrap;
-    font-size: 0.82rem;
-    font-weight: 600;
-    color: var(--text);
-  }
-  .layer-tag-sm {
-    display: inline-block;
-    width: fit-content;
-    font-size: 0.65rem;
-    text-transform: uppercase;
-    padding: 1px 5px;
-    border-radius: 3px;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-  }
-  .layer-build { background: rgba(148, 188, 227, 0.2); color: var(--tint); }
-  .layer-grow { background: rgba(235, 114, 59, 0.2); color: var(--accent); }
-  .layer-run { background: rgba(255, 255, 255, 0.15); color: #fff; }
-
-  .service-meta-box {
-    display: flex;
-    flex-direction: column;
-    gap: 0.2rem;
-    max-width: 320px;
-  }
-  .service-name {
-    color: var(--text);
-    font-size: 0.92rem;
-    line-height: 1.25;
-  }
-  .service-desc {
-    color: var(--text-muted);
-    font-size: 0.78rem;
-    line-height: 1.35;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-  .discipline-badge {
-    font-size: 0.68rem;
-    color: var(--text-muted);
-    background: rgba(255, 255, 255, 0.05);
-    padding: 1px 6px;
-    border-radius: 3px;
-    width: fit-content;
-    margin-top: 0.15rem;
-  }
-
-  .status-action-cell {
-    display: flex;
-    flex-direction: column;
-    gap: 0.4rem;
-  }
-  .status-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    font-size: 0.7rem;
-    font-weight: 700;
-    font-family: var(--font-mono);
-    padding: 0.2rem 0.55rem;
-    border-radius: 999px;
-    letter-spacing: 0.04em;
-    width: fit-content;
-  }
-  .badge-live {
-    background: rgba(74, 222, 128, 0.15);
-    color: #4ade80;
-    border: 1px solid rgba(74, 222, 128, 0.3);
-  }
-  .badge-soon {
-    background: rgba(251, 191, 36, 0.12);
-    color: #fbbf24;
-    border: 1px dashed rgba(251, 191, 36, 0.35);
-  }
-  .status-circle {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: currentColor;
-  }
-  .btn-toggle-status {
-    background: none;
-    border: 1px solid var(--line);
-    border-radius: 4px;
-    color: var(--text-muted);
-    font-size: 0.72rem;
-    font-family: var(--font-mono);
-    padding: 0.25rem 0.5rem;
-    cursor: pointer;
-    text-align: left;
-    transition: all 0.2s;
-    width: fit-content;
-  }
-  .btn-toggle-status:hover {
-    border-color: var(--tint);
-    color: var(--text);
-    background: rgba(148, 188, 227, 0.08);
-  }
-
-  .type-pill {
-    display: inline-block;
-    font-size: 0.72rem;
-    font-weight: 600;
-    padding: 2px 7px;
-    border-radius: 4px;
-    background: rgba(255, 255, 255, 0.08);
-    color: var(--text);
-  }
-  .type-package { background: rgba(148, 188, 227, 0.18); color: var(--tint); }
-  .type-fixed { background: rgba(74, 222, 128, 0.15); color: #4ade80; }
-  .type-starting { background: rgba(235, 114, 59, 0.15); color: var(--accent); }
-  .billing-hint {
-    display: block;
-    font-size: 0.7rem;
-    color: var(--text-muted);
-    margin-top: 0.25rem;
-  }
-
-  .price-val-box {
-    display: flex;
-    flex-direction: column;
-    gap: 0.15rem;
-  }
-  .price-val {
-    font-size: 0.95rem;
-    font-weight: 700;
-    color: var(--text);
-  }
-  .unit-val {
-    font-size: 0.72rem;
-    color: var(--text-muted);
-  }
-  .market-val {
-    font-size: 0.78rem;
-    color: var(--text-muted);
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-    max-width: 180px;
-  }
-
-  .pricing-empty {
-    padding: 3rem 1.5rem;
-    text-align: center;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 1rem;
-  }
-
-  /* Slide-over Drawer */
-  .pricing-drawer-backdrop {
-    position: fixed;
-    inset: 0;
-    background: rgba(10, 15, 22, 0.7);
-    backdrop-filter: blur(4px);
-    z-index: 100;
-  }
-  .pricing-drawer {
-    position: fixed;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    width: min(680px, 100vw);
-    background: #111822;
-    border-left: 1px solid var(--line);
-    z-index: 101;
-    display: flex;
-    flex-direction: column;
-    overflow-y: auto;
-    transform: translateX(100%);
-    transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
-    box-shadow: -20px 0 60px rgba(0, 0, 0, 0.6);
-  }
-  .pricing-drawer.is-open {
-    transform: translateX(0);
-  }
-  .drawer-header {
-    padding: 1.5rem 1.5rem 1.25rem;
-    border-bottom: 1px solid var(--line);
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 1rem;
-    position: sticky;
-    top: 0;
-    background: #111822;
-    z-index: 10;
-  }
-  .drawer-desc {
-    color: var(--text-muted);
-    font-size: 0.85rem;
-    margin-top: 0.25rem;
-  }
-  .drawer-close {
-    background: none;
-    border: 1px solid var(--line);
-    border-radius: 50%;
-    width: 34px;
-    height: 34px;
-    font-size: 1.3rem;
-    color: var(--text-muted);
-    cursor: pointer;
-    display: grid;
-    place-items: center;
-  }
-  .drawer-close:hover {
-    color: #fff;
-    border-color: var(--tint);
-  }
-
-  /* Drawer Preview Card */
-  .drawer-preview-section {
-    padding: 1rem 1.5rem;
-    background: rgba(148, 188, 227, 0.04);
-    border-bottom: 1px solid var(--line);
-  }
-  .preview-label {
-    font-size: 0.68rem;
-    color: var(--tint);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    display: block;
-    margin-bottom: 0.5rem;
-  }
-  .preview-card {
-    background: var(--paper-raised);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    padding: 1rem 1.2rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.45rem;
-    transition: all 0.3s ease;
-  }
-  .preview-card.is-soon-preview {
-    border-style: dashed;
-    background: transparent;
-  }
-  .preview-top {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-  }
-  .preview-id { color: var(--text-muted); font-size: 0.8rem; }
-  .preview-badge {
-    padding: 2px 7px;
-    border-radius: 999px;
-    background: var(--ink);
-    color: var(--paper);
-    font-size: 0.68rem;
-    font-weight: 500;
-  }
-  .preview-name {
-    font-family: var(--font-display);
-    font-size: 1.15rem;
-    font-weight: 500;
-  }
-  .preview-desc { font-size: 0.82rem; color: var(--text-muted); }
-  .preview-price-box {
-    margin-top: 0.25rem;
-    padding-top: 0.6rem;
-    border-top: 1px dashed var(--line);
-    display: grid;
-    gap: 0.15rem;
-  }
-  .preview-type-label { font-size: 0.65rem; color: var(--text-muted); text-transform: uppercase; }
-  .preview-price-row { display: flex; align-items: baseline; gap: 0.35rem; }
-  .preview-prefix { font-size: 0.78rem; color: var(--text-muted); }
-  .preview-amt { font-size: 1.15rem; font-weight: 800; color: #fff; }
-  .preview-unit { font-size: 0.78rem; color: var(--text-muted); }
-  .preview-market { font-size: 0.72rem; color: var(--text-muted); opacity: 0.85; }
-  .preview-cta-row { margin-top: 0.4rem; padding-top: 0.5rem; }
-  .preview-btn {
-    display: inline-block;
-    padding: 0.35rem 0.85rem;
-    border-radius: 999px;
-    background: var(--ink);
-    color: var(--paper);
-    font-size: 0.78rem;
-    font-weight: 600;
-  }
-
-  /* Drawer Form Sections */
-  .drawer-form {
-    padding: 1.5rem;
-    display: flex;
-    flex-direction: column;
-    gap: 1.5rem;
-  }
-  .form-section {
-    background: rgba(255, 255, 255, 0.02);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    padding: 1.25rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.85rem;
-  }
-  .form-section-title {
-    font-size: 0.95rem;
-    font-weight: 700;
-    color: var(--text);
-  }
-  .form-section-desc {
-    font-size: 0.8rem;
-    color: var(--text-muted);
-    margin-top: -0.4rem;
-    line-height: 1.4;
-  }
-  .section-head-with-action {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-  }
-
-  /* Status Radio Cards */
-  .status-radio-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0.85rem;
-  }
-  .status-radio-card {
-    position: relative;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-s);
-    padding: 0.85rem;
-    background: var(--paper);
-    cursor: pointer;
-    transition: all 0.2s;
-    display: flex;
-    gap: 0.6rem;
-  }
-  .status-radio-card input {
-    margin-top: 3px;
-  }
-  .radio-card-content {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-  }
-  .radio-title-row {
-    display: flex;
-    align-items: center;
-    gap: 0.45rem;
-    font-size: 0.88rem;
-  }
-  .status-circle-green { width: 8px; height: 8px; border-radius: 50%; background: #4ade80; }
-  .status-circle-amber { width: 8px; height: 8px; border-radius: 50%; background: #fbbf24; }
-  .radio-card-content p {
-    font-size: 0.75rem;
-    color: var(--text-muted);
-    line-height: 1.35;
-  }
-  .status-radio-card:has(input:checked) {
-    border-color: var(--tint);
-    background: rgba(148, 188, 227, 0.08);
-  }
-
-  /* Model Radios */
-  .form-grid-3 {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 0.6rem;
-  }
-  .model-radio-card {
-    border: 1px solid var(--line);
-    border-radius: var(--radius-s);
-    padding: 0.65rem 0.75rem;
-    background: var(--paper);
-    cursor: pointer;
-    display: flex;
-    align-items: flex-start;
-    gap: 0.45rem;
-  }
-  .model-radio-card input { margin-top: 3px; }
-  .model-radio-card span { display: flex; flex-direction: column; font-size: 0.82rem; }
-  .model-radio-card small { font-size: 0.68rem; color: var(--text-muted); }
-  .model-radio-card:has(input:checked) {
-    border-color: var(--tint);
-    background: rgba(148, 188, 227, 0.08);
-  }
-
-  /* Form Inputs */
-  .form-row-2 {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0.85rem;
-  }
-  .form-group {
-    display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
-  }
-  .form-group label {
-    font-size: 0.78rem;
-    font-weight: 600;
-    color: var(--text);
-  }
-  .input-currency {
-    position: relative;
-    display: flex;
-    align-items: center;
-  }
-  .currency-prefix {
-    position: absolute;
-    left: 0.85rem;
-    font-size: 0.9rem;
-    color: var(--text-muted);
-  }
-  .input-currency input {
-    padding-left: 2rem !important;
-  }
-  .form-group input, .form-group textarea {
-    width: 100%;
-    padding: 0.6rem 0.85rem;
-    background: var(--paper);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-s);
-    color: var(--text);
-    font-size: 0.88rem;
-  }
-  .form-group input:focus, .form-group textarea:focus {
-    border-color: var(--tint);
-    outline: none;
-  }
-  .field-hint {
-    font-size: 0.7rem;
-    color: var(--text-muted);
-  }
-
-  /* Packages List */
-  .packages-list {
-    display: flex;
-    flex-direction: column;
-    gap: 0.85rem;
-  }
-  .pkg-item-card {
-    border: 1px solid var(--line);
-    border-radius: var(--radius-s);
-    padding: 0.85rem;
-    background: var(--paper);
-    display: flex;
-    flex-direction: column;
-    gap: 0.6rem;
-    position: relative;
-  }
-  .pkg-item-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-  }
-  .pkg-del-btn {
-    background: none;
-    border: none;
-    color: #ef4444;
-    font-size: 0.75rem;
-    cursor: pointer;
-    padding: 2px 6px;
-  }
-
-  /* Drawer Footer */
-  .drawer-footer {
-    position: sticky;
-    bottom: 0;
-    background: #111822;
-    border-top: 1px solid var(--line);
-    padding: 1rem 1.5rem;
-    display: flex;
-    justify-content: flex-end;
-    gap: 0.75rem;
-    z-index: 10;
-  }
-  .btn-spinner {
-    display: inline-block;
-    width: 14px;
-    height: 14px;
-    border: 2px solid rgba(255,255,255,0.3);
-    border-top-color: #fff;
-    border-radius: 50%;
-    animation: spin 0.8s linear infinite;
-    margin-right: 0.4rem;
-  }
-  @keyframes spin {
-    to { transform: rotate(360deg); }
-  }
-
-  /* Toast */
-  .admin-toast {
-    position: fixed;
-    bottom: 1.5rem;
-    right: 1.5rem;
-    background: #1e293b;
-    border: 1px solid rgba(148, 188, 227, 0.3);
-    border-radius: var(--radius);
-    padding: 0.85rem 1.25rem;
-    color: #fff;
-    font-size: 0.88rem;
-    font-weight: 500;
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
-    box-shadow: 0 10px 30px rgba(0,0,0,0.5);
-    z-index: 200;
-    transform: translateY(120%);
-    opacity: 0;
-    transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-  }
-  .admin-toast.is-show {
-    transform: translateY(0);
-    opacity: 1;
-  }
-  .toast-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: #4ade80;
-    box-shadow: 0 0 6px #4ade80;
-  }
-
-  @media (max-width: 768px) {
-    .pricing-toolbar { padding: 0.85rem; }
-    .status-radio-grid, .form-grid-3, .form-row-2 { grid-template-columns: 1fr; }
-  }
-
-  /* Phones and small tablets: each service becomes a card instead of an 8-column row. */
-  @media (max-width: 760px) {
-    .table-wrapper { max-height: none; overflow: visible; }
-    .pricing-table, .pricing-table tbody { display: block; }
-    .pricing-table thead { display: none; }
-    .pricing-table .service-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 0.75rem 1rem;
-      padding: 1rem;
-      border-bottom: 1px solid var(--line);
-    }
-    .pricing-table .service-row[hidden] { display: none; }
-    .pricing-table td { display: block; padding: 0; border: 0; min-width: 0; }
-    .pricing-table .col-code,
-    .pricing-table .col-name,
-    .pricing-table .col-status,
-    .pricing-table .col-type,
-    .pricing-table .col-market,
-    .pricing-table .col-actions { grid-column: 1 / -1; }
-    .code-wrapper { flex-direction: row; align-items: center; gap: 0.5rem; }
-    .service-meta-box { max-width: none; }
-    .status-action-cell { flex-direction: row; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; }
-    .pricing-table .col-type { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
-    .pricing-table .col-small::before,
-    .pricing-table .col-mid::before,
-    .pricing-table .col-market::before {
-      display: block;
-      margin-bottom: 0.2rem;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.66rem;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      color: var(--text-muted);
-    }
-    .pricing-table .col-small::before { content: 'Small business'; }
-    .pricing-table .col-mid::before { content: 'Mid-size'; }
-    .pricing-table .col-market::before { content: 'Market benchmark'; }
-    .pricing-table .col-actions { text-align: left; }
-    .pricing-table .actions-group { justify-content: stretch; }
-    .pricing-table .btn-edit { width: 100%; justify-content: center; min-height: 42px; }
-    .btn-toggle-status { min-height: 36px; padding: 0 0.8rem; }
-  }
+  .admin-toast { position: fixed; left: 50%; bottom: 24px; z-index: 90; transform: translate(-50%, 20px); opacity: 0; pointer-events: none; transition: opacity .18s, transform .18s;
+    padding: 9px 14px; border-radius: var(--r-lg); background: #15171c; color: #fff; font-size: .86rem; box-shadow: var(--shadow-pop); max-width: calc(100vw - 32px); }
+  .admin-toast.is-show { opacity: 1; transform: translate(-50%, 0); }
+  .one[data-theme='dark'] .admin-toast { background: #e7e8eb; color: #15171c; }
+  @media (max-width: 640px) { .admin-toast { bottom: calc(76px + env(safe-area-inset-bottom)); } }
 </style>
+
 
 <script>
   // Client-side interactions for Service Pricing Admin
@@ -1582,10 +586,10 @@ const disciplines = Array.from(new Set(serviceItems.map((s) => s.discipline))).s
         const badge = row.querySelector('[data-status-label]');
         if (badge) {
           badge.className = `status-badge ${data.status === 'open' ? 'badge-live' : 'badge-soon'}`;
-          badge.innerHTML = `<span class="status-circle"></span> ${data.status === 'open' ? 'LIVE' : 'COMING SOON'}`;
+          badge.innerHTML = `<span class="status-circle"></span>${data.status === 'open' ? 'Live' : 'Coming soon'}`;
         }
         btn.dataset.targetStatus = data.status === 'open' ? 'soon' : 'open';
-        btn.textContent = data.status === 'open' ? 'Set Coming Soon' : '⚡ Unplug (Go Live)';
+        btn.textContent = data.status === 'open' ? 'Set coming soon' : 'Go live';
       }
 
       // Re-calculate stats
@@ -1640,42 +644,43 @@ const disciplines = Array.from(new Set(serviceItems.map((s) => s.discipline))).s
   // Packages list manager
   let currentPackages: any[] = [];
 
+  const esc = (v: unknown) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
   function renderPackagesList() {
     const list = document.getElementById('packages-list')!;
     if (!currentPackages.length) {
-      list.innerHTML = `<p class="mono text-muted text-xs">No individual packages configured. Defaults to standard tiers.</p>`;
+      list.innerHTML = `<p class="o-faint" style="font-size:.8rem">No packages yet. Standard tiers are used until you add some.</p>`;
       return;
     }
     list.innerHTML = currentPackages
       .map((pkg, i) => `
         <div class="pkg-item-card" data-idx="${i}">
           <div class="pkg-item-header">
-            <strong class="mono text-xs">Tier #${i + 1}: ${pkg.name || pkg.key}</strong>
+            <strong>Package ${i + 1}: ${esc(pkg.name || pkg.key)}</strong>
             <button type="button" class="pkg-del-btn" data-del-pkg="${i}">Remove</button>
           </div>
           <div class="form-row-2">
             <div class="form-group">
-              <label>Package Name</label>
-              <input type="text" class="pkg-input-name" data-idx="${i}" value="${pkg.name || ''}" placeholder="e.g. Starter" />
+              <label>Name</label>
+              <input type="text" class="pkg-input-name" data-idx="${i}" value="${esc(pkg.name)}" placeholder="e.g. Starter" />
             </div>
             <div class="form-group">
-              <label>Price (₹ INR, null = on quote)</label>
+              <label>Price (₹, blank = on quote)</label>
               <input type="number" class="pkg-input-price" data-idx="${i}" value="${pkg.price !== null && pkg.price !== undefined ? pkg.price : ''}" placeholder="Leave empty for quote" />
             </div>
           </div>
           <div class="form-row-2">
             <div class="form-group">
-              <label>Delivery Timeline</label>
-              <input type="text" class="pkg-input-delivery" data-idx="${i}" value="${pkg.delivery || ''}" placeholder="e.g. 3 days" />
+              <label>Delivery time</label>
+              <input type="text" class="pkg-input-delivery" data-idx="${i}" value="${esc(pkg.delivery)}" placeholder="e.g. 3 days" />
             </div>
             <div class="form-group">
-              <label>Unique Key</label>
-              <input type="text" class="pkg-input-key" data-idx="${i}" value="${pkg.key || ''}" placeholder="e.g. starter" />
+              <label>Key</label>
+              <input type="text" class="pkg-input-key" data-idx="${i}" value="${esc(pkg.key)}" placeholder="e.g. starter" />
             </div>
           </div>
           <div class="form-group">
-            <label>What's Included</label>
-            <input type="text" class="pkg-input-includes" data-idx="${i}" value="${pkg.includes || ''}" placeholder="Features included..." />
+            <label>What’s included</label>
+            <input type="text" class="pkg-input-includes" data-idx="${i}" value="${esc(pkg.includes)}" placeholder="Features included..." />
           </div>
         </div>
       `)
@@ -1840,7 +845,7 @@ const disciplines = Array.from(new Set(serviceItems.map((s) => s.discipline))).s
 
     saveBtn.disabled = true;
     saveSpinner.hidden = false;
-    saveBtnText.textContent = 'Saving...';
+    saveBtnText.textContent = 'Saving…';
 
     const status = (document.querySelector('input[name="status"]:checked') as HTMLInputElement).value;
     const type = (document.querySelector('input[name="type"]:checked') as HTMLInputElement).value;
@@ -1900,19 +905,19 @@ const disciplines = Array.from(new Set(serviceItems.map((s) => s.discipline))).s
         const badge = row.querySelector('[data-status-label]');
         if (badge) {
           badge.className = `status-badge ${status === 'open' ? 'badge-live' : 'badge-soon'}`;
-          badge.innerHTML = `<span class="status-circle"></span> ${status === 'open' ? 'LIVE' : 'COMING SOON'}`;
+          badge.innerHTML = `<span class="status-circle"></span>${status === 'open' ? 'Live' : 'Coming soon'}`;
         }
         const toggleBtn = row.querySelector<HTMLButtonElement>('[data-action="toggle-status"]');
         if (toggleBtn) {
           toggleBtn.dataset.targetStatus = status === 'open' ? 'soon' : 'open';
-          toggleBtn.textContent = status === 'open' ? 'Set Coming Soon' : '⚡ Unplug (Go Live)';
+          toggleBtn.textContent = status === 'open' ? 'Set coming soon' : 'Go live';
         }
 
         // Model tag
         const typePill = row.querySelector('.type-pill');
         if (typePill) {
           typePill.className = `type-pill type-${type}`;
-          typePill.textContent = type === 'package' ? '5 Packages' : type === 'fixed' ? 'Fixed' : 'Starting';
+          typePill.textContent = type === 'package' ? 'Packages' : type === 'fixed' ? 'Fixed' : 'From';
         }
 
         // Small Price
@@ -1952,7 +957,7 @@ const disciplines = Array.from(new Set(serviceItems.map((s) => s.discipline))).s
     } finally {
       saveBtn.disabled = false;
       saveSpinner.hidden = true;
-      saveBtnText.textContent = 'Save Changes';
+      saveBtnText.textContent = 'Save changes';
     }
   });
 
@@ -1972,7 +977,7 @@ const disciplines = Array.from(new Set(serviceItems.map((s) => s.discipline))).s
             const badge = row.querySelector('[data-status-label]');
             if (badge) {
               badge.className = `status-badge ${payload.pricing.status === 'open' ? 'badge-live' : 'badge-soon'}`;
-              badge.innerHTML = `<span class="status-circle"></span> ${payload.pricing.status === 'open' ? 'LIVE' : 'COMING SOON'}`;
+              badge.innerHTML = `<span class="status-circle"></span>${payload.pricing.status === 'open' ? 'Live' : 'Coming soon'}`;
             }
           }
         }
