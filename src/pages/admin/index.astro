@@ -15,92 +15,94 @@ try {
 } catch {
   console.error('Admin overview failed to load');
 }
-const firstName = (session.name || session.email).split(/[\s@]/)[0];
 ---
 
 <AdminLayout title="Overview" activeNav="overview" breadcrumbs={[{ label: 'Overview' }]} session={session}>
-  <div class="ov" data-ov>
-    <header class="ov-hero">
-      <div class="ov-hero-copy">
-        <p class="ov-eyebrow" data-ov-today></p>
-        <h1 class="ov-title"><span data-ov-greet>Hello</span>, <em>{firstName}</em></h1>
-        <p class="ov-sub">Here’s what needs you today across requests, enquiries and customers.</p>
-      </div>
-      <div class="ov-head-actions">
-        <span class="ov-live" data-ov-live><i></i><span>Live</span></span>
-        <a class="ov-btn ov-btn-ghost" href="/admin/inquiries">Enquiries</a>
-        <a class="ov-btn" href="/admin/quotations">Requests &amp; quotes →</a>
-      </div>
-    </header>
-
-    {!initial && <p class="ov-error" role="alert">The overview could not be loaded just now. It will retry automatically.</p>}
-
-    <section class="ov-kpis" data-ov-kpis aria-label="Key figures"></section>
-
-    <section class="ov-grid ov-grid-chart">
-      <article class="ov-card">
-        <div class="ov-card-head">
-          <div><h2>Last 30 days</h2><p class="ov-muted">New requests, website enquiries and sign-ups per day</p></div>
-          <ul class="ov-legend" data-ov-legend></ul>
+  <div data-ov>
+    <div class="o-page-head">
+      <div><h1>Business overview</h1><p class="o-sub">Requests, enquiries, customers and revenue from the website.</p></div>
+      <div class="o-actions">
+        <div class="o-seg" role="radiogroup" aria-label="Date range" data-range>
+          <button type="button" aria-pressed="false" data-r="7">7 days</button><button type="button" aria-pressed="true" data-r="30">30 days</button><button type="button" aria-pressed="false" data-r="90">90 days</button>
         </div>
-        <div class="ov-chart" data-ov-chart></div>
-      </article>
-      <article class="ov-card">
-        <div class="ov-card-head"><div><h2>Request pipeline</h2><p class="ov-muted">Every request by its current stage</p></div></div>
-        <div data-ov-status></div>
-      </article>
-    </section>
+        <button class="o-btn o-btn-secondary" type="button" data-export>Export CSV</button>
+      </div>
+    </div>
 
-    <section class="ov-grid ov-grid-half">
-      <article class="ov-card">
-        <div class="ov-card-head"><div><h2>Needs attention</h2><p class="ov-muted">New requests and enquiries nobody has picked up yet</p></div></div>
-        <div data-ov-attention></div>
-      </article>
-      <article class="ov-card">
-        <div class="ov-card-head"><div><h2>Newest customers</h2><p class="ov-muted">Latest sign-ups on the website</p></div><a class="ov-link" href="/admin/users">All users →</a></div>
-        <div data-ov-signups></div>
-      </article>
-    </section>
+    {!initial && <div class="o-banner" role="alert"><span>The overview could not be loaded just now. It retries automatically.</span></div>}
+    <div data-banner></div>
+    <div class="o-kpis" data-kpis style="--n:5"></div>
 
-    <section class="ov-card">
-      <div class="ov-card-head"><div><h2>Recent requests</h2><p class="ov-muted">Most recently created or updated</p></div><a class="ov-link" href="/admin/quotations">Open requests →</a></div>
-      <div class="ov-table-wrap" data-ov-recent></div>
-    </section>
+    <div class="o-grid o-g-2-1">
+      <article class="o-card">
+        <div class="o-card-h"><h2>Requests &amp; enquiries<small data-range-label>Last 30 days, per day</small></h2><div class="o-legend" data-leg-flow></div></div>
+        <div class="o-card-b"><div class="o-chart" data-flow></div></div>
+      </article>
+      <article class="o-card">
+        <div class="o-card-h"><h2>Status mix<small>All requests</small></h2></div>
+        <div class="o-card-b"><div class="o-donut-wrap"><div class="o-chart" data-status></div><div class="o-legend" data-status-legend></div></div></div>
+      </article>
+    </div>
 
-    <section class="ov-grid ov-grid-half">
-      <article class="ov-card">
-        <div class="ov-card-head"><div><h2>Activity</h2><p class="ov-muted">Team and customer actions</p></div><a class="ov-link" href="/admin/logs">Full log →</a></div>
-        <div data-ov-activity></div>
+    <div class="o-grid o-g-2-1">
+      <article class="o-card">
+        <div class="o-card-h"><h2>Revenue<small>Quoted value vs payments received, cumulative</small></h2><div class="o-legend" data-leg-rev></div></div>
+        <div class="o-card-b"><div class="o-chart" data-rev></div></div>
       </article>
-      <article class="ov-card ov-shortcuts">
-        <div class="ov-card-head"><div><h2>Shortcuts</h2><p class="ov-muted">Jump straight to common tasks</p></div></div>
-        <nav class="ov-quick">
-          <a href="/admin/quotations"><b>Review requests</b><small>Price, approve and track delivery</small></a>
-          <a href="/admin/inquiries"><b>Answer enquiries</b><small>Contact-form messages and replies</small></a>
-          <a href="/admin/users"><b>Manage users</b><small>Accounts, access and profiles</small></a>
-          <a href="/admin/pricing"><b>Update pricing</b><small>Service prices shown on the site</small></a>
-          <a href="/admin/agreements"><b>Agreements</b><small>Prepare and track signatures</small></a>
-          <a href="/admin/workspace"><b>Workspace</b><small>Leads, invoices and projects</small></a>
-        </nav>
+      <article class="o-card">
+        <div class="o-card-h"><h2>Conversion funnel<small>Where requests drop off</small></h2></div>
+        <div class="o-card-b"><div class="o-chart" data-funnel></div></div>
       </article>
-    </section>
+    </div>
+
+    <div class="o-grid o-g-3">
+      <article class="o-card">
+        <div class="o-card-h"><h2>Busiest times<small>New requests &amp; enquiries, India time, last 90 days</small></h2></div>
+        <div class="o-card-b"><div class="o-chart" data-heat></div></div>
+      </article>
+      <article class="o-card">
+        <div class="o-card-h"><h2>Most requested services</h2></div>
+        <div class="o-card-b"><div class="o-hbars" data-services></div></div>
+      </article>
+      <article class="o-card">
+        <div class="o-card-h"><h2>Payments<small>Value of approved work</small></h2></div>
+        <div class="o-card-b"><div class="o-hbars" data-payments></div><div data-collect></div></div>
+      </article>
+    </div>
+
+    <div class="o-grid o-g-2-1">
+      <article class="o-card">
+        <div class="o-card-h"><h2>Recent requests</h2><a class="o-link" href="/admin/quotations">All requests</a></div>
+        <div class="o-card-b flush o-table-wrap" data-recent></div>
+      </article>
+      <article class="o-card">
+        <div class="o-card-h"><h2>Needs attention</h2><span class="o-pill warn" data-attn-count hidden></span></div>
+        <ul class="o-rows" data-attn style="padding-top:6px"></ul>
+      </article>
+    </div>
+
+    <div class="o-grid o-g-1-1">
+      <article class="o-card">
+        <div class="o-card-h"><h2>Newest customers</h2><a class="o-link" href="/admin/users">All clients</a></div>
+        <ul class="o-rows" data-signups style="padding-top:6px"></ul>
+      </article>
+      <article class="o-card">
+        <div class="o-card-h"><h2>Activity</h2><a class="o-link" href="/admin/logs">Full log</a></div>
+        <div class="o-card-b"><ul class="o-timeline" data-activity style="padding:0"></ul></div>
+      </article>
+    </div>
   </div>
   <script id="ov-data" type="application/json" set:html={JSON.stringify(initial).replace(/</g, '\\u003c')}></script>
 </AdminLayout>
 
 <script>
-  type Ov = {
-    generatedAt: string; summary: Record<string, number>;
-    series: { day: string; requests: number; enquiries: number; signups: number }[];
-    statuses: { status: string; n: number }[];
-    attention: { kind: 'request' | 'enquiry'; id: string; ref: string; title: string; who: string; at: string | null; amount: number | null }[];
-    recent: { id: string; ref: string; title: string; status: string; payment: string; progress: number; amount: number | null; final: boolean; at: string | null; who: string; email: string }[];
-    signups: { id: string; name: string; email: string; avatar: string; role: string; at: string | null; requests: number }[];
-    activity: { kind: 'admin' | 'customer'; who: string; action: string; text: string; at: string | null }[];
-  };
+  import { lineChart, stackedBars, donut, spark, funnel, heatmap, inr, lakh } from '../../lib/charts.js';
+  import type { Overview } from '../../lib/server/overview';
+
   const root = document.querySelector<HTMLElement>('[data-ov]')!;
   const $ = (s: string) => root.querySelector<HTMLElement>(s)!;
-  let data: Ov | null = JSON.parse(document.getElementById('ov-data')!.textContent || 'null');
+  let data: Overview | null = JSON.parse(document.getElementById('ov-data')!.textContent || 'null');
+  const css = (v: string) => getComputedStyle(document.body).getPropertyValue(v).trim();
 
   /** Safe element builder: text is always set as text, never parsed as HTML. */
   function h(tag: string, props: Record<string, any> = {}, ...kids: any[]): HTMLElement {
@@ -112,308 +114,179 @@ const firstName = (session.name || session.email).split(/[\s@]/)[0];
     for (const kid of kids.flat()) if (kid !== null && kid !== undefined && kid !== false) el.append(kid);
     return el;
   }
-  const SVG = 'http://www.w3.org/2000/svg';
-  function s(tag: string, attrs: Record<string, any> = {}, ...kids: Element[]) {
-    const el = document.createElementNS(SVG, tag);
-    for (const [k, v] of Object.entries(attrs)) if (v !== undefined && v !== null) el.setAttribute(k, String(v));
-    el.append(...kids); return el;
-  }
-  const inr = (n: number) => '₹' + Math.round(n).toLocaleString('en-IN');
-  const compact = (n: number) => n >= 1e7 ? `₹${(n / 1e7).toFixed(1)}Cr` : n >= 1e5 ? `₹${(n / 1e5).toFixed(1)}L` : inr(n);
+  const icon = (id: string) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('class', 'i'); s.setAttribute('aria-hidden', 'true');
+    const u = document.createElementNS('http://www.w3.org/2000/svg', 'use'); u.setAttribute('href', `#${id}`); s.append(u); return s; };
+  const fmtDay = (d: string) => new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
   function ago(iso: string | null) {
     if (!iso) return '';
     const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
-    if (m < 1) return 'just now'; if (m < 60) return `${m}m ago`;
-    const hr = Math.round(m / 60); if (hr < 24) return `${hr}h ago`;
-    const d = Math.round(hr / 24); if (d < 30) return `${d}d ago`;
+    if (m < 1) return 'just now'; if (m < 60) return `${m} min ago`;
+    const hr = Math.round(m / 60); if (hr < 24) return `${hr} h ago`;
+    const d = Math.round(hr / 24); if (d === 1) return 'yesterday'; if (d < 30) return `${d} days ago`;
     return new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
   }
-  const tone = (st: string) => /Cancel|Reject/.test(st) ? 'bad' : /Completed|Payment Completed/.test(st) ? 'good' : /Approved|In Progress/.test(st) ? 'accent' : /Hold|Partially/.test(st) ? 'warn' : 'info';
-  const initials = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join('') || '?';
+  const tone = (st: string) => /Cancel|Reject/.test(st) ? 'bad' : /Completed|Approved|In Progress/.test(st) ? 'good' : /Quotation|Awaiting|Hold/.test(st) ? 'warn' : 'info';
+  const initials = (n: string) => n.split(/[\s@]+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join('') || '?';
 
-  function delta(now: number, prev: number) {
-    if (!prev && !now) return null;
-    if (!prev) return { text: 'new this month', cls: 'up' };
-    const pct = Math.round(((now - prev) / prev) * 100);
-    return { text: `${pct >= 0 ? '+' : ''}${pct}% vs previous 30 days`, cls: pct >= 0 ? 'up' : 'down' };
-  }
+  // Request stages, used by the donut and the funnel
+  const STAGES: [string, RegExp][] = [
+    ['New', /^New Inquiry$/], ['In review', /Under Review|Processing|Estimation|Quotation Prepared|On Hold/],
+    ['Quoted', /Quotation Sent|Awaiting Customer/], ['In delivery', /Approved|In Progress/], ['Completed', /^Completed$/],
+    ['Closed', /Cancel|Reject/],
+  ];
 
-  function renderKpis(d: Ov) {
-    const m = d.summary;
-    const cards = [
-      { label: 'Open requests', value: String(m.open_requests), hint: `${m.new_requests} new · ${m.awaiting_customer} with customer`, href: '/admin/quotations', hot: m.new_requests > 0 },
-      { label: 'New enquiries', value: String(m.new_enquiries), hint: `${m.enquiries_30d} in the last 30 days`, href: '/admin/inquiries', hot: m.new_enquiries > 0 },
-      { label: 'Customers', value: String(m.users), hint: `+${m.users_30d} in the last 30 days`, href: '/admin/users', delta: delta(m.users_30d, m.users_prev_30d) },
-      { label: 'Open pipeline', value: compact(m.pipeline), hint: `${m.in_delivery} in delivery · ${m.completed} completed`, href: '/admin/quotations', title: inr(m.pipeline) },
-      { label: 'Payments received', value: compact(m.received), hint: m.part_paid ? `${compact(m.part_paid)} part-paid` : 'Fully paid quotations', href: '/admin/quotations', title: inr(m.received) },
+  let range = 30;
+  function render() {
+    if (!data) return;
+    const d = data; const m = d.summary;
+    const [C1, C2, C3, C4, C5] = ['--c1', '--c2', '--c3', '--c4', '--c5'].map(css);
+    const all = d.series; const s = all.slice(-range); const prev = all.slice(-range * 2, -range);
+    type K = 'requests' | 'enquiries' | 'signups' | 'quoted' | 'paid';
+    const sum = (arr: typeof all, k: K) => arr.reduce((a, r) => a + r[k], 0);
+    const delta = (k: K) => {
+      const a = sum(s, k), b = sum(prev, k);
+      if (!a && !b) return h('span', { class: 'o-faint', text: 'No change' });
+      if (!b) return h('span', {}, h('span', { class: 'up', text: 'New' }), ' this period');
+      const p = Math.round(((a - b) / b) * 100);
+      return h('span', {}, h('span', { class: p >= 0 ? 'up' : 'down', text: `${p >= 0 ? '↑' : '↓'} ${Math.abs(p)}%` }), ' vs previous');
+    };
+    const buckets = (k: K) => { const size = Math.max(1, Math.floor(s.length / 10)); const out: number[] = []; for (let i = 0; i < s.length; i += size) out.push(s.slice(i, i + size).reduce((a, r) => a + r[k], 0)); return out; };
+    $('[data-range-label]').textContent = `Last ${range} days, per day`;
+
+    // What needs a first reply
+    const firstReply = m.new_requests + m.new_enquiries;
+    $('[data-banner]').replaceChildren(...(firstReply ? [h('div', { class: 'o-banner' }, icon('i-msg'),
+      h('span', {}, h('b', { text: `${firstReply} item${firstReply === 1 ? ' needs' : 's need'} a first reply. ` }), `${m.new_requests} new request${m.new_requests === 1 ? '' : 's'} and ${m.new_enquiries} enquir${m.new_enquiries === 1 ? 'y' : 'ies'}.`),
+      h('a', { class: 'o-btn o-btn-primary o-btn-sm', href: m.new_requests ? '/admin/quotations' : '/admin/inquiries', text: 'Open queue' }))] : []));
+
+    // Key numbers for the selected range, each with a trend line
+    const kpis: [string, string, string, HTMLElement | string, number[], string, string][] = [
+      ['i-doc', 'New requests', String(sum(s, 'requests')), delta('requests'), buckets('requests'), C1, '/admin/quotations'],
+      ['i-msg', 'Enquiries', String(sum(s, 'enquiries')), delta('enquiries'), buckets('enquiries'), C2, '/admin/inquiries'],
+      ['i-tag', 'Open pipeline', lakh(m.pipeline), `${m.open_requests} open · ${m.awaiting_customer} with client`, buckets('quoted'), C1, '/admin/quotations'],
+      ['i-sign', 'Received', lakh(sum(s, 'paid')), delta('paid'), buckets('paid'), C2, '/admin/quotations'],
+      ['i-users', 'New customers', String(sum(s, 'signups')), delta('signups'), buckets('signups'), C1, '/admin/users'],
     ];
-    $('[data-ov-kpis]').replaceChildren(...cards.map((c) => h('a', { class: `ov-kpi${c.hot ? ' is-hot' : ''}`, href: c.href, title: c.title },
-      h('span', { class: 'ov-kpi-label', text: c.label }, c.hot ? h('i', { class: 'ov-dot', 'aria-label': 'needs attention' }) : null),
-      h('b', { text: c.value }),
-      h('small', { text: c.hint }),
-      c.delta ? h('span', { class: `ov-delta ${c.delta.cls}`, text: c.delta.text }) : null)));
-  }
+    $('[data-kpis]').replaceChildren(...kpis.map(([ic, l, v, dl, sp, c, href]) => {
+      const cell = h('a', { class: 'o-kpi', href, style: 'color:inherit' }, h('span', { class: 'o-kpi-l' }, icon(ic), l), h('span', { class: 'o-kpi-v', text: v }));
+      cell.insertAdjacentHTML('beforeend', spark(sp.length > 1 ? sp : [0, ...sp], c));
+      cell.append(h('span', { class: 'o-kpi-d' }, dl));
+      return cell;
+    }));
 
-  const SERIES = [
-    { key: 'requests', label: 'Requests', cls: 'c1' },
-    { key: 'enquiries', label: 'Enquiries', cls: 'c2' },
-    { key: 'signups', label: 'Sign-ups', cls: 'c3' },
-  ] as const;
-  function renderChart(d: Ov) {
-    const totals = Object.fromEntries(SERIES.map((x) => [x.key, d.series.reduce((a, r) => a + r[x.key], 0)]));
-    $('[data-ov-legend]').replaceChildren(...SERIES.map((x) => h('li', {}, h('i', { class: x.cls }), `${x.label} `, h('b', { text: String(totals[x.key]) }))));
-    const W = 720, H = 220, P = { t: 12, r: 8, b: 26, l: 28 };
-    const n = d.series.length || 1;
-    const max = Math.max(4, ...d.series.map((r) => Math.max(r.requests + r.enquiries, r.signups)));
-    const step = Math.ceil(max / 4);
-    const top = step * 4;
-    const x = (i: number) => P.l + (i + 0.5) * ((W - P.l - P.r) / n);
-    const y = (v: number) => P.t + (H - P.t - P.b) * (1 - v / top);
-    const bw = Math.max(4, ((W - P.l - P.r) / n) * 0.58);
-    const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `Daily activity: ${totals.requests} requests, ${totals.enquiries} enquiries, ${totals.signups} sign-ups in 30 days` });
-    for (let v = 0; v <= top; v += step) {
-      svg.append(s('line', { x1: P.l, x2: W - P.r, y1: y(v), y2: y(v), class: v === 0 ? 'ov-axis' : 'ov-gridline' }));
-      const t = s('text', { x: P.l - 8, y: y(v) + 4, class: 'ov-tick', 'text-anchor': 'end' }); t.textContent = String(v); svg.append(t);
-    }
-    d.series.forEach((r, i) => {
-      const g = s('g', { class: 'ov-col' });
-      const title = s('title'); title.textContent = `${new Date(r.day).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}: ${r.requests} requests, ${r.enquiries} enquiries, ${r.signups} sign-ups`;
-      g.append(title, s('rect', { x: x(i) - ((W - P.l - P.r) / n) / 2, y: P.t, width: (W - P.l - P.r) / n, height: H - P.t - P.b, class: 'ov-hit' }));
-      if (r.requests) g.append(s('rect', { x: x(i) - bw / 2, y: y(r.requests), width: bw, height: y(0) - y(r.requests), rx: 2, class: 'c1' }));
-      if (r.enquiries) g.append(s('rect', { x: x(i) - bw / 2, y: y(r.requests + r.enquiries), width: bw, height: y(r.requests) - y(r.requests + r.enquiries), rx: 2, class: 'c2' }));
-      svg.append(g);
-      if ((n - 1 - i) % 7 === 0) {
-        const t = s('text', { x: x(i), y: H - 8, class: 'ov-tick', 'text-anchor': 'middle' });
-        t.textContent = new Date(r.day).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }); svg.append(t);
-      }
-    });
-    const pts = d.series.map((r, i) => `${x(i).toFixed(1)},${y(r.signups).toFixed(1)}`).join(' ');
-    svg.append(s('polyline', { points: pts, class: 'ov-line c3' }));
-    d.series.forEach((r, i) => { if (r.signups) svg.append(s('circle', { cx: x(i), cy: y(r.signups), r: 3, class: 'ov-pt c3' })); });
-    $('[data-ov-chart]').replaceChildren(svg);
-  }
+    // Daily flow
+    const every = range <= 7 ? 1 : range <= 30 ? 5 : 15;
+    stackedBars($('[data-flow]'), { labels: s.map((r) => fmtDay(r.day)), every, series: [
+      { name: 'Requests', color: C1, values: s.map((r) => r.requests) },
+      { name: 'Enquiries', color: C2, values: s.map((r) => r.enquiries) },
+    ] });
+    $('[data-leg-flow]').replaceChildren(h('span', {}, h('i', { style: `--k:${C1}` }), 'Requests', h('em', { text: String(sum(s, 'requests')) })),
+      h('span', {}, h('i', { style: `--k:${C2}` }), 'Enquiries', h('em', { text: String(sum(s, 'enquiries')) })));
 
-  function renderStatus(d: Ov) {
+    // Revenue: cumulative quoted vs received
+    let q = 0, p = 0;
+    if (!sum(s, 'quoted') && !sum(s, 'paid')) $('[data-rev]').replaceChildren(h('div', { class: 'o-empty' }, h('b', { text: 'No revenue in this period' }), h('p', { text: 'Quoted and received amounts appear here as requests are priced and paid.' })));
+    else lineChart($('[data-rev]'), { labels: s.map((r) => fmtDay(r.day)), every, fmt: lakh, series: [
+      { name: 'Quoted', color: C1, area: true, values: s.map((r) => (q += r.quoted)) },
+      { name: 'Received', color: C2, values: s.map((r) => (p += r.paid)) },
+    ] });
+    $('[data-leg-rev]').replaceChildren(h('span', {}, h('i', { style: `--k:${C1}` }), 'Quoted'), h('span', {}, h('i', { class: 'line', style: `--k:${C2}` }), 'Received'));
+
+    // Status mix
+    const colors = [C1, C2, C3, C4, C5, css('--text-faint')];
+    const byStage = STAGES.map(([label, re], i) => ({ label, color: colors[i], value: d.statuses.filter((r) => re.test(r.status)).reduce((a, r) => a + r.n, 0) })).filter((x) => x.value);
     const total = d.statuses.reduce((a, r) => a + r.n, 0);
-    if (!total) { $('[data-ov-status]').replaceChildren(h('p', { class: 'ov-empty', text: 'No requests yet.' })); return; }
-    $('[data-ov-status]').replaceChildren(
-      h('div', { class: 'ov-total' }, h('b', { text: String(total) }), h('span', { text: 'requests in total' })),
-      h('ul', { class: 'ov-bars' }, ...d.statuses.map((r) => h('li', {},
-        h('div', { class: 'ov-bar-top' }, h('span', { text: r.status }), h('b', { text: `${r.n}` }), h('small', { text: `${Math.round((r.n / total) * 100)}%` })),
-        h('div', { class: 'ov-bar' }, h('i', { class: tone(r.status), style: `width:${Math.max(2, (r.n / total) * 100)}%` }))))));
+    donut($('[data-status]'), { items: byStage, center: String(total), sub: total === 1 ? 'request' : 'requests' });
+    $('[data-status-legend]').replaceChildren(...(byStage.length ? byStage.map((x) => h('span', {}, h('i', { style: `--k:${x.color}` }), x.label, h('em', { text: String(x.value) })))
+      : [h('span', { class: 'o-faint', text: 'No requests yet.' })]));
+
+    // Funnel: each stage counts everything that reached it
+    const count = (re: RegExp) => d.statuses.filter((r) => re.test(r.status)).reduce((a, r) => a + r.n, 0);
+    const received = total - count(/Cancel/);
+    const reviewed = received - count(/^New Inquiry$/);
+    const completed = count(/^Completed$/);
+    const approved = count(/Approved|In Progress/) + completed;
+    const quoted = approved + count(/Quotation Sent|Awaiting Customer|Reject/);
+    if (received) funnel($('[data-funnel]'), { color: C1, stages: [{ label: 'Received', value: received }, { label: 'Reviewed', value: reviewed }, { label: 'Quoted', value: quoted }, { label: 'Approved', value: approved }, { label: 'Completed', value: completed }] });
+    else $('[data-funnel]').replaceChildren(h('div', { class: 'o-empty' }, h('p', { text: 'The funnel fills in as requests arrive.' })));
+
+    // Busiest times
+    const DAYN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const HOURS = Array.from({ length: 12 }, (_, i) => String(i + 9).padStart(2, '0'));
+    const grid = DAYN.map((_, di) => HOURS.map((hh) => d.heat.filter((c) => c.dow === di + 1 && c.hr === Number(hh)).reduce((a, c) => a + c.n, 0)));
+    heatmap($('[data-heat]'), { color: C1, days: DAYN, hours: HOURS, grid });
+
+    // Horizontal bars
+    const bars = (host: HTMLElement, rows: [string, number, string?][], fmt: (v: number) => string = String, empty = 'Nothing yet.') => {
+      const mx = Math.max(1, ...rows.map((r) => r[1]));
+      host.replaceChildren(...(rows.length ? rows.map(([l, v, k]) => h('div', { class: 'o-hbar' }, h('span', { text: l, title: l }),
+        h('div', { class: 'o-track' }, h('i', { style: `width:${(v / mx) * 100}%;--k:${k || C1}` })), h('b', { text: fmt(v) })))
+        : [h('p', { class: 'o-faint', text: empty })]));
+    };
+    bars($('[data-services]'), d.services.map((x) => [x.name, x.n] as [string, number]), String, 'Services appear once requests are priced.');
+    const PAY: Record<string, [string, string]> = { 'Payment Completed': ['Paid in full', C2], 'Partially Paid': ['Part paid', C3], 'Payment Processing': ['Processing', C5],
+      'Payment Pending': ['Not yet paid', C4], 'Not Required': ['Not yet invoiced', C4], 'Payment Failed': ['Failed', C4], 'Payment Refunded': ['Refunded', C5] };
+    bars($('[data-payments]'), d.payments.map((x) => [PAY[x.status]?.[0] ?? x.status, x.amount, PAY[x.status]?.[1] ?? C5] as [string, number, string]), lakh, 'No approved work yet.');
+    const due = d.payments.filter((x) => !['Payment Completed', 'Payment Refunded'].includes(x.status));
+    const dueAmt = due.reduce((a, x) => a + x.amount, 0);
+    $('[data-collect]').replaceChildren(...(dueAmt > 0 ? [h('div', { class: 'o-note', style: 'margin-top:14px' }, icon('i-tag'),
+      h('span', {}, h('b', { text: lakh(dueAmt) }), ` still to collect across ${due.reduce((a, x) => a + x.n, 0)} request${due.reduce((a, x) => a + x.n, 0) === 1 ? '' : 's'}.`))] : []));
+
+    // Recent requests
+    $('[data-recent]').replaceChildren(d.recent.length ? h('table', { class: 'o-t t-cards' },
+      h('thead', {}, h('tr', {}, h('th', { text: 'Request' }), h('th', { class: 'hide-sm', text: 'Client' }), h('th', { text: 'Status' }), h('th', { class: 'hide-sm', text: 'Progress' }), h('th', { class: 'r', text: 'Amount' }))),
+      h('tbody', {}, ...d.recent.map((r) => h('tr', {},
+        h('td', {}, h('a', { href: `/admin/quotations/${encodeURIComponent(r.id)}`, style: 'color:inherit;font-weight:560', text: r.title || 'Untitled request' }), h('div', { class: 'o-mono o-faint', style: 'font-size:.74rem', text: r.ref })),
+        h('td', { class: 'hide-sm', text: r.who }),
+        h('td', {}, h('span', { class: `o-pill ${tone(r.status)}`, text: r.status })),
+        h('td', { class: 'hide-sm' }, h('span', { class: 'o-bar-mini' }, h('i', { style: `width:${Math.min(100, r.progress)}%` })), h('span', { class: 'o-faint o-num', text: ` ${r.progress}%` })),
+        h('td', { class: 'r' }, h('b', { text: r.amount ? inr(r.amount) : '—' }), r.amount && !r.final ? h('div', { class: 'o-faint', style: 'font-size:.72rem', text: 'estimate' }) : null)))))
+      : h('div', { class: 'o-empty' }, h('b', { text: 'No requests yet' }), h('p', { text: 'Requests from the client portal appear here.' })));
+
+    // Needs attention
+    const attn = $('[data-attn-count]'); attn.textContent = String(d.attention.length); attn.hidden = !d.attention.length;
+    $('[data-attn]').replaceChildren(...(d.attention.length ? d.attention.map((a) => h('li', {},
+      h('span', { class: 'o-ico' }, icon(a.kind === 'request' ? 'i-doc' : 'i-msg')),
+      h('a', { class: 'o-rmain', href: a.kind === 'request' ? `/admin/quotations/${encodeURIComponent(a.id)}` : '/admin/inquiries', style: 'color:inherit' },
+        h('b', { text: a.title || a.ref }), h('small', { text: `${a.kind === 'request' ? 'Request' : 'Enquiry'} · ${a.who} · ${ago(a.at)}` })),
+      h('span', { class: 'o-amt', text: a.amount ? inr(a.amount) : '' })))
+      : [h('li', {}, h('span', { class: 'o-rmain' }, h('b', { text: 'All caught up' }), h('small', { text: 'Nothing is waiting for a first reply.' })))]));
+
+    // Newest customers
+    $('[data-signups]').replaceChildren(...(d.signups.length ? d.signups.map((u) => h('li', {},
+      /^https:\/\//.test(u.avatar) ? h('img', { class: 'o-avatar', src: u.avatar, alt: '', width: '26', height: '26', referrerpolicy: 'no-referrer' }) : h('span', { class: 'o-avatar', text: initials(u.name || u.email) }),
+      h('span', { class: 'o-rmain' }, h('b', { text: u.name || u.email }), h('small', { text: `Joined ${ago(u.at)} · ${u.requests ? `${u.requests} request${u.requests === 1 ? '' : 's'}` : 'no requests yet'}` })),
+      h('a', { class: 'o-btn o-btn-ghost o-btn-sm', href: `/admin/users/${encodeURIComponent(u.id)}`, text: 'View' })))
+      : [h('li', {}, h('span', { class: 'o-rmain' }, h('b', { text: 'No customers yet' })))]));
+
+    // Activity
+    const ACT: Record<string, string> = { admin: C3, customer: C1 };
+    $('[data-activity]').replaceChildren(...(d.activity.length ? d.activity.slice(0, 8).map((a) => h('li', { style: `--k:${ACT[a.kind]}` },
+      h('b', { text: a.text || a.action }), h('small', { text: `${a.who} · ${ago(a.at)}` })))
+      : [h('li', {}, h('b', { text: 'No activity yet' }))]));
   }
 
-  function renderAttention(d: Ov) {
-    const box = $('[data-ov-attention]');
-    if (!d.attention.length) { box.replaceChildren(h('div', { class: 'ov-clear' }, h('b', { text: 'All caught up' }), h('span', { text: 'No new requests or enquiries are waiting.' }))); return; }
-    box.replaceChildren(h('ul', { class: 'ov-list' }, ...d.attention.map((a) => h('li', {},
-      h('a', { class: 'ov-row', href: a.kind === 'request' ? `/admin/quotations/${encodeURIComponent(a.id)}` : '/admin/inquiries' },
-        h('span', { class: `ov-tag ${a.kind}`, text: a.kind === 'request' ? 'Request' : 'Enquiry' }),
-        h('div', { class: 'ov-row-main' }, h('b', { text: a.title || a.ref }), h('small', { text: `${a.who} · ${a.ref}` })),
-        h('div', { class: 'ov-row-side' }, a.amount ? h('b', { text: inr(a.amount) }) : null, h('small', { text: ago(a.at) })))))));
-  }
+  // Range
+  root.querySelectorAll<HTMLButtonElement>('[data-r]').forEach((b) => b.addEventListener('click', () => {
+    range = Number(b.dataset.r); root.querySelectorAll('[data-r]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); render();
+  }));
 
-  function renderSignups(d: Ov) {
-    const box = $('[data-ov-signups]');
-    if (!d.signups.length) { box.replaceChildren(h('p', { class: 'ov-empty', text: 'No sign-ups yet.' })); return; }
-    box.replaceChildren(h('ul', { class: 'ov-list' }, ...d.signups.map((u) => h('li', {},
-      h('a', { class: 'ov-row', href: `/admin/users/${encodeURIComponent(u.id)}` },
-        u.avatar && /^https:\/\//.test(u.avatar) ? h('img', { class: 'ov-av', src: u.avatar, alt: '', width: 34, height: 34, loading: 'lazy', referrerpolicy: 'no-referrer' }) : h('span', { class: 'ov-av', text: initials(u.name) }),
-        h('div', { class: 'ov-row-main' }, h('b', { text: u.name }), h('small', { text: u.email })),
-        h('div', { class: 'ov-row-side' }, u.role === 'admin' ? h('span', { class: 'ov-pill accent', text: 'Admin' }) : h('small', { text: `${u.requests} request${u.requests === 1 ? '' : 's'}` }), h('small', { text: ago(u.at) })))))));
-  }
+  // Export the daily series for the selected range
+  $('[data-export]').addEventListener('click', () => {
+    if (!data) return;
+    const rows = [['Day', 'Requests', 'Enquiries', 'Sign-ups', 'Quoted (INR)', 'Received (INR)'], ...data.series.slice(-range).map((r) => [r.day, r.requests, r.enquiries, r.signups, Math.round(r.quoted), Math.round(r.paid)])];
+    const url = URL.createObjectURL(new Blob([rows.map((r) => r.join(',')).join('\n')], { type: 'text/csv' }));
+    const a = h('a', { href: url, download: `ascelstack-overview-${range}d.csv` }); a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
 
-  function renderRecent(d: Ov) {
-    const box = $('[data-ov-recent]');
-    if (!d.recent.length) { box.replaceChildren(h('p', { class: 'ov-empty', text: 'No requests yet.' })); return; }
-    box.replaceChildren(h('table', { class: 'ov-table' },
-      h('thead', {}, h('tr', {}, ...['Request', 'Customer', 'Stage', 'Payment', 'Amount', 'Updated'].map((t) => h('th', { scope: 'col', text: t })))),
-      h('tbody', {}, ...d.recent.map((r) => {
-        const tr = h('tr', { tabindex: 0, 'data-href': `/admin/quotations/${encodeURIComponent(r.id)}` },
-          h('td', { 'data-label': 'Request' }, h('a', { href: `/admin/quotations/${encodeURIComponent(r.id)}`, class: 'ov-cell-main' }, h('b', { text: r.title || r.ref }), h('small', { class: 'ov-mono', text: r.ref }))),
-          h('td', { 'data-label': 'Customer' }, h('div', { class: 'ov-cell-main' }, h('span', { text: r.who }), h('small', { text: r.email }))),
-          h('td', { 'data-label': 'Stage' }, h('span', { class: `ov-pill ${tone(r.status)}`, text: r.status }),
-            r.progress > 0 ? h('div', { class: 'ov-prog', title: `${r.progress}% complete` }, h('i', { style: `width:${Math.min(100, r.progress)}%` })) : null),
-          h('td', { 'data-label': 'Payment' }, h('span', { class: `ov-pill ${tone(r.payment)} soft`, text: r.payment || '—' })),
-          h('td', { 'data-label': 'Amount', class: 'ov-num' }, r.amount ? h('span', {}, h('b', { text: inr(r.amount) }), h('small', { text: r.final ? 'final' : 'estimate' })) : '—'),
-          h('td', { 'data-label': 'Updated', class: 'ov-when', text: ago(r.at) }));
-        return tr;
-      }))));
-    box.querySelectorAll<HTMLTableRowElement>('tr[data-href]').forEach((tr) => {
-      tr.addEventListener('click', (e) => { if (!(e.target as HTMLElement).closest('a')) location.href = tr.dataset.href!; });
-      tr.addEventListener('keydown', (e) => { if (e.key === 'Enter') location.href = tr.dataset.href!; });
-    });
+  // Live: reload when the database changes (the layout polls a version hash) and redraw on theme change
+  let loading = false;
+  async function reload() {
+    if (loading) return; loading = true;
+    try { const res = await fetch('/api/admin/overview', { cache: 'no-store' }); if (res.ok) { data = await res.json(); render(); } } catch {} finally { loading = false; }
   }
-
-  const ACTIONS: Record<string, string> = { DELETE: 'Deleted', UPDATE: 'Updated', CREATE: 'Created', LOGIN: 'Signed in' };
-  function renderActivity(d: Ov) {
-    const box = $('[data-ov-activity]');
-    if (!d.activity.length) { box.replaceChildren(h('p', { class: 'ov-empty', text: 'No activity recorded yet.' })); return; }
-    box.replaceChildren(h('ol', { class: 'ov-feed' }, ...d.activity.map((a) => h('li', { class: a.kind },
-      h('i', {}),
-      h('div', {}, h('p', { text: a.text || ACTIONS[a.action] || a.action }), h('small', { text: `${a.kind === 'admin' ? 'Team' : 'Customer'} · ${a.who} · ${ago(a.at)}` }))))));
-  }
-
-  function render(d: Ov) {
-    renderKpis(d); renderChart(d); renderStatus(d); renderAttention(d); renderSignups(d); renderRecent(d); renderActivity(d);
-    const live = $('[data-ov-live]'); live.classList.remove('is-stale');
-    live.querySelector('span')!.textContent = `Live · updated ${new Date(d.generatedAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`;
-  }
-
-  const now = new Date();
-  $('[data-ov-today]').textContent = now.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-  const hr = now.getHours();
-  $('[data-ov-greet]').textContent = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
-
-  async function refresh() {
-    if (document.hidden) return;
-    try {
-      const res = await fetch('/api/admin/overview', { cache: 'no-store' });
-      if (res.status === 401) { location.href = '/admin/login'; return; }
-      if (!res.ok) throw new Error();
-      data = await res.json(); render(data!);
-      root.querySelector('.ov-error')?.remove();
-    } catch { $('[data-ov-live]').classList.add('is-stale'); }
-  }
-  if (data) render(data); else refresh();
-  setInterval(refresh, 30000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+  addEventListener('asc:db-sync', reload);
+  addEventListener('asc:theme', render);
+  setInterval(() => { if (document.visibilityState === 'visible') reload(); }, 60000);
+  if (data) render(); else reload();
 </script>
-
-<style is:global>
-  /* Global on purpose: the overview is drawn in the browser, where scoped styles don't reach. Namespaced under .ov. */
-  .ov { display: grid; gap: 1.25rem; max-width: 1400px; margin: 0 auto; }
-  .ov-hero { position: relative; overflow: hidden; display: flex; justify-content: space-between; align-items: end; gap: 1.25rem; flex-wrap: wrap;
-    padding: clamp(1.4rem, 3vw, 2.2rem); border-radius: 22px; color: #fff;
-    background: radial-gradient(70% 140% at 100% 0%, rgba(148, 188, 227, 0.35), transparent 60%), radial-gradient(50% 120% at 0% 100%, rgba(89, 128, 166, 0.35), transparent 60%), linear-gradient(135deg, #16263a 0%, #0f1a27 100%);
-    box-shadow: 0 24px 48px -30px rgba(15, 26, 39, 0.8); }
-  .ov-hero::after { content: ''; position: absolute; inset: 0; pointer-events: none; background-image: linear-gradient(rgba(255,255,255,0.04) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.04) 1px, transparent 1px); background-size: 28px 28px; mask-image: linear-gradient(90deg, transparent, #000 60%); }
-  .ov-hero > * { position: relative; z-index: 1; }
-  .ov-eyebrow { margin: 0; font: 500 0.72rem var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: #94bce3; }
-  .ov-title { margin: 0.35rem 0 0.3rem; font: 400 clamp(1.9rem, 1.3rem + 1.8vw, 2.7rem)/1.08 var(--font-display); color: #fff; }
-  .ov-title em { color: #94bce3; }
-  .ov-sub { margin: 0; color: #b5c3d1; font-size: 0.95rem; }
-  .ov-head-actions { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; }
-  .ov-live { display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.4rem 0.75rem; border-radius: 999px; background: rgba(47, 154, 88, 0.16); color: #9be3b5; font: 600 0.75rem var(--font-body); border: 1px solid rgba(155, 227, 181, 0.2); }
-  .ov-live i { width: 7px; height: 7px; border-radius: 50%; background: #4cc47a; box-shadow: 0 0 0 0 rgba(76, 196, 122, 0.5); animation: ov-pulse 2s infinite; }
-  .ov-live.is-stale { background: rgba(217, 160, 51, 0.16); color: #f2cf8a; } .ov-live.is-stale i { background: #d9a033; animation: none; }
-  @keyframes ov-pulse { 70% { box-shadow: 0 0 0 7px rgba(76, 196, 122, 0); } 100% { box-shadow: 0 0 0 0 rgba(76, 196, 122, 0); } }
-  .ov-btn { display: inline-flex; align-items: center; min-height: 40px; padding: 0 1.05rem; border-radius: 999px; background: #fff; color: var(--ink); font: 600 0.86rem var(--font-body); text-decoration: none; border: 1px solid #fff; transition: background 0.18s, color 0.18s; }
-  .ov-btn:hover { background: #dbe8f5; border-color: #dbe8f5; }
-  .ov-btn-ghost { background: rgba(255, 255, 255, 0.06); color: #fff; border-color: rgba(255, 255, 255, 0.22); }
-  .ov-btn-ghost:hover { background: rgba(255, 255, 255, 0.14); border-color: rgba(255, 255, 255, 0.35); }
-  .ov-error { margin: 0; padding: 0.8rem 1rem; border-radius: 12px; background: #fbeceb; color: #8a2b24; }
-
-  .ov-kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1rem; }
-  .ov-kpi { position: relative; display: grid; gap: 0.3rem; align-content: start; padding: 1.15rem 1.2rem; border-radius: 18px; background: #fff; border: 1px solid #e4e8ee; box-shadow: 0 1px 2px rgba(16,24,40,0.04), 0 8px 24px -16px rgba(16,24,40,0.18); text-decoration: none; color: inherit; transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s; }
-  .ov-kpi:hover { border-color: rgba(89, 128, 166, 0.5); transform: translateY(-1px); box-shadow: 0 14px 30px -24px rgba(29, 45, 61, 0.55); }
-  .ov-kpi-label { display: flex; align-items: center; gap: 0.45rem; font: 600 0.8rem var(--font-body); color: var(--text-muted); }
-  .ov-kpi b { font: 400 2.2rem/1.05 var(--font-display); color: var(--ink); }
-  .ov-kpi small { color: var(--text-muted); font-size: 0.78rem; }
-  .ov-dot { width: 8px; height: 8px; border-radius: 50%; background: #e0742b; box-shadow: 0 0 0 3px rgba(224, 116, 43, 0.2); }
-  .ov-delta { font-size: 0.74rem; font-weight: 600; } .ov-delta.up { color: #23683b; } .ov-delta.down { color: #8a2b24; }
-
-  .ov-grid { display: grid; gap: 1.25rem; }
-  .ov-grid-chart { grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); }
-  .ov-grid-half { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .ov-card { display: grid; gap: 1rem; align-content: start; padding: clamp(1rem, 2vw, 1.4rem); border-radius: 20px; background: #fff; border: 1px solid #e4e8ee; min-width: 0; box-shadow: 0 1px 2px rgba(16,24,40,0.04), 0 8px 24px -16px rgba(16,24,40,0.18); }
-  .ov-kpi.is-hot { border-color: rgba(224, 116, 43, 0.35); background: linear-gradient(180deg, #fff8f2, #fff 60%); }
-  .ov-card h2 { margin: 0; font: 400 1.3rem/1.2 var(--font-display); color: var(--ink); }
-  .ov-card-head { display: flex; justify-content: space-between; align-items: start; gap: 1rem; flex-wrap: wrap; }
-  .ov-muted { margin: 0.2rem 0 0; color: var(--text-muted); font-size: 0.84rem; }
-  .ov-link { color: var(--accent); font: 600 0.84rem var(--font-body); text-decoration: none; white-space: nowrap; }
-  .ov-link:hover { text-decoration: underline; }
-  .ov-empty { margin: 0; padding: 1.5rem 0; text-align: center; color: var(--text-muted); font-size: 0.9rem; }
-
-  /* Chart */
-  .ov-legend { list-style: none; display: flex; gap: 1rem; margin: 0; padding: 0; flex-wrap: wrap; font-size: 0.8rem; color: var(--text-muted); }
-  .ov-legend li { display: inline-flex; align-items: center; gap: 0.4rem; }
-  .ov-legend b { color: var(--ink); }
-  .ov-legend i { width: 10px; height: 10px; border-radius: 3px; }
-  .ov-legend i.c1 { background: var(--ink); } .ov-legend i.c2 { background: var(--tint); } .ov-legend i.c3 { background: #2f9a58; border-radius: 50%; }
-  .ov-chart svg { width: 100%; height: auto; display: block; overflow: visible; }
-  .ov-chart .ov-gridline { stroke: rgba(29, 45, 61, 0.08); } .ov-chart .ov-axis { stroke: rgba(29, 45, 61, 0.25); }
-  .ov-chart .ov-tick { font: 500 10px var(--font-mono); fill: #7b8794; }
-  .ov-chart rect.c1 { fill: var(--ink); } .ov-chart rect.c2 { fill: var(--tint); }
-  .ov-chart .ov-hit { fill: transparent; } .ov-chart .ov-col:hover .ov-hit { fill: rgba(89, 128, 166, 0.08); }
-  .ov-chart .ov-line { fill: none; stroke: #2f9a58; stroke-width: 2; stroke-linejoin: round; }
-  .ov-chart .ov-pt { fill: #fff; stroke: #2f9a58; stroke-width: 2; }
-
-  /* Status bars */
-  .ov-total { display: flex; align-items: baseline; gap: 0.5rem; } .ov-total b { font: 400 2rem/1 var(--font-display); color: var(--ink); } .ov-total span { color: var(--text-muted); font-size: 0.85rem; }
-  .ov-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.8rem; }
-  .ov-bar-top { display: flex; align-items: baseline; gap: 0.5rem; font-size: 0.86rem; margin-bottom: 0.3rem; }
-  .ov-bar-top span { flex: 1; color: var(--ink); } .ov-bar-top b { color: var(--ink); } .ov-bar-top small { color: var(--text-muted); width: 2.6rem; text-align: right; }
-  .ov-bar { height: 8px; border-radius: 99px; background: #eef0f3; overflow: hidden; }
-  .ov-bar i { display: block; height: 100%; border-radius: 99px; }
-  .ov-bar i.info { background: var(--accent); } .ov-bar i.accent { background: var(--ink); } .ov-bar i.good { background: #2f9a58; } .ov-bar i.warn { background: #d9a033; } .ov-bar i.bad { background: #d2867f; }
-
-  /* Lists */
-  .ov-list { list-style: none; margin: 0; padding: 0; display: grid; }
-  .ov-list li + li { border-top: 1px solid var(--line); }
-  .ov-row { display: flex; align-items: center; gap: 0.8rem; padding: 0.7rem 0.4rem; border-radius: 10px; text-decoration: none; color: inherit; }
-  .ov-row:hover { background: #f5f7fa; }
-  .ov-row-main { display: grid; gap: 0.1rem; min-width: 0; flex: 1; }
-  .ov-row-main b { color: var(--ink); font-size: 0.92rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .ov-row-main small, .ov-row-side small { color: var(--text-muted); font-size: 0.77rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .ov-row-side { display: grid; justify-items: end; gap: 0.15rem; flex: none; }
-  .ov-row-side b { color: var(--ink); font-size: 0.88rem; }
-  .ov-tag { flex: none; padding: 0.22rem 0.55rem; border-radius: 6px; font: 600 0.68rem var(--font-mono); text-transform: uppercase; letter-spacing: 0.04em; }
-  .ov-tag.request { background: #e6eef7; color: #2f5579; } .ov-tag.enquiry { background: #f1ebfa; color: #5b3f8c; }
-  .ov-av { width: 34px; height: 34px; border-radius: 50%; flex: none; object-fit: cover; display: grid; place-items: center; background: linear-gradient(140deg, var(--ink), var(--accent)); color: #fff; font: 600 0.78rem var(--font-body); }
-  .ov-clear { display: grid; gap: 0.25rem; padding: 1.4rem; border-radius: 14px; background: #f1f8f3; color: #23683b; text-align: center; }
-  .ov-clear span { color: var(--text-muted); font-size: 0.88rem; }
-
-  .ov-pill { display: inline-block; padding: 0.22rem 0.6rem; border-radius: 999px; font-size: 0.73rem; font-weight: 600; white-space: nowrap; }
-  .ov-pill.info { background: #e6eef7; color: #2f5579; } .ov-pill.accent { background: #e3e8ee; color: var(--ink); } .ov-pill.good { background: #e3f3e8; color: #23683b; }
-  .ov-pill.warn { background: #fbf1dc; color: #8a5a00; } .ov-pill.bad { background: #f6e7e5; color: #8a2b24; }
-  .ov-pill.soft { background: transparent; padding-left: 0; }
-
-  /* Table */
-  .ov-table-wrap { overflow-x: auto; margin: 0 -0.25rem; }
-  .ov-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
-  .ov-table th { text-align: left; padding: 0.6rem 0.75rem; font: 600 0.7rem var(--font-mono); text-transform: uppercase; letter-spacing: 0.05em; color: #7b8794; border-bottom: 1px solid var(--line); white-space: nowrap; }
-  .ov-table td { padding: 0.75rem; border-bottom: 1px solid var(--line); vertical-align: middle; }
-  .ov-table tbody tr { cursor: pointer; transition: background 0.15s; }
-  .ov-table tbody tr:hover, .ov-table tbody tr:focus-visible { background: #f5f7fa; outline: none; }
-  .ov-table tbody tr:last-child td { border-bottom: 0; }
-  .ov-cell-main { display: grid; gap: 0.1rem; text-decoration: none; color: var(--ink); min-width: 0; max-width: 22rem; }
-  .ov-cell-main b, .ov-cell-main span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .ov-cell-main small { color: var(--text-muted); font-size: 0.75rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .ov-mono { font-family: var(--font-mono); }
-  .ov-num span { display: grid; } .ov-num b { color: var(--ink); } .ov-num small { color: var(--text-muted); font-size: 0.72rem; }
-  .ov-when { color: var(--text-muted); white-space: nowrap; }
-  .ov-prog { margin-top: 0.4rem; width: 6rem; height: 4px; border-radius: 99px; background: #eef0f3; overflow: hidden; }
-  .ov-prog i { display: block; height: 100%; background: var(--accent); }
-
-  /* Activity */
-  .ov-feed { list-style: none; margin: 0; padding: 0; display: grid; }
-  .ov-feed li { display: grid; grid-template-columns: 14px 1fr; gap: 0.75rem; padding: 0.6rem 0; position: relative; }
-  .ov-feed li::before { content: ''; position: absolute; left: 6px; top: 1.6rem; bottom: -0.6rem; width: 2px; background: #eef0f3; }
-  .ov-feed li:last-child::before { display: none; }
-  .ov-feed li > i { width: 10px; height: 10px; margin-top: 0.3rem; border-radius: 50%; border: 2px solid var(--accent); background: #fff; position: relative; z-index: 1; }
-  .ov-feed li.customer > i { border-color: #2f9a58; }
-  .ov-feed p { margin: 0; color: var(--ink); font-size: 0.88rem; overflow-wrap: anywhere; }
-  .ov-feed small { color: var(--text-muted); font-size: 0.76rem; overflow-wrap: anywhere; }
-
-  .ov-quick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
-  .ov-quick a { display: grid; gap: 0.2rem; padding: 0.9rem 1rem; border-radius: 14px; border: 1px solid var(--line); text-decoration: none; color: inherit; transition: border-color 0.2s, background 0.2s; }
-  .ov-quick a:hover { border-color: var(--accent); background: #f7f9fc; }
-  .ov-quick b { color: var(--ink); font-size: 0.92rem; } .ov-quick small { color: var(--text-muted); font-size: 0.78rem; }
-
-  @media (max-width: 1280px) { .ov-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-  @media (max-width: 1100px) { .ov-grid-chart, .ov-grid-half { grid-template-columns: 1fr; } }
-  @media (max-width: 720px) {
-    .ov-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem; }
-    .ov-kpi { padding: 0.9rem; } .ov-kpi b { font-size: 1.7rem; }
-    .ov-head-actions { width: 100%; } .ov-head-actions .ov-btn { flex: 1; justify-content: center; }
-    .ov-table thead { display: none; }
-    .ov-table, .ov-table tbody, .ov-table tr, .ov-table td { display: block; width: 100%; }
-    .ov-table tr { padding: 0.75rem 0.5rem; border-bottom: 1px solid var(--line); }
-    .ov-table td { display: flex; justify-content: space-between; gap: 1rem; padding: 0.3rem 0; border: 0; }
-    .ov-table td::before { content: attr(data-label); color: #7b8794; font: 600 0.68rem var(--font-mono); text-transform: uppercase; padding-top: 0.2rem; }
-    .ov-table td:first-child::before { display: none; }
-    .ov-cell-main { max-width: 100%; }
-    .ov-quick { grid-template-columns: 1fr; }
-  }
-</style>

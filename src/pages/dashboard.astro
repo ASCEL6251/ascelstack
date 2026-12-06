@@ -1,286 +1,588 @@
 ---
 export const prerender = false;
-import Base from '../layouts/Base.astro';
+import GoogleTag from '../components/GoogleTag.astro';
+import '../styles/one.css';
 import { getAuthenticatedUser } from '../lib/auth';
-import { listCustomerRequests } from '../lib/server/requests';
+import { listCustomerActivity, listCustomerAgreements, listCustomerRequests } from '../lib/server/requests';
 
 const auth = await getAuthenticatedUser(Astro);
 if (!auth) return Astro.redirect('/login?redirect=/dashboard');
 Astro.response.headers.set('Cache-Control', 'private, no-store');
+Astro.response.headers.set('X-Frame-Options', 'DENY');
 
-const requests = await listCustomerRequests(auth.user.id);
+const [requests, agreements, activity] = await Promise.all([
+  listCustomerRequests(auth.user.id), listCustomerAgreements(auth), listCustomerActivity(auth.user.id),
+]);
 const firstName = (auth.user.fullName || auth.user.email).split(/[\s@]/)[0];
+const displayName = auth.user.fullName || firstName;
+const initials = displayName.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
 const initial = {
+  firstName,
   user: { name: auth.user.fullName || '', email: auth.user.email, avatar: auth.user.avatarUrl || '', since: auth.user.createdAt },
   business: auth.business ? {
     businessName: auth.business.businessName, businessType: auth.business.businessType ?? '', industry: auth.business.industry ?? '',
     email: auth.business.email ?? '', phone: auth.business.phone ?? '', website: auth.business.website ?? '', address: auth.business.address ?? '',
     city: auth.business.city ?? '', state: auth.business.state ?? '', country: auth.business.country ?? 'India', gstin: auth.business.gstin ?? '',
   } : null,
-  requests,
+  requests, agreements, activity,
 };
 const isAdmin = auth.role === 'admin';
+const avatar = /^https:\/\//.test(initial.user.avatar) ? initial.user.avatar : '';
 ---
 
-<Base title="Your dashboard" description="Your Ascelstack services, cart and quotation requests.">
-  <section class="db" data-dashboard>
-    <div class="wrap db-shell">
-      <aside class="db-side" aria-label="Account">
-        <div class="db-me">
-          {initial.user.avatar
-            ? <img class="db-avatar" src={initial.user.avatar} alt="" width="44" height="44" referrerpolicy="no-referrer" />
-            : <span class="db-avatar db-avatar-ph" aria-hidden="true">{firstName.slice(0, 1).toUpperCase()}</span>}
-          <div class="db-me-text"><b>{initial.user.name || firstName}</b><small>{initial.user.email}</small></div>
-        </div>
-        <nav class="db-nav" role="tablist" aria-label="Dashboard sections">
-          <button role="tab" data-tab="overview" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13h6V4H4zm0 7h6v-5H4zm10 0h6v-9h-6zm0-16v5h6V4z"/></svg><span>Overview</span></button>
-          <button role="tab" data-tab="services"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 4a6.5 6.5 0 1 0 4.03 11.6l4.43 4.43 1.06-1.06-4.43-4.43A6.5 6.5 0 0 0 10.5 4m0 1.5a5 5 0 1 1 0 10 5 5 0 0 1 0-10"/></svg><span>Explore services</span></button>
-          <button role="tab" data-tab="cart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2.2l2.1 10.2A2 2 0 0 0 9.3 16H18v-1.5H9.3a.5.5 0 0 1-.5-.4L8.6 13H18.4l1.9-7H6.6L6.4 4.8A1 1 0 0 0 5.4 4H3zm4 4h11.3l-1.1 3.5H7.7zM9.5 17.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3m7 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3"/></svg><span>Cart</span><span class="db-badge" data-cart-badge hidden>0</span></button>
-          <button role="tab" data-tab="requests"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zm1.5 1.5v15h10V8h-3.5V4.5zM9 11h7v1.5H9zm0 3h7v1.5H9zm0 3h4.5v1.5H9z"/></svg><span>My requests</span><span class="db-badge muted" data-req-badge>{requests.length}</span></button>
-          <button role="tab" data-tab="profile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8m0 1.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5M5 20c0-3.3 3.1-5.5 7-5.5s7 2.2 7 5.5h-1.5c0-2.3-2.4-4-5.5-4s-5.5 1.7-5.5 4z"/></svg><span>Profile</span></button>
+<!doctype html>
+<html lang="en">
+  <head>
+    <GoogleTag />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Overview · Ascelstack</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <script is:inline>try { if (localStorage.getItem('asc_theme') === 'dark') document.documentElement.dataset.pendingTheme = 'dark'; } catch {}</script>
+  </head>
+  <body class="one" data-dashboard>
+    <script is:inline>if (document.documentElement.dataset.pendingTheme) document.body.dataset.theme = 'dark';</script>
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
+      <symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></symbol>
+      <symbol id="i-sign" viewBox="0 0 24 24"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M8 17c1.5-2 2.5-2 3 0s1.5 1 2.5-.5M8 12h5"/></symbol>
+      <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+      <symbol id="i-cart" viewBox="0 0 24 24"><path d="M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h8.9a1 1 0 0 0 1-.8L20 8H6"/><circle cx="9" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/></symbol>
+      <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+      <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+      <symbol id="i-msg" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+      <symbol id="i-rupee" viewBox="0 0 24 24"><path d="M6 4h12M6 9h12M14 4c3 0 3 10-8 10l9 6"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
+      <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
+      <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></symbol>
+      <symbol id="i-board" viewBox="0 0 24 24"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="11" rx="1.5"/><rect x="17" y="4" width="4" height="7" rx="1.5"/></symbol>
+      <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01"/></symbol>
+      <symbol id="i-out" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></symbol>
+      <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/></symbol>
+      <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="19" r="1.4" fill="currentColor"/></symbol>
+      <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    </svg>
+
+    <header class="o-titlebar">
+      <button class="o-icon-btn o-menu-btn" type="button" data-drawer aria-label="Open menu"><svg class="i"><use href="#i-dots"/></svg></button>
+      <a class="o-logo" href="/" aria-label="Ascelstack home">A</a>
+      <nav class="o-tb-crumb" aria-label="Breadcrumb"><span class="hide-sm">Ascelstack</span><span class="hide-sm" aria-hidden="true">›</span><b data-crumb>Overview</b></nav>
+      <button class="o-tb-search" type="button" data-go="services"><svg class="i"><use href="#i-search"/></svg><span>Search services…</span></button>
+      <div class="o-tb-right">
+        <button class="o-icon-btn" type="button" data-theme-toggle aria-label="Switch light or dark"><svg class="i"><use href="#i-moon"/></svg></button>
+        {avatar ? <img class="o-avatar" src={avatar} alt="" width="26" height="26" referrerpolicy="no-referrer" /> : <span class="o-avatar" aria-hidden="true">{initials}</span>}
+      </div>
+    </header>
+
+    <div class="o-shell">
+      <aside class="o-side" aria-label="Dashboard menu">
+        <div class="o-ws"><span class="o-logo" aria-hidden="true">A</span><div><b>Ascelstack</b><small>Your account</small></div>
+          <button class="o-icon-btn o-drawer-close" type="button" data-drawer-close aria-label="Close menu"><svg class="i"><use href="#i-x"/></svg></button></div>
+        <div class="o-sec">Workspace</div>
+        <nav class="o-nav" aria-label="Dashboard">
+          <button type="button" data-go="overview"><svg class="i"><use href="#i-home"/></svg><span>Overview</span></button>
+          <button type="button" data-go="requests"><svg class="i"><use href="#i-doc"/></svg><span>My requests</span><span class="o-count" data-count="requests"></span></button>
+          <button type="button" data-go="agreements"><svg class="i"><use href="#i-sign"/></svg><span>Agreements</span><span class="o-count" data-count="agreements"></span></button>
+          <button type="button" data-go="services"><svg class="i"><use href="#i-grid"/></svg><span>Explore services</span></button>
+          <button type="button" data-go="cart"><svg class="i"><use href="#i-cart"/></svg><span>Cart</span><span class="o-count" data-count="cart"></span></button>
         </nav>
-        <div class="db-side-foot">
-          {isAdmin && <a class="db-side-link" href="/admin">Open admin console →</a>}
-          <a class="db-side-link" href="/contact">Talk to our team</a>
-          <button type="button" class="db-side-link db-signout" data-signout>Sign out</button>
+        <div class="o-sec">Account</div>
+        <nav class="o-nav" aria-label="Account">
+          <button type="button" data-go="profile"><svg class="i"><use href="#i-user"/></svg><span>Business profile</span><span class="o-count" data-count="profile"></span></button>
+          <a class="o-nav-link" href="/contact"><svg class="i"><use href="#i-help"/></svg><span>Help &amp; support</span></a>
+          <a class="o-nav-link" href="/"><svg class="i"><use href="#i-globe"/></svg><span>Back to website</span></a>
+          {isAdmin && <a class="o-nav-link" href="/admin"><svg class="i"><use href="#i-shield"/></svg><span>Admin panel</span></a>}
+        </nav>
+        <div class="o-side-foot">
+          <div class="o-helpcard"><b>Need a hand?</b>Talk to a project lead about scope, timelines or pricing. <a href="/contact">Contact the team →</a></div>
+          <div class="o-me">
+            {avatar ? <img class="o-avatar" src={avatar} alt="" width="26" height="26" referrerpolicy="no-referrer" /> : <span class="o-avatar" aria-hidden="true">{initials}</span>}
+            <div><b>{displayName}</b><small>{initial.user.email}</small></div>
+            <button class="o-icon-btn" type="button" data-signout aria-label="Sign out" title="Sign out"><svg class="i"><use href="#i-out"/></svg></button>
+          </div>
         </div>
       </aside>
+      <div class="o-scrim" data-drawer-close aria-hidden="true"></div>
 
-      <div class="db-main">
-        <header class="db-hero">
-          <div>
-            <p class="db-eyebrow" data-today></p>
-            <h1>Hello, <em>{firstName}.</em></h1>
-            <p class="db-lead">Choose services, send a quotation request in one click and follow every request here.</p>
-          </div>
-          <button type="button" class="db-btn db-btn-lg" data-go="services">+ New request</button>
-        </header>
-
+      <main class="o-main">
         <!-- Overview -->
-        <div class="db-panel" data-panel="overview">
-          <div class="db-stats" data-stats></div>
-          <div class="db-split">
-            <article class="db-card" data-focus></article>
-            <article class="db-card db-cta">
-              <h2>Start something new</h2>
-              <p>Browse 200+ services across software, marketing, operations and compliance. Add what you need and send it as one request.</p>
-              <div class="db-row"><button class="db-btn" data-go="services">Explore services</button><button class="db-ghost" data-go="cart">Open cart</button></div>
-            </article>
-          </div>
-          <div class="db-split">
-            <article class="db-card">
-              <div class="db-card-head"><h2>Recent requests</h2><button class="db-link" data-go="requests">View all</button></div>
-              <div data-latest></div>
-            </article>
-            <article class="db-card" data-complete></article>
-          </div>
-        </div>
-
-        <!-- Services -->
-        <div class="db-panel" data-panel="services" hidden>
-          <div class="db-filter">
-            <input type="search" placeholder="Search services — e.g. “website”, “GST”, “SEO”" data-search aria-label="Search services" />
-            <select data-category aria-label="Category"><option value="">All categories</option></select>
-          </div>
-          <p class="db-count" data-svc-count></p>
-          <div class="db-svc-grid" data-svc-grid></div>
-          <button class="db-ghost db-more" data-more hidden>Show more</button>
-        </div>
-
-        <!-- Cart + request -->
-        <div class="db-panel" data-panel="cart" hidden>
-          <div class="db-cart">
-            <div class="db-card">
-              <div class="db-card-head"><h2>Your cart</h2>
-                <div class="db-seg" role="radiogroup" aria-label="Business size">
-                  <button role="radio" data-size="small">Small business</button><button role="radio" data-size="mid">Mid-size</button>
-                </div>
-              </div>
-              <div data-cart-lines></div>
+        <section data-view="overview">
+          <div class="o-page-head">
+            <div><h1 data-hello>Hello, {firstName}</h1><p class="o-sub" data-lead>Requests, quotations and agreements, all in one place.</p></div>
+            <div class="o-actions">
+              <button class="o-btn o-btn-secondary" type="button" data-go="requests">View requests</button>
+              <button class="o-btn o-btn-primary" type="button" data-go="services"><svg class="i"><use href="#i-plus"/></svg>New request</button>
             </div>
-            <form class="db-card db-request" data-request novalidate>
-              <h2>Request a quotation</h2>
-              <p class="db-muted">We’ll review your selection and reply with a final quotation, usually within one business day.</p>
-              <div class="db-totals" data-totals></div>
-              <label>Company or brand<input name="company" maxlength="160" autocomplete="organization" /></label>
-              <div class="db-two">
-                <label>Phone<input name="phone" maxlength="32" inputmode="tel" autocomplete="tel" /></label>
-                <label>City<input name="city" maxlength="80" autocomplete="address-level2" /></label>
-              </div>
-              <div class="db-two">
-                <label>Timeline<select name="timeline"><option value="">Choose…</option><option value="asap">As soon as possible</option><option value="1-month">Within a month</option><option value="1-3-months">In 1–3 months</option><option value="flexible">Flexible</option></select></label>
-                <label>Preferred contact<select name="contact"><option value="email">Email</option><option value="phone">Phone call</option><option value="whatsapp">WhatsApp</option></select></label>
-              </div>
-              <label>Budget (optional)<input name="budget" maxlength="60" placeholder="e.g. ₹50,000" /></label>
-              <label>Tell us about the project<textarea name="message" rows="4" maxlength="3000" placeholder="Goals, must-haves, links, deadlines…"></textarea></label>
-              <button class="db-btn db-submit" type="submit">Send request</button>
-              <p class="db-error" data-req-error role="alert" hidden></p>
-            </form>
           </div>
-        </div>
+          <div data-banners></div>
+          <div class="o-kpis" data-kpis style="--n:4"></div>
+          <div class="o-grid o-g-2-1">
+            <article class="o-card" data-current></article>
+            <article class="o-card">
+              <div class="o-card-h"><h2>Spend by service<small>Quoted value of your requests</small></h2></div>
+              <div class="o-card-b"><div class="o-donut-wrap"><div class="o-chart" data-donut></div><div class="o-legend" data-donut-legend></div></div></div>
+            </article>
+          </div>
+          <div class="o-grid o-g-2-1">
+            <article class="o-card">
+              <div class="o-card-h"><h2>Recent requests</h2><button class="o-link" type="button" data-go="requests">View all</button></div>
+              <div class="o-card-b flush o-table-wrap" data-recent></div>
+            </article>
+            <article class="o-card">
+              <div class="o-card-h"><h2>Activity</h2></div>
+              <div class="o-card-b"><ul class="o-timeline" data-activity style="padding:0"></ul></div>
+            </article>
+          </div>
+          <div class="o-grid o-g-1-1">
+            <article class="o-card" data-complete></article>
+            <article class="o-card">
+              <div class="o-card-h"><h2>Popular services</h2><button class="o-link" type="button" data-go="services">Browse all</button></div>
+              <div class="o-card-b"><div class="o-chips" data-popular></div></div>
+            </article>
+          </div>
+        </section>
 
         <!-- Requests -->
-        <div class="db-panel" data-panel="requests" hidden>
-          <div class="db-req-tools">
-            <div class="db-chips" role="radiogroup" aria-label="Filter requests" data-req-filter></div>
-            <input type="search" placeholder="Search by title or number" data-req-search aria-label="Search requests" />
+        <section data-view="requests" hidden>
+          <div class="o-page-head">
+            <div><h1>My requests</h1><p class="o-sub" data-req-sub></p></div>
+            <div class="o-actions"><button class="o-btn o-btn-primary" type="button" data-go="services"><svg class="i"><use href="#i-plus"/></svg>New request</button></div>
+          </div>
+          <div class="o-toolbar">
+            <div class="o-seg" role="radiogroup" aria-label="Filter requests" data-req-filter></div>
+            <label class="o-field"><svg class="i"><use href="#i-search"/></svg><input type="search" placeholder="Search requests" data-req-search aria-label="Search requests" /></label>
+            <span class="o-spacer"></span>
+            <div class="o-seg" aria-label="Layout"><button type="button" aria-pressed="true" data-layout="list"><svg class="i"><use href="#i-list"/></svg>List</button><button type="button" aria-pressed="false" data-layout="board"><svg class="i"><use href="#i-board"/></svg>Board</button></div>
           </div>
           <div data-requests></div>
-        </div>
+        </section>
 
-        <!-- Profile -->
-        <div class="db-panel" data-panel="profile" hidden>
-          <div class="db-split db-split-even">
-            <article class="db-card">
-              <h2>Account</h2>
-              <dl class="db-dl" data-account></dl>
-              <p class="db-muted">To change your sign-in email or password, sign out and use “Forgot password” on the sign-in page.</p>
-              <div class="db-row">{isAdmin && <a class="db-ghost db-ghost-link" href="/admin">Admin console</a>}<button type="button" class="db-ghost" data-signout>Sign out</button></div>
+        <!-- Agreements -->
+        <section data-view="agreements" hidden>
+          <div class="o-page-head"><div><h1>Agreements</h1><p class="o-sub">Service agreements from our team. Review, sign and download them here.</p></div></div>
+          <div data-agreements></div>
+        </section>
+
+        <!-- Services -->
+        <section data-view="services" hidden>
+          <div class="o-page-head"><div><h1>Explore services</h1><p class="o-sub" data-svc-count></p></div>
+            <div class="o-actions"><button class="o-btn o-btn-secondary" type="button" data-go="cart"><svg class="i"><use href="#i-cart"/></svg>Open cart</button></div></div>
+          <div class="o-toolbar">
+            <label class="o-field" style="flex:1"><svg class="i"><use href="#i-search"/></svg><input type="search" placeholder="Search services, e.g. website, GST, SEO" data-search aria-label="Search services" /></label>
+            <select class="o-select" style="width:auto" data-category aria-label="Category"><option value="">All categories</option></select>
+          </div>
+          <div class="o-svc-grid" data-svc-grid></div>
+          <div style="text-align:center;margin-top:14px"><button class="o-btn o-btn-secondary" type="button" data-more hidden>Show more</button></div>
+        </section>
+
+        <!-- Cart -->
+        <section data-view="cart" hidden>
+          <div class="o-page-head"><div><h1>Cart</h1><p class="o-sub">Send everything as one request. We reply with a final quotation, usually within one business day.</p></div></div>
+          <div class="o-cart">
+            <article class="o-card">
+              <div class="o-card-h"><h2>Selected services</h2>
+                <div class="o-seg" role="radiogroup" aria-label="Business size"><button type="button" role="radio" data-size="small">Small business</button><button type="button" role="radio" data-size="mid">Mid-size</button></div>
+              </div>
+              <div class="o-card-b flush" data-cart-lines></div>
             </article>
-            <form class="db-card" data-business novalidate>
-              <h2>Business details</h2>
-              <label>Business name<input name="businessName" required maxlength="255" /></label>
-              <div class="db-two"><label>Business type<input name="businessType" maxlength="100" /></label><label>Industry<input name="industry" maxlength="100" /></label></div>
-              <div class="db-two"><label>Email<input name="email" type="email" maxlength="255" /></label><label>Phone<input name="phone" maxlength="50" /></label></div>
-              <label>Website<input name="website" maxlength="255" placeholder="https://" /></label>
-              <label>Address<input name="address" maxlength="500" /></label>
-              <div class="db-three"><label>City<input name="city" maxlength="100" /></label><label>State<input name="state" maxlength="100" /></label><label>Country<input name="country" maxlength="100" /></label></div>
-              <label>GSTIN (optional)<input name="gstin" maxlength="15" /></label>
-              <button class="db-btn" type="submit">Save details</button>
-              <p class="db-error" data-biz-msg role="status" hidden></p>
+            <form class="o-card" data-request novalidate>
+              <div class="o-card-h"><h2>Request a quotation</h2></div>
+              <div class="o-card-b o-form">
+                <div class="o-totals" data-totals></div>
+                <label>Company or brand<input name="company" maxlength="160" autocomplete="organization" /></label>
+                <div class="o-two"><label>Phone<input name="phone" maxlength="32" inputmode="tel" autocomplete="tel" /></label><label>City<input name="city" maxlength="80" autocomplete="address-level2" /></label></div>
+                <div class="o-two">
+                  <label>Timeline<select name="timeline"><option value="">Choose…</option><option value="asap">As soon as possible</option><option value="1-month">Within a month</option><option value="1-3-months">In 1–3 months</option><option value="flexible">Flexible</option></select></label>
+                  <label>Preferred contact<select name="contact"><option value="email">Email</option><option value="phone">Phone call</option><option value="whatsapp">WhatsApp</option></select></label>
+                </div>
+                <label>Budget (optional)<input name="budget" maxlength="60" placeholder="e.g. ₹50,000" /></label>
+                <label>About the project<textarea name="message" rows="4" maxlength="3000" placeholder="Goals, must-haves, links, deadlines…"></textarea></label>
+                <button class="o-btn o-btn-primary o-btn-full" type="submit" data-submit>Send request</button>
+                <p class="o-msg bad" data-req-error role="alert" hidden></p>
+              </div>
             </form>
           </div>
-        </div>
-      </div>
+        </section>
+
+        <!-- Profile -->
+        <section data-view="profile" hidden>
+          <div class="o-page-head"><div><h1>Business profile</h1><p class="o-sub">We use these details on your quotations and agreements.</p></div></div>
+          <div class="o-grid o-g-2-1">
+            <form class="o-card" data-business novalidate>
+              <div class="o-card-h"><h2>Business details</h2></div>
+              <div class="o-card-b o-form">
+                <label>Business name<input name="businessName" required maxlength="255" /></label>
+                <div class="o-two"><label>Business type<input name="businessType" maxlength="100" /></label><label>Industry<input name="industry" maxlength="100" /></label></div>
+                <div class="o-two"><label>Email<input name="email" type="email" maxlength="255" /></label><label>Phone<input name="phone" maxlength="50" /></label></div>
+                <label>Website<input name="website" maxlength="255" placeholder="https://" /></label>
+                <label>Address<input name="address" maxlength="500" /></label>
+                <div class="o-three"><label>City<input name="city" maxlength="100" /></label><label>State<input name="state" maxlength="100" /></label><label>Country<input name="country" maxlength="100" /></label></div>
+                <label>GSTIN (optional)<input name="gstin" maxlength="15" /></label>
+                <div style="display:flex;align-items:center;gap:10px"><button class="o-btn o-btn-primary" type="submit">Save details</button><p class="o-msg" data-biz-msg role="status" hidden></p></div>
+              </div>
+            </form>
+            <article class="o-card">
+              <div class="o-card-h"><h2>Account</h2></div>
+              <div class="o-card-b">
+                <dl class="o-dl" data-account></dl>
+                <p class="o-msg">To change your sign-in email or password, sign out and use “Forgot password” on the sign-in page.</p>
+                <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">{isAdmin && <a class="o-btn o-btn-secondary" href="/admin">Admin panel</a>}<button class="o-btn o-btn-secondary" type="button" data-signout>Sign out</button></div>
+              </div>
+            </article>
+          </div>
+        </section>
+      </main>
     </div>
-    <div class="db-toast" data-toast role="status" hidden></div>
-  </section>
-  <script id="db-data" type="application/json" set:html={JSON.stringify(initial).replace(/</g, '\\u003c')}></script>
-</Base>
+
+    <nav class="o-tabbar" aria-label="Dashboard">
+      <button type="button" data-go="overview"><svg class="i"><use href="#i-home"/></svg>Home</button>
+      <button type="button" data-go="requests"><svg class="i"><use href="#i-doc"/></svg>Requests<span class="o-dot-count" data-dot="requests" hidden></span></button>
+      <button type="button" data-go="services"><svg class="i"><use href="#i-grid"/></svg>Services</button>
+      <button type="button" data-go="cart"><svg class="i"><use href="#i-cart"/></svg>Cart<span class="o-dot-count" data-dot="cart" hidden></span></button>
+      <button type="button" data-go="profile"><svg class="i"><use href="#i-user"/></svg>Profile</button>
+    </nav>
+
+    <dialog class="o-dialog" data-review aria-labelledby="review-title"><div data-review-body></div></dialog>
+    <div class="o-toast" data-toast role="status" hidden></div>
+    <script id="db-data" type="application/json" set:html={JSON.stringify(initial).replace(/</g, '\\u003c')}></script>
+  </body>
+</html>
 
 <script>
   import catalogue from '../data/services.json';
-  import { staticPricing, dbRowToPricing, cardPrice, quote, type Pricing } from '../lib/pricing';
+  import { staticPricing, cardPrice, type Pricing } from '../lib/pricing';
   import { addItem, clearCart, getCart, onCart, removeItem, setPackage, setQty, setSize, count } from '../lib/cart';
   import { buildEstimate } from '../lib/estimate';
   import { formatMoney, getCurrency } from '../lib/currency';
+  import { donut, spark } from '../lib/charts.js';
   import { $clerkStore, $isLoadedStore } from '@clerk/astro/client';
 
   type Req = { id: string; number: string; title: string; description: string | null; status: string; paymentStatus: string; progress: number;
     estimate: string | null; finalAmount: string | null; tax: string | null; currency: string; lines: any[] | null; notes: string | null; createdAt: string; updatedAt: string };
+  type Agr = { id: string; number: string; token: string; title: string; project: string | null; status: string; currency: string; total: string;
+    quotationId: string | null; clientSignedAt: string | null; signedAt: string | null; createdAt: string; updatedAt: string };
+  type Act = { type: string; text: string; at: string };
+
+  const root = document.body;
   const data = JSON.parse(document.getElementById('db-data')!.textContent || '{}');
   let requests: Req[] = data.requests ?? [];
+  let agreements: Agr[] = data.agreements ?? [];
+  let activity: Act[] = data.activity ?? [];
   const services = catalogue as { id: string; category: string; name: string; description: string }[];
   const prices: Record<string, Pricing> = { ...staticPricing };
-  const root = document.querySelector<HTMLElement>('[data-dashboard]')!;
   const $ = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
   const money = (n: number) => formatMoney(n, getCurrency());
+  const css = (v: string) => getComputedStyle(root).getPropertyValue(v).trim();
 
-  /** Tiny safe element builder: text is always set as text, never parsed as HTML. */
-  function h(tag: string, props: Record<string, any> = {}, ...kids: (Node | string | null | false | undefined)[]) {
+  /** Safe element builder: text is always set as text, never parsed as HTML. */
+  function h(tag: string, props: Record<string, any> = {}, ...kids: any[]): HTMLElement {
     const el = document.createElement(tag);
     for (const [k, v] of Object.entries(props)) {
       if (v === undefined || v === null || v === false) continue;
       if (k === 'class') el.className = v; else if (k === 'text') el.textContent = v;
       else if (k.startsWith('on')) el.addEventListener(k.slice(2), v); else el.setAttribute(k, String(v));
     }
-    for (const kid of kids) if (kid !== null && kid !== undefined && kid !== false) el.append(kid);
+    for (const kid of kids.flat()) if (kid !== null && kid !== undefined && kid !== false) el.append(kid);
     return el;
   }
+  const svgIcon = (id: string) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('class', 'i'); s.setAttribute('aria-hidden', 'true');
+    const u = document.createElementNS('http://www.w3.org/2000/svg', 'use'); u.setAttribute('href', `#${id}`); s.append(u); return s; };
   function toast(text: string) {
     const t = $('[data-toast]'); t.textContent = text; t.hidden = false;
-    clearTimeout((t as any)._timer); (t as any)._timer = setTimeout(() => (t.hidden = true), 3200);
+    clearTimeout((t as any)._timer); (t as any)._timer = setTimeout(() => (t.hidden = true), 3600);
   }
   const when = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
-  const tone = (s: string) => /Cancel|Reject/.test(s) ? 'bad' : /Approved|Completed|Sent|Prepared|Awaiting/.test(s) ? 'good' : /Hold/.test(s) ? 'warn' : 'info';
+  const ago = (iso: string) => {
+    const s = (Date.now() - new Date(iso).getTime()) / 1000;
+    if (s < 60) return 'Just now'; if (s < 3600) return `${Math.floor(s / 60)} min ago`; if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
+    return new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+  };
 
-  // Tabs ---------------------------------------------------------------------------------------
-  const tabs = root.querySelectorAll<HTMLButtonElement>('[data-tab]');
-  function go(name: string, push = true) {
-    tabs.forEach((t) => t.setAttribute('aria-selected', String(t.dataset.tab === name)));
-    root.querySelectorAll<HTMLElement>('[data-panel]').forEach((p) => (p.hidden = p.dataset.panel !== name));
-    if (push) history.replaceState(null, '', `#${name}`);
-    if (name === 'services') renderServices();
-    if (push && window.matchMedia('(max-width: 900px)').matches) root.querySelector('.db-main')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
-  }
-  $('[data-today]').textContent = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
-  tabs.forEach((t) => t.addEventListener('click', () => go(t.dataset.tab!)));
-  root.querySelectorAll<HTMLElement>('[data-go]').forEach((b) => b.addEventListener('click', () => go(b.dataset.go!)));
-
-  // Request journey ---------------------------------------------------------------------------
+  // Request journey: customers see five clear stages, not our internal states.
   const STEPS = ['Received', 'Under review', 'Quotation ready', 'Approved', 'Delivered'];
+  const AWAITING = ['Quotation Sent', 'Awaiting Customer Approval'];
   function stepOf(status: string) {
     if (/Cancel|Reject/.test(status)) return -1;
     if (status === 'Completed') return 4;
     if (/Approved|In Progress/.test(status)) return 3;
-    if (/Quotation Prepared|Quotation Sent|Awaiting/.test(status)) return 2;
+    if (AWAITING.includes(status)) return 2;
     if (status === 'New Inquiry') return 0;
     return 1;
   }
+  const label = (r: Req) => r.status === 'Rejected' ? 'Declined' : r.status === 'Cancelled' ? 'Cancelled' : r.status === 'On Hold' ? 'On hold' : STEPS[stepOf(r.status)];
+  const tone = (r: Req) => { const s = stepOf(r.status); return s < 0 ? 'bad' : s === 2 ? 'warn' : s >= 3 ? 'good' : 'info'; };
   const isOpen = (r: Req) => stepOf(r.status) >= 0 && stepOf(r.status) < 4;
-  function stepper(r: Req) {
-    const at = stepOf(r.status);
-    if (at < 0) return h('p', { class: 'db-closed', text: r.status === 'Cancelled' ? 'This request was cancelled.' : 'This request was closed by our team.' });
-    return h('ol', { class: 'db-steps', 'aria-label': `Progress: ${STEPS[at]}` }, ...STEPS.map((label, i) =>
-      h('li', { class: i < at ? 'done' : i === at ? 'now' : '', 'aria-current': i === at ? 'step' : undefined }, h('i', {}), h('span', { text: label }))));
-  }
+  const needsAnswer = (r: Req) => AWAITING.includes(r.status) && Number(r.finalAmount) > 0;
   const amountOf = (r: Req) => { const f = Number(r.finalAmount); return f > 0 ? { label: 'Final quotation', value: f } : { label: 'Estimate (excl. GST)', value: Number(r.estimate || 0) }; };
-  const icon = (d: string) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true');
-    const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', d); s.append(p); return s; };
+  const pill = (r: Req) => h('span', { class: `o-pill ${tone(r)}`, text: label(r) });
+  function steps(r: Req | null) {
+    const at = r ? stepOf(r.status) : -2;
+    if (r && at < 0) return h('p', { class: 'o-msg', text: r.status === 'Cancelled' ? 'This request was cancelled.' : 'This quotation was declined.' });
+    return h('ol', { class: 'o-steps', 'aria-label': r ? `Progress: ${STEPS[at]}` : 'How it works' },
+      ...STEPS.map((l, i) => h('li', { class: i < at ? 'done' : i === at ? 'now' : '', 'aria-current': i === at ? 'step' : undefined, text: l })));
+  }
+
+  // Agreements
+  const AGR_LABEL: Record<string, string> = { sent: 'Ready to sign', viewed: 'Ready to sign', pending_signature: 'Ready to sign',
+    partially_signed: 'Signed by you', signed: 'Fully signed', rejected: 'Declined', expired: 'Expired', cancelled: 'Cancelled' };
+  const agrTone = (a: Agr) => a.status === 'signed' ? 'good' : a.status === 'partially_signed' ? 'info' : ['rejected', 'expired', 'cancelled'].includes(a.status) ? 'bad' : 'warn';
+  const toSign = (a: Agr) => !a.clientSignedAt && ['sent', 'viewed', 'pending_signature'].includes(a.status);
+  const agreementFor = (r: Req) => agreements.find((a) => a.quotationId === r.id);
+
+  // Navigation -------------------------------------------------------------------------------
+  const VIEWS: Record<string, string> = { overview: 'Overview', requests: 'My requests', agreements: 'Agreements', services: 'Explore services', cart: 'Cart', profile: 'Business profile' };
+  let current = 'overview';
+  function go(name: string, push = true) {
+    if (!VIEWS[name]) name = 'overview';
+    current = name;
+    root.querySelectorAll<HTMLElement>('[data-view]').forEach((p) => (p.hidden = p.dataset.view !== name));
+    root.querySelectorAll<HTMLElement>('.o-nav [data-go], .o-tabbar [data-go]').forEach((b) => b.dataset.go === name ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+    $('[data-crumb]').textContent = VIEWS[name]; document.title = `${VIEWS[name]} · Ascelstack`;
+    if (push) history.replaceState(null, '', `#${name}`);
+    if (name === 'services') renderServices();
+    drawer(false);
+    if (push) scrollTo({ top: 0 });
+  }
+  root.addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-go]'); if (b) go(b.dataset.go!); });
+
+  // Side panel (tablet): opened from the ⋮ button
+  const side = $('.o-side');
+  const narrow = matchMedia('(max-width: 1100px)');
+  function drawer(open: boolean) {
+    root.classList.toggle('drawer-open', open);
+    side.toggleAttribute('inert', narrow.matches && !open);
+    if (open) side.querySelector<HTMLElement>('.o-nav button')?.focus();
+  }
+  root.querySelectorAll('[data-drawer]').forEach((b) => b.addEventListener('click', () => drawer(true)));
+  root.querySelectorAll('[data-drawer-close]').forEach((b) => b.addEventListener('click', () => drawer(false)));
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') drawer(false); });
+  narrow.addEventListener('change', () => drawer(false)); drawer(false);
+
+  // Theme
+  $('[data-theme-toggle]').addEventListener('click', () => {
+    const dark = root.dataset.theme !== 'dark';
+    if (dark) root.dataset.theme = 'dark'; else delete root.dataset.theme;
+    try { localStorage.setItem('asc_theme', dark ? 'dark' : 'light'); } catch {}
+    renderOverview();
+  });
 
   // Overview -----------------------------------------------------------------------------------
-  function renderOverview() {
-    const active = requests.filter(isOpen).length;
-    const ready = requests.filter((r) => stepOf(r.status) === 2).length;
-    const delivering = requests.filter((r) => stepOf(r.status) >= 3).length;
-    const stats: [string, number, string, string][] = [
-      ['Active requests', active, 'In review or awaiting your reply', 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18m0 1.5a7.5 7.5 0 1 1 0 15 7.5 7.5 0 0 1 0-15M11.25 7h1.5v4.7l3.3 2-.77 1.3-4.03-2.45z'],
-      ['Quotations ready', ready, 'Waiting for your approval', 'M6 3h9l4 4v14H6zm1.5 1.5v15h10V8h-3.5V4.5zM9 12h7v1.5H9zm0 3h5v1.5H9z'],
-      ['Approved & delivered', delivering, 'Work under way or finished', 'M9.5 16.2 5.3 12l-1.06 1.06L9.5 18.3 20.3 7.5l-1.06-1.06z'],
-      ['Items in cart', count(), 'Ready to send as a request', 'M3 4h2.2l2.1 10.2A2 2 0 0 0 9.3 16H18v-1.5H9.3l-.2-1.5H18.4l1.9-7H6.6L6.4 4.8A1 1 0 0 0 5.4 4H3zm6.5 13.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3m7 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3'],
-    ];
-    $('[data-stats]').replaceChildren(...stats.map(([label, value, hint, d]) =>
-      h('div', { class: 'db-stat' }, h('span', { class: 'db-stat-icon' }, icon(d)), h('b', { text: String(value) }), h('span', { class: 'db-stat-label', text: label }), h('small', { text: hint }))));
+  const BIZ_FIELDS = ['businessName', 'businessType', 'industry', 'email', 'phone', 'website', 'address', 'city', 'state', 'country'];
+  const completeness = () => { const b = data.business ?? {}; return Math.round((BIZ_FIELDS.filter((k) => String(b[k] ?? '').trim()).length / BIZ_FIELDS.length) * 100); };
 
-    const focus = $('[data-focus]');
-    const current = requests.find(isOpen) ?? requests[0];
-    if (!current) {
-      focus.replaceChildren(h('h2', { text: 'Your first request' }), h('p', { class: 'db-muted', text: 'Add services to your cart and send them in one click. You’ll follow every step right here.' }),
-        h('ol', { class: 'db-steps' }, ...STEPS.map((l) => h('li', {}, h('i', {}), h('span', { text: l })))));
+  function renderOverview() {
+    const hr = new Date().getHours();
+    $('[data-hello]').textContent = `Good ${hr < 12 ? 'morning' : hr < 17 ? 'afternoon' : 'evening'}, ${data.firstName}`;
+    const answer = requests.filter(needsAnswer);
+    const sign = agreements.filter(toSign);
+
+    // Banners: what needs the customer right now
+    const banners: HTMLElement[] = [];
+    answer.slice(0, 2).forEach((r) => banners.push(h('div', { class: 'o-banner' }, svgIcon('i-info'),
+      h('span', {}, h('b', { text: 'Quotation ready. ' }), `${r.title} (${r.number}) is priced at ${money(Number(r.finalAmount))} and waiting for your approval.`),
+      h('button', { class: 'o-btn o-btn-primary o-btn-sm', type: 'button', text: 'Review & approve', onclick: () => review(r) }))));
+    sign.slice(0, 2).forEach((a) => banners.push(h('div', { class: 'o-banner' }, svgIcon('i-sign'),
+      h('span', {}, h('b', { text: 'Agreement ready to sign. ' }), `${a.project || a.title} (${a.number}).`),
+      h('a', { class: 'o-btn o-btn-primary o-btn-sm', href: `/agreements/${encodeURIComponent(a.token)}`, text: 'Review & sign' }))));
+    $('[data-banners]').replaceChildren(...banners);
+    $('[data-lead]').textContent = !requests.length ? 'Choose services, send one request, and follow every step right here.'
+      : answer.length ? 'A quotation is waiting for your answer.' : sign.length ? 'An agreement is ready for your signature.' : 'Requests, quotations and agreements, all in one place.';
+
+    // Key numbers
+    const live = requests.filter((r) => stepOf(r.status) >= 0);
+    const quoted = live.reduce((n, r) => n + amountOf(r).value, 0);
+    const byMonth = Array.from({ length: 6 }, (_, i) => { const d = new Date(); d.setMonth(d.getMonth() - (5 - i), 1); return d; });
+    const trend = byMonth.map((d) => requests.filter((r) => { const c = new Date(r.createdAt); return c.getFullYear() === d.getFullYear() && c.getMonth() === d.getMonth(); }).length);
+    const kpis: [string, string, string | number, string, boolean, number[] | null][] = [
+      ['i-clock', 'Active requests', requests.filter(isOpen).length, requests.length ? `${requests.length} sent in total` : 'None yet', false, requests.length ? trend : null],
+      ['i-doc', 'Quotations to review', answer.length, answer.length ? 'Waiting on you' : 'All caught up', answer.length > 0, null],
+      ['i-rupee', 'Total quoted', money(quoted), `Across ${live.length} request${live.length === 1 ? '' : 's'}`, false, null],
+      ['i-sign', 'Agreements to sign', sign.length, agreements.length ? `${agreements.length} in total` : 'None yet', sign.length > 0, null],
+    ];
+    $('[data-kpis]').replaceChildren(...kpis.map(([icon, l, v, d, hot, sp]) => {
+      const cell = h('div', { class: `o-kpi${hot ? ' hot' : ''}` }, h('span', { class: 'o-kpi-l' }, svgIcon(icon), l), h('span', { class: 'o-kpi-v', text: String(v) }), h('span', { class: 'o-kpi-d', text: d }));
+      if (sp) cell.insertAdjacentHTML('beforeend', spark(sp, css('--c1')));
+      return cell;
+    }));
+
+    // Current request
+    const cur = requests.find(needsAnswer) ?? requests.find(isOpen) ?? null;
+    const box = $('[data-current]');
+    if (!cur) {
+      box.replaceChildren(h('div', { class: 'o-card-h' }, h('h2', { text: requests.length ? 'Nothing in progress' : 'Your first request' })),
+        h('div', { class: 'o-card-b' }, steps(null), h('div', { class: 'o-empty' }, h('p', { text: 'Add services to your cart and send them as one request. You’ll follow every step here.' }),
+          h('button', { class: 'o-btn o-btn-primary o-btn-sm', type: 'button', 'data-go': 'services', text: 'Explore services' }))));
     } else {
-      const amt = amountOf(current);
-      focus.replaceChildren(
-        h('div', { class: 'db-card-head' }, h('div', {}, h('small', { class: 'db-mono', text: `${current.number} · updated ${when(current.updatedAt || current.createdAt)}` }), h('h2', { text: current.title })),
-          h('span', { class: `db-pill ${tone(current.status)}`, text: current.status })),
-        stepper(current),
-        h('div', { class: 'db-focus-foot' },
-          h('div', {}, h('small', { class: 'db-muted', text: amt.label }), h('b', { class: 'db-amount', text: money(amt.value) })),
-          current.progress > 0 ? progressBar(current.progress) : null,
-          h('button', { class: 'db-ghost', type: 'button', text: 'View details', onclick: () => { go('requests'); openReq = current.id; renderRequests(); } })),
-        ...(current.notes ? [h('p', { class: 'db-note' }, h('b', { text: 'Update from the team: ' }), current.notes)] : []));
+      const amt = amountOf(cur); const agr = agreementFor(cur);
+      box.replaceChildren(
+        h('div', { class: 'o-card-h' }, h('h2', {}, 'Current request', h('small', { text: `${cur.number} · ${when(cur.createdAt)}` })), pill(cur)),
+        h('div', { class: 'o-card-b' }, h('h3', { style: 'font-size:1.05rem', text: cur.title }), steps(cur),
+          cur.notes ? h('div', { class: 'o-note' }, svgIcon('i-msg'), h('span', {}, h('b', { text: 'From the team: ' }), cur.notes)) : null,
+          h('div', { class: 'o-foot' }, h('div', { class: 'o-amount' }, h('small', { text: amt.label }), h('b', { text: money(amt.value) })),
+            cur.progress > 0 ? progress(cur.progress) : null, h('span', { class: 'o-spacer' }),
+            h('button', { class: 'o-btn o-btn-secondary o-btn-sm', type: 'button', text: 'Details', onclick: () => { openReq = cur.id; go('requests'); renderRequests(); } }),
+            needsAnswer(cur) ? h('button', { class: 'o-btn o-btn-primary o-btn-sm', type: 'button', text: 'Review & approve', onclick: () => review(cur) }) : null,
+            agr && toSign(agr) ? h('a', { class: 'o-btn o-btn-primary o-btn-sm', href: `/agreements/${encodeURIComponent(agr.token)}`, text: 'Sign agreement' }) : null)));
     }
 
-    const latest = $('[data-latest]');
-    latest.replaceChildren(requests.length ? h('ul', { class: 'db-mini' }, ...requests.slice(0, 5).map((r) =>
-      h('li', {}, h('button', { type: 'button', class: 'db-mini-row', onclick: () => { go('requests'); openReq = r.id; renderRequests(); } },
-        h('div', {}, h('b', { text: r.title }), h('small', { text: `${r.number} · ${when(r.createdAt)}` })), h('span', { class: `db-pill ${tone(r.status)}`, text: r.status })))))
-      : h('p', { class: 'db-muted', text: 'No requests yet. Add services to your cart and send your first request.' }));
-    renderCompleteness();
+    // Spend by service: quoted value per service line, top four plus "Other"
+    const totals = new Map<string, number>();
+    live.forEach((r) => (Array.isArray(r.lines) && r.lines.length ? r.lines : [{ name: r.title, total: amountOf(r).value }])
+      .forEach((l: any) => totals.set(l.name, (totals.get(l.name) ?? 0) + (Number(l.total) || 0))));
+    let items = [...totals].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+    if (items.length > 5) items = [...items.slice(0, 4), ['Other', items.slice(4).reduce((n, [, v]) => n + v, 0)]];
+    const colors = ['--c1', '--c2', '--c3', '--c4', '--c5'].map(css);
+    const sum = items.reduce((n, [, v]) => n + v, 0);
+    donut($('[data-donut]'), { items: items.map(([label, value], i) => ({ label, value, color: colors[i] })),
+      center: sum >= 1e5 ? `${(sum / 1e5).toFixed(1).replace(/\.0$/, '')} L` : sum >= 1000 ? `${Math.round(sum / 1000)}k` : String(Math.round(sum)), sub: 'quoted', fmt: money });
+    $('[data-donut-legend]').replaceChildren(...(items.length ? items.map(([l, v], i) => h('span', {}, h('i', { style: `--k:${colors[i]}` }), l, h('em', { text: `${Math.round((v / sum) * 100)}%` })))
+      : [h('span', { class: 'o-faint', text: 'Your spend appears here once you send a request.' })]));
+
+    // Recent requests
+    $('[data-recent]').replaceChildren(requests.length ? h('table', { class: 'o-t t-cards' },
+      h('thead', {}, h('tr', {}, h('th', { text: 'Request' }), h('th', { class: 'hide-sm', text: 'Reference' }), h('th', { text: 'Status' }), h('th', { class: 'r', text: 'Amount' }))),
+      h('tbody', {}, ...requests.slice(0, 5).map((r) => h('tr', { style: 'cursor:pointer', onclick: () => { openReq = r.id; go('requests'); renderRequests(); } },
+        h('td', {}, h('b', { style: 'font-weight:560', text: r.title })), h('td', { class: 'hide-sm o-mono', text: r.number }), h('td', {}, pill(r)),
+        h('td', { class: 'r' }, h('b', { text: money(amountOf(r).value) }))))))
+      : h('div', { class: 'o-empty' }, h('b', { text: 'No requests yet' }), h('p', { text: 'Your requests and quotations will appear here.' })));
+
+    // Activity
+    const ACT_TONE: Record<string, string> = { quotation_requested: '--c1', quotation_approved: '--c2', quotation_declined: '--c4', agreement_signed: '--c2' };
+    const rows = activity.length ? activity.slice(0, 6) : [{ type: 'account', text: 'Account created. Welcome to Ascelstack.', at: data.user.since }];
+    $('[data-activity]').replaceChildren(...rows.map((a: Act) => h('li', { style: `--k:var(${ACT_TONE[a.type] ?? '--text-faint'})` }, h('b', { text: a.text }), h('small', { text: ago(a.at) }))));
+
+    // Profile completeness
+    const pct = completeness();
+    $('[data-complete]').replaceChildren(h('div', { class: 'o-card-h' }, h('h2', { text: 'Business profile' }), h('button', { class: 'o-link', type: 'button', 'data-go': 'profile', text: 'Edit' })),
+      h('div', { class: 'o-card-b', style: 'display:flex;gap:16px;align-items:center' }, h('div', { class: 'o-ring', style: `--p:${pct}` }, h('b', { text: `${pct}%` })),
+        h('p', { class: 'o-msg', style: 'flex:1', text: pct === 100 ? 'All set. We use these details on your quotations and agreements.' : 'Add your business details so quotations and agreements are right the first time.' }),
+        h('button', { class: 'o-btn o-btn-secondary o-btn-sm', type: 'button', 'data-go': 'profile', text: pct === 100 ? 'Review' : 'Complete' })));
+    renderCounts();
   }
-  function progressBar(pct: number) {
-    return h('div', { class: 'db-progress', title: `${pct}% complete` }, h('i', { style: `width:${Math.min(100, Math.max(0, pct))}%` }), h('small', { text: `${pct}% complete` }));
+  function progress(pct: number) { return h('span', { class: 'o-progress', title: `${pct}% complete` }, h('i', { style: `--p:${Math.min(100, Math.max(0, pct))}%` }), `${pct}%`); }
+  function renderCounts() {
+    const set = (k: string, v: string) => { const el = root.querySelector<HTMLElement>(`[data-count="${k}"]`); if (el) el.textContent = v; };
+    set('requests', requests.length ? String(requests.length) : ''); set('agreements', agreements.length ? String(agreements.length) : '');
+    set('cart', count() ? String(count()) : ''); set('profile', `${completeness()}%`);
+    const dot = (k: string, n: number) => { const el = root.querySelector<HTMLElement>(`[data-dot="${k}"]`); if (el) { el.textContent = String(n); el.hidden = n === 0; } };
+    dot('requests', requests.filter(needsAnswer).length + agreements.filter(toSign).length); dot('cart', count());
   }
-  const BIZ_FIELDS = ['businessName', 'businessType', 'industry', 'email', 'phone', 'website', 'address', 'city', 'state', 'country'];
-  function renderCompleteness() {
-    const b = data.business ?? {};
-    const filled = BIZ_FIELDS.filter((k) => String(b[k] ?? '').trim()).length;
-    const pct = Math.round((filled / BIZ_FIELDS.length) * 100);
-    const box = $('[data-complete]');
-    box.replaceChildren(
-      h('h2', { text: 'Business profile' }),
-      h('div', { class: 'db-ring', style: `--p:${pct}` }, h('b', { text: `${pct}%` }), h('small', { text: 'complete' })),
-      h('p', { class: 'db-muted', text: pct === 100 ? 'All set. We use these details on your quotations and agreements.' : 'Complete your business details so quotations and agreements are prepared correctly the first time.' }),
-      h('button', { class: pct === 100 ? 'db-ghost' : 'db-btn', type: 'button', text: pct === 100 ? 'Review details' : 'Complete profile', onclick: () => go('profile') }));
+
+  // Popular services: quick add
+  const POPULAR = ['Website', 'SEO', 'GST', 'Brand', 'Mobile app'];
+  $('[data-popular]').replaceChildren(...POPULAR.map((q) => h('button', { class: 'o-chip', type: 'button', onclick: () => { go('services'); const i = $<HTMLInputElement>('[data-search]'); i.value = q; renderServices(); } }, h('span', { text: '+' }), q)));
+
+  // Quotation review: approve or decline what the team sent ------------------------------------
+  const dialog = $<HTMLDialogElement>('[data-review]');
+  function review(r: Req) {
+    const lines = Array.isArray(r.lines) ? r.lines : [];
+    const total = Number(r.finalAmount); const tax = Number(r.tax) || 0;
+    const note = h('textarea', { rows: '2', maxlength: '1000', placeholder: 'Anything we should know? (optional)' }) as HTMLTextAreaElement;
+    const msg = h('p', { class: 'o-msg bad', role: 'alert', hidden: true });
+    const act = async (action: 'approve' | 'decline', btn: HTMLButtonElement) => {
+      if (action === 'decline' && !confirm('Decline this quotation? Our team will be in touch.')) return;
+      btn.disabled = true; msg.hidden = true;
+      try {
+        const res = await fetch('/api/customer/requests', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: r.id, action, note: note.value.trim() || undefined }) });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(body.error || 'Something went wrong. Please try again.');
+        dialog.close(); notifyTeam();
+        toast(action === 'approve' ? `Approved. We’ll start on ${r.title} and send the agreement shortly.` : 'Quotation declined. Our team will be in touch.');
+        await refresh(true);
+      } catch (x: any) { msg.textContent = x.message; msg.hidden = false; btn.disabled = false; }
+    };
+    const approve = h('button', { class: 'o-btn o-btn-primary', type: 'button', text: `Approve ${money(total)}` }) as HTMLButtonElement;
+    const decline = h('button', { class: 'o-btn o-btn-danger', type: 'button', text: 'Decline' }) as HTMLButtonElement;
+    approve.onclick = () => act('approve', approve); decline.onclick = () => act('decline', decline);
+    $('[data-review-body]').replaceChildren(
+      h('header', {}, h('div', { style: 'flex:1' }, h('h2', { id: 'review-title', text: r.title }), h('small', { class: 'o-mono', text: `${r.number} · ${when(r.updatedAt || r.createdAt)}` })),
+        h('button', { class: 'o-icon-btn', type: 'button', 'aria-label': 'Close', onclick: () => dialog.close() }, svgIcon('i-x'))),
+      r.notes ? h('div', { class: 'o-note', style: 'margin:0' }, svgIcon('i-msg'), h('span', {}, h('b', { text: 'From the team: ' }), r.notes)) : null,
+      h('ul', { class: 'o-lines-q' },
+        ...lines.map((l: any) => h('li', {}, h('span', { text: `${l.name}${l.option ? ' · ' + l.option : ''}${l.qty > 1 ? ' × ' + l.qty : ''}` }), h('b', { text: l.total === null || l.total === undefined ? 'Included' : money(Number(l.total)) }))),
+        tax > 0 ? h('li', {}, h('span', { text: 'GST' }), h('b', { text: money(tax) })) : null,
+        h('li', { class: 'total' }, h('span', { text: 'Final quotation' }), h('b', { text: money(total) }))),
+      h('label', { class: 'o-form', style: 'gap:5px' }, h('span', { class: 'o-msg', text: 'Message to the team' }), note),
+      msg, h('footer', {}, decline, approve));
+    dialog.showModal();
+  }
+
+  // Requests -----------------------------------------------------------------------------------
+  const FILTERS: [string, string, (r: Req) => boolean][] = [
+    ['all', 'All', () => true], ['active', 'Active', isOpen], ['done', 'Delivered', (r) => stepOf(r.status) >= 4], ['closed', 'Closed', (r) => stepOf(r.status) < 0],
+  ];
+  let filter = 'all'; let layout = 'list'; let openReq: string | null = null;
+  function renderRequests() {
+    const quoted = requests.filter((r) => stepOf(r.status) >= 0).reduce((n, r) => n + amountOf(r).value, 0);
+    $('[data-req-sub]').textContent = requests.length ? `${requests.length} request${requests.length === 1 ? '' : 's'} · ${money(quoted)} quoted` : 'Your requests will appear here.';
+    $('[data-req-filter]').replaceChildren(...FILTERS.map(([key, l, test]) => h('button', { type: 'button', role: 'radio', 'aria-pressed': String(filter === key), 'aria-checked': String(filter === key),
+      onclick: () => { filter = key; renderRequests(); } }, l, h('em', { text: String(requests.filter(test).length) }))));
+    const box = $('[data-requests]');
+    if (!requests.length) { box.replaceChildren(h('div', { class: 'o-card' }, h('div', { class: 'o-empty' }, h('b', { text: 'No requests yet' }), h('p', { text: 'Add services to your cart and send them as one request.' }), h('button', { class: 'o-btn o-btn-primary o-btn-sm', type: 'button', 'data-go': 'services', text: 'Explore services' })))); return; }
+    const q = $<HTMLInputElement>('[data-req-search]').value.trim().toLowerCase();
+    const test = FILTERS.find(([k]) => k === filter)![2];
+    const list = requests.filter((r) => test(r) && (!q || `${r.title} ${r.number}`.toLowerCase().includes(q)));
+    if (!list.length) { box.replaceChildren(h('div', { class: 'o-card' }, h('div', { class: 'o-empty' }, h('b', { text: 'No requests here' }), h('p', { text: 'Try another filter or search.' })))); return; }
+    if (layout === 'board') {
+      const colors = ['--c1', '--c2', '--c3', '--c4', '--c5'].map(css);
+      box.replaceChildren(h('div', { class: 'o-board' }, ...STEPS.map((s, i) => {
+        const inCol = list.filter((r) => stepOf(r.status) === i);
+        return h('div', { class: 'o-col-k', style: `--k:${colors[i]}` },
+          h('header', {}, h('i', {}), h('b', { text: s }), h('small', { text: String(inCol.length) }), h('span', { class: 'o-sum', text: inCol.length ? money(inCol.reduce((n, r) => n + amountOf(r).value, 0)) : '' })),
+          ...inCol.map((r) => h('div', { class: 'o-kcard', style: 'cursor:pointer', onclick: () => { openReq = r.id; layout = 'list'; syncLayout(); renderRequests(); } },
+            h('b', { text: r.title }), h('small', { text: r.number }), h('div', { class: 'o-amt', text: money(amountOf(r).value) }),
+            h('footer', {}, svgIcon('i-clock'), when(r.updatedAt || r.createdAt), h('span', { class: 'o-spacer' }), needsAnswer(r) ? h('span', { class: 'o-pill warn', text: 'Your answer' }) : null))));
+      })));
+      return;
+    }
+    box.replaceChildren(h('div', { class: 'o-grid' }, ...list.map((r) => {
+      const amt = amountOf(r); const lines = Array.isArray(r.lines) ? r.lines : []; const open = openReq === r.id; const agr = agreementFor(r);
+      return h('article', { class: 'o-card', id: `req-${r.id}` },
+        h('div', { class: 'o-card-h' }, h('h2', {}, r.title, h('small', { text: `${r.number} · ${when(r.createdAt)}` })), pill(r)),
+        h('div', { class: 'o-card-b' }, steps(r),
+          open && lines.length ? h('ul', { class: 'o-lines-q' }, ...lines.map((l: any) => h('li', {}, h('span', { text: `${l.name}${l.option ? ' · ' + l.option : ''}${l.qty > 1 ? ' × ' + l.qty : ''}` }),
+            h('b', { text: l.total === null || l.total === undefined ? 'On quote' : money(Number(l.total)) })))) : null,
+          open && !lines.length && r.description ? h('p', { class: 'o-msg', text: r.description }) : null,
+          r.notes ? h('div', { class: 'o-note' }, svgIcon('i-msg'), h('span', {}, h('b', { text: 'From the team: ' }), r.notes)) : null,
+          h('div', { class: 'o-foot' }, h('div', { class: 'o-amount' }, h('small', { text: amt.label }), h('b', { text: money(amt.value) })),
+            r.progress > 0 ? progress(r.progress) : null, h('span', { class: 'o-spacer' }),
+            ['New Inquiry', 'Under Review', 'On Hold'].includes(r.status) ? h('button', { class: 'o-btn o-btn-ghost o-btn-sm', style: 'color:var(--red)', type: 'button', text: 'Cancel request', onclick: () => cancel(r) }) : null,
+            lines.length || r.description ? h('button', { class: 'o-btn o-btn-secondary o-btn-sm', type: 'button', 'aria-expanded': String(open), text: open ? 'Hide details' : 'Details', onclick: () => { openReq = open ? null : r.id; renderRequests(); } }) : null,
+            agr ? h('a', { class: `o-btn ${toSign(agr) ? 'o-btn-primary' : 'o-btn-secondary'} o-btn-sm`, href: `/agreements/${encodeURIComponent(agr.token)}`, text: toSign(agr) ? 'Sign agreement' : 'Agreement' }) : null,
+            needsAnswer(r) ? h('button', { class: 'o-btn o-btn-primary o-btn-sm', type: 'button', text: 'Review & approve', onclick: () => review(r) }) : null)));
+    })));
+    if (openReq) document.getElementById(`req-${openReq}`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+  function syncLayout() { root.querySelectorAll<HTMLElement>('[data-layout]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.layout === layout))); }
+  root.querySelectorAll<HTMLElement>('[data-layout]').forEach((b) => b.addEventListener('click', () => { layout = b.dataset.layout!; syncLayout(); renderRequests(); }));
+  $('[data-req-search]').addEventListener('input', () => renderRequests());
+  async function cancel(r: Req) {
+    if (!confirm(`Cancel request ${r.number}?`)) return;
+    const res = await fetch('/api/customer/requests', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: r.id, action: 'cancel' }) });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) return toast(body.error || 'Could not cancel this request.');
+    notifyTeam(); toast(`Request ${r.number} cancelled.`); refresh(true);
+  }
+
+  // Agreements ---------------------------------------------------------------------------------
+  function renderAgreements() {
+    const box = $('[data-agreements]');
+    if (!agreements.length) { box.replaceChildren(h('div', { class: 'o-card' }, h('div', { class: 'o-empty' }, h('b', { text: 'No agreements yet' }), h('p', { text: 'Once you approve a quotation, we send the service agreement here for you to sign.' })))); return; }
+    box.replaceChildren(h('div', { class: 'o-grid' }, ...agreements.map((a) => h('article', { class: 'o-card' },
+      h('div', { class: 'o-card-h' }, h('h2', {}, a.project || a.title, h('small', { text: `${a.number} · ${when(a.createdAt)}` })), h('span', { class: `o-pill ${agrTone(a)}`, text: AGR_LABEL[a.status] ?? 'Sent' })),
+      h('div', { class: 'o-card-b' }, h('div', { class: 'o-foot', style: 'margin-top:0' },
+        h('div', { class: 'o-amount' }, h('small', { text: 'Agreement value' }), h('b', { text: formatMoney(Number(a.total) || 0, (a.currency as any) || getCurrency()) })),
+        h('span', { class: 'o-spacer' }),
+        h('a', { class: 'o-btn o-btn-secondary o-btn-sm', href: `/agreements/${encodeURIComponent(a.token)}/print`, target: '_blank', rel: 'noopener', text: 'Download PDF' }),
+        h('a', { class: `o-btn ${toSign(a) ? 'o-btn-primary' : 'o-btn-secondary'} o-btn-sm`, href: `/agreements/${encodeURIComponent(a.token)}`, text: toSign(a) ? 'Review & sign' : 'View' })))))));
   }
 
   // Services -----------------------------------------------------------------------------------
@@ -293,24 +595,16 @@ const isAdmin = auth.role === 'admin';
     const cat = catSelect.value;
     const list = services.filter((s) => (!cat || s.category === cat) && (!q || `${s.name} ${s.description} ${s.category}`.toLowerCase().includes(q)));
     const cart = getCart();
-    $('[data-svc-count]').textContent = `${list.length} service${list.length === 1 ? '' : 's'}`;
+    $('[data-svc-count]').textContent = `${list.length} service${list.length === 1 ? '' : 's'} across software, marketing, operations and compliance.`;
     $('[data-svc-grid]').replaceChildren(...list.slice(0, shown).map((s) => {
-      const p = prices[s.id];
-      const open = p && p.status === 'open';
-      const cp = p ? cardPrice(p, getCurrency()) : null;
-      const pkgSelect = p?.type === 'package' && p.packages?.length
-        ? h('select', { class: 'db-pkg', 'aria-label': `${s.name} package` }, ...p.packages.map((k) => h('option', { value: k.key, text: `${k.name}${k.price !== null ? ' · ' + money(k.price) : ''}` })))
-        : null;
+      const p = prices[s.id]; const open = p && p.status === 'open'; const cp = p ? cardPrice(p, getCurrency()) : null;
+      const pkg = p?.type === 'package' && p.packages?.length
+        ? h('select', { class: 'o-select', 'aria-label': `${s.name} package` }, ...p.packages.map((k) => h('option', { value: k.key, text: `${k.name}${k.price !== null ? ' · ' + money(k.price) : ''}` }))) as HTMLSelectElement : null;
       const inCart = cart.items.some((i) => i.id === s.id);
-      return h('article', { class: 'db-svc' },
-        h('small', { class: 'db-svc-cat', text: s.category }),
-        h('h3', { text: s.name }),
-        h('p', { text: s.description }),
-        h('div', { class: 'db-svc-foot' },
-          h('div', { class: 'db-price' }, cp ? [cp.prefix && h('small', { text: cp.prefix + ' ' }), h('b', { text: cp.amount }), h('small', { text: ' ' + cp.unit })].filter(Boolean) as any : h('b', { text: 'On quote' })),
-          open ? null : h('span', { class: 'db-pill warn', text: 'Coming soon' })),
-        open ? h('div', { class: 'db-svc-act' }, pkgSelect, h('button', { class: inCart ? 'db-ghost' : 'db-btn', type: 'button', text: inCart ? 'Add again' : 'Add to cart',
-          onclick: () => { addItem(s.id, (pkgSelect as HTMLSelectElement | null)?.value); toast(`${s.name} added to your cart`); renderServices(); } })) : null);
+      return h('article', { class: 'o-svc' }, h('small', { class: 'cat', text: s.category }), h('h3', { text: s.name }), h('p', { text: s.description }),
+        h('div', { class: 'price' }, cp ? [cp.prefix ? h('small', { text: cp.prefix + ' ' }) : null, h('b', { text: cp.amount }), h('small', { text: ' ' + cp.unit })] : h('b', { text: 'On quote' })),
+        open ? h('div', { class: 'act' }, pkg, h('button', { class: `o-btn ${inCart ? 'o-btn-secondary' : 'o-btn-primary'} o-btn-sm`, type: 'button', text: inCart ? 'Add again' : 'Add to cart',
+          onclick: () => { addItem(s.id, pkg?.value); toast(`${s.name} added to your cart`); renderServices(); } })) : h('span', { class: 'o-pill warn', text: 'Coming soon' }));
     }));
     $('[data-more]').hidden = list.length <= shown;
   }
@@ -320,41 +614,33 @@ const isAdmin = auth.role === 'admin';
 
   // Cart ---------------------------------------------------------------------------------------
   function renderCart() {
-    const cart = getCart();
-    const est = buildEstimate(cart);
-    const n = count(cart);
-    const badge = $('[data-cart-badge]'); badge.textContent = String(n); badge.hidden = n === 0;
-    root.querySelectorAll<HTMLButtonElement>('[data-size]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.size === cart.size)));
+    const cart = getCart(); const est = buildEstimate(cart);
+    root.querySelectorAll<HTMLButtonElement>('[data-size]').forEach((b) => { const on = b.dataset.size === cart.size; b.setAttribute('aria-checked', String(on)); b.setAttribute('aria-pressed', String(on)); });
     const lines = $('[data-cart-lines]');
     if (!est.lines.length) {
-      lines.replaceChildren(h('div', { class: 'db-empty' }, h('p', { text: 'Your cart is empty.' }), h('button', { class: 'db-btn', text: 'Explore services', onclick: () => go('services') })));
+      lines.replaceChildren(h('div', { class: 'o-empty' }, h('b', { text: 'Your cart is empty' }), h('p', { text: 'Add services and send them as one request.' }), h('button', { class: 'o-btn o-btn-primary o-btn-sm', type: 'button', 'data-go': 'services', text: 'Explore services' })));
     } else {
-      lines.replaceChildren(h('ul', { class: 'db-lines' }, ...est.lines.map((l) => {
+      lines.replaceChildren(h('ul', { class: 'o-lines' }, ...est.lines.map((l) => {
         const p = l.pricing;
         const pkg = p.type === 'package' && p.packages?.length
-          ? h('select', { class: 'db-pkg', 'aria-label': 'Package', onchange: (e: Event) => setPackage(l.id, l.pkg, (e.target as HTMLSelectElement).value) },
+          ? h('select', { class: 'o-select', 'aria-label': 'Package', onchange: (e: Event) => setPackage(l.id, l.pkg, (e.target as HTMLSelectElement).value) },
               ...p.packages.map((k) => { const o = h('option', { value: k.key, text: k.name }) as HTMLOptionElement; o.selected = k.key === (l.pkg ?? p.packages![0].key); return o; }))
-          : h('small', { class: 'db-muted', text: l.quote.label });
-        return h('li', { class: 'db-line' },
-          h('div', { class: 'db-line-main' }, h('b', { text: l.name }), h('small', { class: 'db-muted', text: l.category }), pkg),
-          h('div', { class: 'db-qty' },
-            h('button', { type: 'button', 'aria-label': 'Decrease', text: '−', onclick: () => l.qty > 1 ? setQty(l.id, l.pkg, l.qty - 1) : removeItem(l.id, l.pkg) }),
-            h('span', { text: String(l.qty) }),
-            h('button', { type: 'button', 'aria-label': 'Increase', text: '+', onclick: () => setQty(l.id, l.pkg, l.qty + 1) })),
-          h('div', { class: 'db-line-price' }, h('b', { text: l.total === null ? 'On quote' : money(l.total) }), l.quote.recurrence !== 'once' ? h('small', { text: `per ${l.quote.recurrence}` }) : null),
-          h('button', { class: 'db-x', type: 'button', 'aria-label': `Remove ${l.name}`, text: '×', onclick: () => removeItem(l.id, l.pkg) }));
-      })), h('button', { class: 'db-link', type: 'button', text: 'Clear cart', onclick: () => { if (confirm('Remove everything from your cart?')) clearCart(); } }));
+          : h('small', { text: l.quote.label });
+        return h('li', {}, h('div', {}, h('b', { text: l.name }), h('small', { text: l.category }), pkg),
+          h('div', { class: 'o-qty' }, h('button', { type: 'button', 'aria-label': 'Decrease', text: '−', onclick: () => l.qty > 1 ? setQty(l.id, l.pkg, l.qty - 1) : removeItem(l.id, l.pkg) }),
+            h('span', { text: String(l.qty) }), h('button', { type: 'button', 'aria-label': 'Increase', text: '+', onclick: () => setQty(l.id, l.pkg, l.qty + 1) })),
+          h('div', { class: 'price' }, l.total === null ? 'On quote' : money(l.total), l.quote.recurrence !== 'once' ? h('small', { text: `per ${l.quote.recurrence}` }) : null),
+          h('button', { class: 'o-x', type: 'button', 'aria-label': `Remove ${l.name}`, text: '×', onclick: () => removeItem(l.id, l.pkg) }));
+      })), h('div', { style: 'padding:8px var(--pad) 10px' }, h('button', { class: 'o-link', type: 'button', text: 'Clear cart', onclick: () => { if (confirm('Remove everything from your cart?')) clearCart(); } })));
     }
-    const totals = $('[data-totals]');
-    totals.replaceChildren(...(est.groups.length ? est.groups.map((g) => h('div', { class: 'db-total' },
-      h('span', { text: g.recurrence === 'once' ? 'One-time estimate' : `Recurring (${g.recurrence})` }),
-      h('b', { text: money(g.subtotal) }), h('small', { text: `+ ${money(g.gst)} GST` }))) : [h('p', { class: 'db-muted', text: 'Add services to see an estimate.' })]),
-      ...(est.onQuote.length ? [h('p', { class: 'db-muted', text: `${est.onQuote.length} item${est.onQuote.length > 1 ? 's are' : ' is'} priced on quote.` })] : []));
-    $<HTMLButtonElement>('.db-submit').disabled = !est.lines.length;
-    renderOverview();
+    $('[data-totals]').replaceChildren(...(est.groups.length ? est.groups.map((g) => h('div', {}, g.recurrence === 'once' ? 'One-time estimate' : `Recurring (${g.recurrence})`,
+      h('b', { text: money(g.subtotal) }), h('small', { text: `+ ${money(g.gst)} GST` }))) : [h('div', {}, 'Add services to see an estimate.')]),
+      ...(est.onQuote.length ? [h('div', {}, `${est.onQuote.length} item${est.onQuote.length > 1 ? 's are' : ' is'} priced on quote.`)] : []));
+    $<HTMLButtonElement>('[data-submit]').disabled = !est.lines.length;
+    renderCounts();
   }
   root.querySelectorAll<HTMLButtonElement>('[data-size]').forEach((b) => b.addEventListener('click', () => setSize(b.dataset.size as 'small' | 'mid')));
-  onCart(renderCart);
+  onCart(() => { renderCart(); renderOverview(); });
 
   const form = $<HTMLFormElement>('[data-request]');
   if (data.business) {
@@ -365,10 +651,9 @@ const isAdmin = auth.role === 'admin';
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const err = $('[data-req-error]'); err.hidden = true;
-    const cart = getCart();
-    if (!cart.items.length) return;
+    const cart = getCart(); if (!cart.items.length) return;
     const val = (n: string) => ((form.elements.namedItem(n) as HTMLInputElement).value || '').trim() || undefined;
-    const button = $<HTMLButtonElement>('.db-submit'); button.disabled = true; button.textContent = 'Sending…';
+    const button = $<HTMLButtonElement>('[data-submit]'); button.disabled = true; button.textContent = 'Sending…';
     try {
       const res = await fetch('/api/customer/requests', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
         size: cart.size, items: cart.items.map((i) => ({ id: i.id, pkg: i.pkg, qty: i.qty })),
@@ -376,73 +661,13 @@ const isAdmin = auth.role === 'admin';
       }) });
       const body = await res.json().catch(() => ({}));
       if (res.status === 401) { location.href = '/login?redirect=/dashboard%23cart'; return; }
-      if (!res.ok) throw new Error(body.error === 'invalid_input' ? 'Please check the details you entered.' : body.error || 'Request failed');
+      if (!res.ok) throw new Error(body.error === 'invalid_input' ? 'Please check the details you entered.' : body.error || 'We could not send your request. Please try again.');
       clearCart(); (form.elements.namedItem('message') as HTMLTextAreaElement).value = '';
-      await refreshRequests();
-      go('requests');
+      notifyTeam(); await refresh(true); go('requests');
       toast(`Request ${body.number} sent. We’ll be in touch soon.`);
-    } catch (x: any) {
-      err.textContent = x.message || 'We could not send your request. Please try again.'; err.hidden = false;
-    } finally { button.textContent = 'Send request'; button.disabled = !getCart().items.length; }
+    } catch (x: any) { err.textContent = x.message; err.hidden = false; }
+    finally { button.textContent = 'Send request'; button.disabled = !getCart().items.length; }
   });
-
-  // Requests -----------------------------------------------------------------------------------
-  async function refreshRequests() {
-    const res = await fetch('/api/customer/requests');
-    if (res.ok) requests = (await res.json()).requests;
-    renderRequests(); renderOverview();
-  }
-  const FILTERS: [string, string, (r: Req) => boolean][] = [
-    ['all', 'All', () => true],
-    ['active', 'Active', isOpen],
-    ['done', 'Approved & delivered', (r) => stepOf(r.status) >= 3],
-    ['closed', 'Closed', (r) => stepOf(r.status) < 0],
-  ];
-  let filter = 'all';
-  let openReq: string | null = null;
-  function renderRequests() {
-    $('[data-req-badge]').textContent = String(requests.length);
-    $('[data-req-filter]').replaceChildren(...FILTERS.map(([key, label, test]) =>
-      h('button', { type: 'button', role: 'radio', 'aria-checked': String(filter === key), onclick: () => { filter = key; renderRequests(); } },
-        label, h('span', { text: String(requests.filter(test).length) }))));
-    const box = $('[data-requests]');
-    if (!requests.length) { box.replaceChildren(h('div', { class: 'db-card db-empty' }, h('p', { text: 'You haven’t sent any requests yet.' }), h('button', { class: 'db-btn', text: 'Explore services', onclick: () => go('services') }))); return; }
-    const q = $<HTMLInputElement>('[data-req-search]').value.trim().toLowerCase();
-    const test = FILTERS.find(([k]) => k === filter)![2];
-    const list = requests.filter((r) => test(r) && (!q || `${r.title} ${r.number}`.toLowerCase().includes(q)));
-    if (!list.length) { box.replaceChildren(h('p', { class: 'db-muted db-none', text: 'No requests match this view.' })); return; }
-    box.replaceChildren(...list.map((r) => {
-      const amt = amountOf(r);
-      const lines = Array.isArray(r.lines) ? r.lines : [];
-      const open = openReq === r.id;
-      const card = h('article', { class: `db-card db-req${open ? ' is-open' : ''}`, id: `req-${r.id}` },
-        h('div', { class: 'db-req-head' },
-          h('div', {}, h('small', { class: 'db-mono', text: `${r.number} · ${when(r.createdAt)}` }), h('h3', { text: r.title })),
-          h('span', { class: `db-pill ${tone(r.status)}`, text: r.status })),
-        stepper(r),
-        open ? (lines.length ? h('ul', { class: 'db-req-lines' }, ...lines.map((l: any) => h('li', {}, h('span', { text: `${l.name}${l.option ? ' — ' + l.option : ''}${l.qty > 1 ? ' × ' + l.qty : ''}` }),
-          h('b', { text: l.total === null || l.total === undefined ? 'On quote' : money(Number(l.total)) })))) : r.description ? h('p', { class: 'db-muted', text: r.description }) : null) : null,
-        r.notes ? h('p', { class: 'db-note' }, h('b', { text: 'Update from the team: ' }), r.notes) : null,
-        h('div', { class: 'db-req-foot' },
-          h('div', {}, h('small', { class: 'db-muted', text: amt.label }), h('b', { class: 'db-amount', text: money(amt.value) })),
-          r.progress > 0 ? progressBar(r.progress) : null,
-          h('div', { class: 'db-row' },
-            ['New Inquiry', 'Under Review', 'On Hold'].includes(r.status) ? h('button', { class: 'db-link db-danger', type: 'button', text: 'Cancel request', onclick: () => cancel(r) }) : null,
-            lines.length || r.description ? h('button', { class: 'db-ghost', type: 'button', 'aria-expanded': String(open),
-              text: open ? 'Hide details' : lines.length ? `Show ${lines.length} item${lines.length === 1 ? '' : 's'}` : 'Show details',
-              onclick: () => { openReq = open ? null : r.id; renderRequests(); } }) : null)));
-      return card;
-    }));
-    if (openReq) document.getElementById(`req-${openReq}`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  }
-  $('[data-req-search]').addEventListener('input', () => renderRequests());
-  async function cancel(r: Req) {
-    if (!confirm(`Cancel request ${r.number}?`)) return;
-    const res = await fetch('/api/customer/requests', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: r.id }) });
-    const body = await res.json().catch(() => ({}));
-    if (!res.ok) return toast(body.error || 'Could not cancel this request.');
-    toast(`Request ${r.number} cancelled.`); refreshRequests();
-  }
 
   // Profile ------------------------------------------------------------------------------------
   const dl = $('[data-account]');
@@ -451,13 +676,13 @@ const isAdmin = auth.role === 'admin';
   if (data.business) for (const [k, v] of Object.entries(data.business)) { const el = biz.elements.namedItem(k) as HTMLInputElement | null; if (el) el.value = String(v ?? ''); }
   biz.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const msg = $('[data-biz-msg]');
+    const msg = $('[data-biz-msg]'); msg.classList.remove('bad');
     const payload: Record<string, string> = {};
     for (const el of Array.from(biz.elements) as HTMLInputElement[]) if (el.name) payload[el.name] = el.value.trim();
-    if (!payload.businessName) { msg.textContent = 'Business name is required.'; msg.hidden = false; return; }
+    if (!payload.businessName) { msg.textContent = 'Business name is required.'; msg.classList.add('bad'); msg.hidden = false; return; }
     const res = await fetch('/api/customer/business', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-    msg.textContent = res.ok ? 'Saved.' : 'Could not save. Check the details and try again.'; msg.hidden = false;
-    if (res.ok) { data.business = { ...(data.business ?? {}), ...payload }; renderCompleteness(); toast('Business details saved'); }
+    msg.textContent = res.ok ? 'Saved.' : 'Could not save. Check the details and try again.'; msg.classList.toggle('bad', !res.ok); msg.hidden = false;
+    if (res.ok) { data.business = { ...(data.business ?? {}), ...payload }; renderOverview(); toast('Business details saved'); }
   });
 
   // Sign out -----------------------------------------------------------------------------------
@@ -466,236 +691,59 @@ const isAdmin = auth.role === 'admin';
     if ($isLoadedStore.get()) out(); else { const stop = $isLoadedStore.subscribe((v) => { if (v) { stop(); out(); } }); }
   }));
 
-  // Live prices --------------------------------------------------------------------------------
+  // Live updates: pick up changes the team makes (quotations, notes, agreements) without a reload --------
+  let fingerprint = JSON.stringify([requests, agreements]);
+  let busy = false;
+  async function refresh(force = false) {
+    if (busy) return; busy = true;
+    try {
+      const res = await fetch('/api/customer/requests', { cache: 'no-store' });
+      if (res.status === 401) { location.href = '/login?redirect=/dashboard'; return; }
+      if (!res.ok) return;
+      const body = await res.json();
+      const next = JSON.stringify([body.requests, body.agreements]);
+      if (!force && next === fingerprint) return;
+      const before = new Map(requests.map((r) => [r.id, r.status]));
+      const signedBefore = new Set(agreements.map((a) => a.id));
+      requests = body.requests ?? []; agreements = body.agreements ?? []; activity = body.activity ?? activity;
+      if (!force && fingerprint) {
+        const ready = requests.find((r) => needsAnswer(r) && !AWAITING.includes(before.get(r.id) ?? ''));
+        const newAgr = agreements.find((a) => !signedBefore.has(a.id) && toSign(a));
+        if (ready) toast(`Your quotation for ${ready.title} is ready.`);
+        else if (newAgr) toast('A new agreement is ready for your signature.');
+        else toast('Your dashboard was updated.');
+      }
+      fingerprint = next;
+      renderOverview(); renderRequests(); renderAgreements();
+    } catch { /* offline: try again on the next tick */ } finally { busy = false; }
+  }
+  function notifyTeam() { try { new BroadcastChannel('asc_customer_sync').postMessage({ at: Date.now() }); } catch {} }
+  setInterval(() => { if (document.visibilityState === 'visible') refresh(); }, 15000);
+  addEventListener('focus', () => refresh());
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(); });
+
+  // Live prices
   fetch('/api/pricing').then((r) => r.ok ? r.json() : null).then((body) => {
     if (!body?.pricing) return;
-    Object.assign(prices, body.pricing);
-    (window as any).__ASCEL_PRICING__ = prices;
-    renderCart(); if (!$('[data-panel="services"]').hidden) renderServices();
+    Object.assign(prices, body.pricing); (window as any).__ASCEL_PRICING__ = prices;
+    renderCart(); if (current === 'services') renderServices();
   }).catch(() => undefined);
-  void quote; void dbRowToPricing;
 
-  renderRequests(); renderOverview();
+  renderCart(); renderOverview(); renderRequests(); renderAgreements();
   const start = location.hash.slice(1);
-  go(['overview', 'services', 'cart', 'requests', 'profile'].includes(start) ? start : 'overview', false);
+  go(VIEWS[start] ? start : 'overview', false);
 </script>
 
 <style is:global>
-  /* Global on purpose: much of the dashboard is built in the browser, where scoped styles don't reach. Everything is namespaced under .db. */
-  .db { padding: calc(var(--nav-h) + clamp(1.25rem, 3vw, 2.25rem)) 0 clamp(3rem, 7vw, 6rem); min-height: 80vh; background: linear-gradient(180deg, var(--paper) 0, #eef1f5 100%); }
-  .db .db-shell { display: grid; grid-template-columns: 15.5rem minmax(0, 1fr); gap: clamp(1.25rem, 2.5vw, 2rem); align-items: start; }
-  .db svg { width: 18px; height: 18px; fill: currentColor; flex: none; }
-
-  /* Sidebar */
-  .db .db-side { position: sticky; top: calc(var(--nav-h) + 1rem); display: grid; gap: 1rem; padding: 1rem; border-radius: 22px; background: rgba(255,255,255,0.86); backdrop-filter: blur(12px); border: 1px solid #e4e8ee; box-shadow: 0 1px 2px rgba(16,24,40,0.04), 0 12px 30px -18px rgba(16,24,40,0.22); }
-  .db .db-me { display: flex; gap: 0.75rem; align-items: center; padding: 0.35rem 0.35rem 0.9rem; border-bottom: 1px solid var(--line); min-width: 0; }
-  .db .db-avatar { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; flex: none; }
-  .db .db-avatar-ph { display: grid; place-items: center; background: linear-gradient(140deg, var(--ink), var(--accent)); color: #fff; font: 600 1.1rem var(--font-body); }
-  .db .db-me-text { display: grid; min-width: 0; }
-  .db .db-me-text b { color: var(--ink); font-size: 0.95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .db .db-me-text small { color: var(--text-muted); font-size: 0.78rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .db .db-nav { display: grid; gap: 0.2rem; }
-  .db .db-nav button { display: flex; align-items: center; gap: 0.7rem; width: 100%; border: 0; background: transparent; padding: 0.7rem 0.75rem; border-radius: 12px; font: 600 0.92rem var(--font-body); color: var(--text-muted); cursor: pointer; text-align: left; transition: background 0.15s, color 0.15s; }
-  .db .db-nav button > span:first-of-type { flex: 1; }
-  .db .db-nav button:hover { background: var(--paper); color: var(--ink); }
-  .db .db-nav button[aria-selected='true'] { background: linear-gradient(135deg, #1d2f44, #121e2b); color: #fff; box-shadow: 0 8px 18px -12px rgba(15, 26, 39, 0.9); }
-  .db .db-nav button[aria-selected='true'] svg { color: #94bce3; }
-  .db .db-nav button[aria-selected='true'] .db-badge.muted { background: rgba(255, 255, 255, 0.18); color: #fff; }
-  .db .db-badge { min-width: 1.35rem; height: 1.35rem; padding: 0 0.4rem; border-radius: 999px; background: var(--accent); color: #fff; font-size: 0.72rem; display: inline-grid; place-items: center; }
-  .db .db-badge.muted { background: var(--paper-sunk); color: var(--ink); }
-  .db .db-badge[hidden] { display: none; }
-  .db .db-side-foot { display: grid; gap: 0.15rem; padding-top: 0.75rem; border-top: 1px solid var(--line); }
-  .db .db-side-link { display: block; padding: 0.5rem 0.75rem; border-radius: 10px; border: 0; background: none; text-align: left; font: 500 0.86rem var(--font-body); color: var(--text-muted); text-decoration: none; cursor: pointer; }
-  .db .db-side-link:hover { background: var(--paper); color: var(--ink); }
-  .db .db-signout:hover { color: #8a2b24; }
-
-  /* Main */
-  .db .db-main { display: grid; gap: 1.25rem; min-width: 0; }
-  .db .db-hero { position: relative; overflow: hidden; display: flex; justify-content: space-between; align-items: end; gap: 1.25rem; flex-wrap: wrap;
-    padding: clamp(1.4rem, 3vw, 2.2rem); border-radius: 24px; color: #fff;
-    background: radial-gradient(70% 140% at 100% 0%, rgba(148, 188, 227, 0.4), transparent 60%), radial-gradient(50% 120% at 0% 100%, rgba(89, 128, 166, 0.35), transparent 60%), linear-gradient(135deg, #1b2d42 0%, #101b28 100%);
-    box-shadow: 0 26px 50px -32px rgba(15, 26, 39, 0.85); }
-  .db .db-hero::after { content: ''; position: absolute; inset: 0; pointer-events: none; background-image: linear-gradient(rgba(255,255,255,0.045) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.045) 1px, transparent 1px); background-size: 28px 28px; mask-image: linear-gradient(90deg, transparent 20%, #000 75%); }
-  .db .db-hero > * { position: relative; z-index: 1; }
-  .db .db-eyebrow { margin: 0; font: 500 0.75rem var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: #94bce3; }
-  .db .db-hero h1 { margin: 0.35rem 0 0.35rem; font: 400 clamp(2rem, 1.4rem + 2vw, 2.9rem) / 1.05 var(--font-display); color: #fff; }
-  .db .db-hero h1 em { color: #94bce3; }
-  .db .db-lead { margin: 0; color: #b8c6d4; max-width: 40rem; }
-  .db .db-hero .db-btn { background: #fff; color: var(--ink); }
-  .db .db-hero .db-btn:hover:not(:disabled) { background: #dbe8f5; color: var(--ink); }
-  .db .db-panel { display: grid; gap: 1.25rem; animation: db-in 0.3s ease; }
-  .db .db-panel[hidden] { display: none; }
-  @keyframes db-in { from { transform: translateY(6px); } }
-  .db .db-card { background: #fff; border: 1px solid #e4e8ee; border-radius: 20px; padding: clamp(1.1rem, 2.2vw, 1.5rem); display: grid; gap: 0.9rem; align-content: start; min-width: 0; box-shadow: 0 1px 2px rgba(16,24,40,0.04), 0 8px 24px -16px rgba(16,24,40,0.18); }
-  .db .db-card h2 { margin: 0; font: 400 1.4rem/1.15 var(--font-display); color: var(--ink); }
-  .db .db-card-head { display: flex; justify-content: space-between; align-items: start; gap: 1rem; flex-wrap: wrap; }
-  .db .db-card-head > div:not(.db-seg) { display: grid; gap: 0.25rem; min-width: 0; }
-  .db .db-split { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 1.25rem; }
-  .db .db-split-even { grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); }
-
-  /* Stats */
-  .db .db-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
-  .db .db-stat { position: relative; display: grid; gap: 0.15rem; padding: 1.15rem 1.2rem; border-radius: 18px; background: #fff; border: 1px solid #e4e8ee; overflow: hidden; box-shadow: 0 1px 2px rgba(16,24,40,0.04), 0 8px 24px -16px rgba(16,24,40,0.18); transition: transform 0.2s, box-shadow 0.2s; }
-  .db .db-stat:hover { transform: translateY(-2px); box-shadow: 0 1px 2px rgba(16,24,40,0.04), 0 16px 32px -18px rgba(16,24,40,0.28); }
-  .db .db-stat-icon { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; background: #eef3f8; color: var(--accent); margin-bottom: 0.55rem; }
-  .db .db-stat b { font: 400 2.1rem/1 var(--font-display); color: var(--ink); }
-  .db .db-stat-label { font-weight: 600; font-size: 0.88rem; color: var(--ink); }
-  .db .db-stat small { color: var(--text-muted); font-size: 0.76rem; }
-
-  /* Steps */
-  .db .db-steps { list-style: none; margin: 0.25rem 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); counter-reset: s; }
-  .db .db-steps li { position: relative; display: grid; justify-items: center; gap: 0.45rem; text-align: center; font-size: 0.76rem; color: var(--text-muted); }
-  .db .db-steps li::before { content: ''; position: absolute; top: 9px; left: -50%; width: 100%; height: 2px; background: var(--paper-sunk); z-index: 0; }
-  .db .db-steps li:first-child::before { display: none; }
-  .db .db-steps li i { position: relative; z-index: 1; width: 20px; height: 20px; border-radius: 50%; background: #fff; border: 2px solid var(--mist); box-sizing: border-box; }
-  .db .db-steps li.done i { background: var(--accent); border-color: var(--accent); }
-  .db .db-steps li.done i::after { content: ''; position: absolute; left: 5px; top: 2px; width: 5px; height: 9px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
-  .db .db-steps li.done::before, .db .db-steps li.now::before { background: var(--accent); }
-  .db .db-steps li.now i { border-color: var(--accent); box-shadow: 0 0 0 5px rgba(89, 128, 166, 0.18); background: var(--accent); }
-  .db .db-steps li.now span { color: var(--ink); font-weight: 600; }
-  .db .db-closed { margin: 0; padding: 0.6rem 0.85rem; border-radius: 12px; background: var(--paper); color: var(--text-muted); font-size: 0.88rem; }
-  .db .db-focus-foot, .db .db-req-foot { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; padding-top: 0.85rem; border-top: 1px solid var(--line); }
-  .db .db-focus-foot > div:first-child, .db .db-req-foot > div:first-child { display: grid; }
-  .db .db-amount { font: 400 1.45rem/1.1 var(--font-display); color: var(--ink); }
-
-  /* Buttons */
-  .db .db-row { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; }
-  .db .db-btn, .db .db-ghost { min-height: 42px; padding: 0 1.1rem; border-radius: 999px; font: 600 0.9rem var(--font-body); cursor: pointer; transition: background 0.2s, color 0.2s, border-color 0.2s; }
-  .db .db-btn { border: 0; background: var(--ink); color: #fff; }
-  .db .db-btn:hover:not(:disabled) { background: var(--accent); }
-  .db .db-btn:disabled { opacity: 0.55; cursor: not-allowed; }
-  .db .db-btn-lg { min-height: 48px; padding: 0 1.4rem; }
-  .db .db-ghost { border: 1px solid var(--line); background: #fff; color: var(--ink); }
-  .db .db-ghost-link { display: inline-flex; align-items: center; text-decoration: none; }
-  .db .db-ghost:hover { border-color: var(--accent); color: var(--accent); }
-  .db .db-link { border: 0; background: none; padding: 0; color: var(--accent); font: 600 0.85rem var(--font-body); cursor: pointer; }
-  .db .db-link:hover { text-decoration: underline; }
-  .db .db-danger { color: #a3362c; }
-  .db .db-muted { color: var(--text-muted); margin: 0; font-size: 0.9rem; }
-  .db .db-none { padding: 2rem 0; text-align: center; }
-  .db .db-mono { font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-muted); }
-  .db .db-cta { background: radial-gradient(120% 120% at 100% 0%, rgba(148, 188, 227, 0.4), transparent 60%), #fff; }
-  .db .db-cta p { margin: 0; color: var(--text-muted); }
-
-  /* Lists and pills */
-  .db .db-mini { list-style: none; margin: 0; padding: 0; display: grid; }
-  .db .db-mini li + li { border-top: 1px solid var(--line); }
-  .db .db-mini-row { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.75rem 0.25rem; border: 0; background: none; text-align: left; cursor: pointer; border-radius: 10px; font: inherit; color: inherit; }
-  .db .db-mini-row:hover { background: var(--paper); }
-  .db .db-mini-row div { display: grid; gap: 0.15rem; min-width: 0; }
-  .db .db-mini-row b { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.95rem; }
-  .db .db-mini-row small { color: var(--text-muted); font-size: 0.78rem; }
-  .db .db-pill { flex: none; padding: 0.28rem 0.7rem; border-radius: 999px; font-size: 0.74rem; font-weight: 600; white-space: nowrap; }
-  .db .db-pill.info { background: #e6eef7; color: #2f5579; } .db .db-pill.good { background: #e3f3e8; color: #23683b; }
-  .db .db-pill.warn { background: #fbf1dc; color: #8a5a00; } .db .db-pill.bad { background: #f6e7e5; color: #8a2b24; }
-
-  /* Completeness ring */
-  .db .db-ring { --p: 0; width: 112px; height: 112px; border-radius: 50%; display: grid; place-content: center; text-align: center; justify-self: start;
-    background: radial-gradient(closest-side, #fff 78%, transparent 79% 100%), conic-gradient(var(--accent) calc(var(--p) * 1%), var(--paper-sunk) 0); }
-  .db .db-ring b { font: 400 1.7rem/1 var(--font-display); color: var(--ink); }
-  .db .db-ring small { color: var(--text-muted); font-size: 0.72rem; }
-
-  /* Forms */
-  .db .db-filter { display: grid; grid-template-columns: 1fr minmax(0, 16rem); gap: 0.75rem; }
-  .db input, .db select, .db textarea { width: 100%; box-sizing: border-box; min-height: 44px; padding: 0.6rem 0.85rem; border-radius: 12px; border: 1px solid var(--line); background: #fff; font: 400 0.95rem var(--font-body); color: var(--text); }
-  .db textarea { resize: vertical; min-height: 6rem; }
-  .db input:focus, .db select:focus, .db textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px rgba(89, 128, 166, 0.15); }
-  .db .db-card label { display: grid; gap: 0.35rem; font-size: 0.83rem; font-weight: 600; color: var(--ink); }
-  .db .db-two { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
-  .db .db-three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; }
-  .db .db-error { margin: 0; padding: 0.65rem 0.85rem; border-radius: 12px; background: #fbeceb; color: #8a2b24; font-size: 0.86rem; }
-  .db [data-biz-msg] { background: var(--paper); color: var(--ink); }
-  .db .db-error[hidden] { display: none; }
-
-  /* Services */
-  .db .db-count { margin: 0; color: var(--text-muted); font-size: 0.85rem; }
-  .db .db-svc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); gap: 1rem; }
-  .db .db-svc { display: grid; gap: 0.55rem; align-content: start; padding: 1.1rem; border-radius: 18px; border: 1px solid var(--line); background: #fff; transition: transform 0.2s, box-shadow 0.2s; }
-  .db .db-svc:hover { transform: translateY(-2px); box-shadow: 0 14px 30px -20px rgba(29, 45, 61, 0.5); }
-  .db .db-svc-cat { font-family: var(--font-mono); font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent); }
-  .db .db-svc h3 { margin: 0; font-size: 1.05rem; color: var(--ink); }
-  .db .db-svc p { margin: 0; color: var(--text-muted); font-size: 0.88rem; line-height: 1.45; }
-  .db .db-svc-foot { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-top: auto; }
-  .db .db-price small { color: var(--text-muted); font-size: 0.78rem; }
-  .db .db-svc-act { display: grid; gap: 0.5rem; }
-  .db .db-more { justify-self: center; }
-
-  /* Cart */
-  .db .db-cart { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 1.25rem; align-items: start; }
-  .db .db-seg { display: inline-flex; padding: 0.2rem; border-radius: 999px; background: var(--paper); }
-  .db .db-seg button { border: 0; background: transparent; padding: 0.45rem 0.85rem; border-radius: 999px; font: 600 0.8rem var(--font-body); color: var(--text-muted); cursor: pointer; }
-  .db .db-seg button[aria-checked='true'] { background: #fff; color: var(--ink); box-shadow: 0 2px 8px -4px rgba(29, 45, 61, 0.4); }
-  .db .db-lines { list-style: none; margin: 0 0 0.75rem; padding: 0; display: grid; gap: 0.75rem; }
-  .db .db-line { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 0.9rem; align-items: center; padding: 0.9rem 1rem; border-radius: 16px; border: 1px solid var(--line); background: var(--paper-raised); }
-  .db .db-line-main { display: grid; gap: 0.25rem; min-width: 0; }
-  .db .db-line-main .db-pkg { min-height: 36px; padding: 0.35rem 0.6rem; font-size: 0.85rem; max-width: 16rem; }
-  .db .db-qty { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 999px; background: #fff; }
-  .db .db-qty button { width: 32px; height: 32px; border: 0; background: none; font-size: 1.1rem; cursor: pointer; color: var(--ink); }
-  .db .db-qty span { min-width: 1.5rem; text-align: center; font-weight: 600; }
-  .db .db-line-price { display: grid; text-align: right; }
-  .db .db-line-price small { color: var(--text-muted); font-size: 0.75rem; }
-  .db .db-x { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line); background: #fff; cursor: pointer; font-size: 1.1rem; color: var(--text-muted); }
-  .db .db-x:hover { color: #8a2b24; border-color: #efc6c3; }
-  .db .db-request { position: sticky; top: calc(var(--nav-h) + 1rem); }
-  .db .db-totals { display: grid; gap: 0.5rem; padding: 0.9rem 1rem; border-radius: 14px; background: var(--paper); }
-  .db .db-total { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 0.1rem 1rem; }
-  .db .db-total b { font: 400 1.5rem var(--font-display); color: var(--ink); }
-  .db .db-total small { grid-column: 2; text-align: right; color: var(--text-muted); font-size: 0.78rem; }
-  .db .db-empty { display: grid; justify-items: center; gap: 0.8rem; padding: 2.5rem 1rem; text-align: center; color: var(--text-muted); border: 1px dashed var(--line); border-radius: 18px; background: #fff; }
-
-  /* Requests */
-  .db .db-req-tools { display: flex; gap: 0.75rem; justify-content: space-between; align-items: center; flex-wrap: wrap; }
-  .db .db-req-tools input { max-width: 18rem; }
-  .db .db-chips { display: flex; gap: 0.4rem; flex-wrap: wrap; }
-  .db .db-chips button { display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.5rem 0.85rem; border-radius: 999px; border: 1px solid var(--line); background: #fff; font: 600 0.84rem var(--font-body); color: var(--text-muted); cursor: pointer; }
-  .db .db-chips button span { font-size: 0.72rem; padding: 0.05rem 0.45rem; border-radius: 999px; background: var(--paper); color: var(--ink); }
-  .db .db-chips button[aria-checked='true'] { background: var(--ink); border-color: var(--ink); color: #fff; }
-  .db .db-chips button[aria-checked='true'] span { background: rgba(255, 255, 255, 0.18); color: #fff; }
-  .db [data-requests] { display: grid; gap: 1rem; }
-  .db .db-req.is-open { border-color: rgba(89, 128, 166, 0.45); }
-  .db .db-req-head { display: flex; justify-content: space-between; gap: 1rem; align-items: start; }
-  .db .db-req-head h3 { margin: 0.2rem 0 0; font-size: 1.1rem; color: var(--ink); }
-  .db .db-req-lines { list-style: none; margin: 0; padding: 0.25rem 0.9rem; display: grid; border-radius: 14px; background: var(--paper-raised); border: 1px solid var(--line); }
-  .db .db-req-lines li { display: flex; justify-content: space-between; gap: 1rem; font-size: 0.9rem; padding: 0.6rem 0; }
-  .db .db-req-lines li + li { border-top: 1px dashed var(--line); }
-  .db .db-progress { flex: 1; min-width: 9rem; max-width: 16rem; display: grid; gap: 0.25rem; }
-  .db .db-progress::before { content: ''; grid-area: 1 / 1; height: 6px; border-radius: 99px; background: var(--paper-sunk); }
-  .db .db-progress i { grid-area: 1 / 1; height: 6px; border-radius: 99px; background: linear-gradient(90deg, var(--accent), var(--tint)); }
-  .db .db-progress small { color: var(--text-muted); font-size: 0.75rem; }
-  .db .db-note { margin: 0; padding: 0.75rem 0.9rem; border-radius: 12px; background: #eef4fa; color: var(--ink); font-size: 0.9rem; }
-
-  /* Profile */
-  .db .db-dl { display: grid; grid-template-columns: auto 1fr; gap: 0.6rem 1.25rem; margin: 0; }
-  .db .db-dl dt { color: var(--text-muted); font-size: 0.85rem; } .db .db-dl dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; color: var(--ink); }
-
-  .db .db-toast { position: fixed; left: 50%; bottom: max(1.25rem, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 60; padding: 0.8rem 1.2rem; border-radius: 999px;
-    background: var(--ink); color: #fff; font-size: 0.9rem; box-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.6); max-width: calc(100vw - 2rem); }
-  .db .db-toast[hidden] { display: none; }
-
-  @media (max-width: 1100px) {
-    .db .db-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .db .db-split { grid-template-columns: 1fr; }
-  }
-  @media (max-width: 900px) {
-    .db .db-shell { grid-template-columns: 1fr; }
-    .db .db-side { position: static; padding: 0.6rem; gap: 0.6rem; }
-    .db .db-me, .db .db-side-foot { display: none; }
-    .db .db-nav { display: flex; overflow-x: auto; scrollbar-width: none; }
-    .db .db-nav::-webkit-scrollbar { display: none; }
-    .db .db-nav button { flex: none; width: auto; padding: 0.6rem 0.85rem; }
-    .db .db-cart { grid-template-columns: 1fr; }
-    .db .db-request { position: static; }
-    .db .db-filter { grid-template-columns: 1fr; }
-  }
-  @media (max-width: 560px) {
-    .db .db-hero .db-btn-lg { width: 100%; }
-    .db .db-stats { gap: 0.7rem; }
-    .db .db-stat { padding: 0.9rem; }
-    .db .db-stat small { display: none; }
-    .db .db-steps li span { font-size: 0.66rem; }
-    .db .db-line { grid-template-columns: minmax(0, 1fr) auto; }
-    .db .db-line-price { grid-column: 1; text-align: left; }
-    .db .db-two, .db .db-three { grid-template-columns: 1fr; }
-    .db .db-req-tools input { max-width: none; }
-  }
+  .one .o-nav-link { display: flex; align-items: center; gap: 9px; height: 30px; padding: 0 8px; border-radius: var(--r); color: var(--text-muted); font-size: .88rem; text-decoration: none; }
+  .one .o-nav-link:hover { background: var(--hover); color: var(--text); }
+  .one a.o-logo { color: #94bce3; }
+  .one .o-me { position: relative; }
+  .one .o-me > div { flex: 1; min-width: 0; }
+  .one .o-me small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .one img.o-avatar { object-fit: cover; }
+  .one .o-kpi-l .i { width: 13px; height: 13px; }
+  .one .o-kcard footer .i { width: 12px; height: 12px; }
+  .one .o-svc .act:has(> .o-btn:only-child) .o-btn { margin-left: auto; }
+  .one .o-svc > .o-pill { align-self: flex-start; }
 </style>

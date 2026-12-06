@@ -6,18 +6,21 @@ import AgreementDocument from '../../components/agreement/AgreementDocument.astr
 import { db, agreements, agreementAuditLogs } from '../../db';
 import { eq } from 'drizzle-orm';
 import { loadAgreementByToken } from '../../lib/agreement-load';
+import { getAdminSession } from '../../lib/admin-auth';
 import { money, longDate, STATUS_LABEL } from '../../lib/agreement-document';
 
 const { token } = Astro.params;
 if (!token) return Astro.redirect('/agreements');
 
-const data = await loadAgreementByToken(token);
+// Drafts are only previewable by the team; clients see an agreement once it has been sent.
+const isTeam = Boolean(await getAdminSession(Astro));
+const data = await loadAgreementByToken(token, { allowDraft: isTeam });
 if (!data) return Astro.redirect('/404');
 
 const { agreement: a, clauses, clientSig, providerSig } = data;
 
 // First open by the client moves the agreement from "sent" to "viewed".
-if (a.status === 'sent') {
+if (a.status === 'sent' && !isTeam) {
   const now = new Date();
   await db.update(agreements).set({ status: 'viewed', viewedAt: now, updatedAt: now }).where(eq(agreements.id, a.id));
   a.status = 'viewed';

@@ -2,36 +2,55 @@
 import GoogleTag from '../components/GoogleTag.astro';
 export const prerender = false;
 
-import Logo from '../components/Logo.astro';
 import type { AdminSession } from '../lib/admin-auth';
 import { getAdminSession } from '../lib/admin-auth';
 import '../styles/global.css';
 import '../styles/admin.css';
+import '../styles/one.css';
 import '../styles/admin-theme.css';
 
+type Nav = 'overview' | 'users' | 'quotations' | 'inquiries' | 'pricing' | 'agreements' | 'workspace' | 'logs' | 'settings';
 interface Props {
   title?: string;
-  activeNav?: 'overview' | 'users' | 'quotations' | 'inquiries' | 'pricing' | 'agreements' | 'workspace' | 'logs' | 'settings';
+  activeNav?: Nav;
   breadcrumbs?: { label: string; href?: string }[];
   session?: AdminSession | null;
 }
 
-const {
-  title = 'Admin Console · Ascelstack',
-  activeNav = 'overview',
-  breadcrumbs = [{ label: 'Overview' }],
-} = Astro.props;
+const { title = 'Admin Console · Ascelstack', activeNav = 'overview', breadcrumbs = [{ label: 'Overview' }] } = Astro.props;
 
-// 1. Strict Server-Side Authorization Check on every admin page
+// Strict server-side authorization on every admin page
 let session = Astro.props.session;
-if (!session) {
-  session = await getAdminSession(Astro);
-}
-if (!session) {
-  return Astro.redirect('/admin/login');
-}
+if (!session) session = await getAdminSession(Astro);
+if (!session) return Astro.redirect('/admin/login');
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 Astro.response.headers.set('X-Frame-Options', 'DENY');
+
+const name = session?.name || session?.email || 'Administrator';
+const initials = name.split(/[\s@]/).filter(Boolean).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+const avatar = session?.avatarUrl && /^https:\/\//.test(session.avatarUrl) ? session.avatarUrl : '';
+
+const WORK: [Nav, string, string, string][] = [
+  ['overview', '/admin', 'Overview', 'i-home'],
+  ['quotations', '/admin/quotations', 'Requests & quotes', 'i-doc'],
+  ['inquiries', '/admin/inquiries', 'Enquiries', 'i-msg'],
+  ['agreements', '/admin/agreements', 'Agreements', 'i-sign'],
+  ['users', '/admin/users', 'Clients', 'i-users'],
+];
+const MANAGE: [Nav, string, string, string][] = [
+  ['pricing', '/admin/pricing', 'Services & pricing', 'i-tag'],
+  ['workspace', '/admin/workspace', 'Workspace', 'i-layers'],
+  ['logs', '/admin/logs', 'Activity log', 'i-pulse'],
+  ['settings', '/admin/settings', 'Settings', 'i-gear'],
+];
+// Phone tab bar: the four most used pages, everything else lives under More.
+const TABS: [Nav, string, string, string][] = [
+  ['overview', '/admin', 'Overview', 'i-home'],
+  ['quotations', '/admin/quotations', 'Requests', 'i-doc'],
+  ['agreements', '/admin/agreements', 'Agreements', 'i-sign'],
+  ['users', '/admin/users', 'Clients', 'i-users'],
+];
+const inTabs = TABS.some(([k]) => k === activeNav);
 ---
 
 <!doctype html>
@@ -45,425 +64,191 @@ Astro.response.headers.set('X-Frame-Options', 'DENY');
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Bacasime+Antique&family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
-      rel="stylesheet"
-    />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <script is:inline>try { if (localStorage.getItem('asc_admin_theme') === 'dark') document.documentElement.dataset.pendingTheme = 'dark'; } catch {}</script>
   </head>
-  <body class="admin-body">
-    <!-- Blueprint background canvas overlay -->
-    <div class="dash-bg-canvas" aria-hidden="true"></div>
+  <body class="admin-body one">
+    <script is:inline>if (document.documentElement.dataset.pendingTheme) document.body.dataset.theme = 'dark';</script>
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
+      <symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></symbol>
+      <symbol id="i-msg" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></symbol>
+      <symbol id="i-sign" viewBox="0 0 24 24"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M8 17c1.5-2 2.5-2 3 0s1.5 1 2.5-.5M8 12h5"/></symbol>
+      <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6"/></symbol>
+      <symbol id="i-tag" viewBox="0 0 24 24"><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.3"/></symbol>
+      <symbol id="i-layers" viewBox="0 0 24 24"><path d="m3 7 9-4 9 4-9 4zM3 12l9 4 9-4M3 17l9 4 9-4"/></symbol>
+      <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"/></symbol>
+      <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></symbol>
+      <symbol id="i-portal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></symbol>
+      <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
+      <symbol id="i-out" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></symbol>
+      <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
+      <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></symbol>
+      <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="19" r="1.4" fill="currentColor"/></symbol>
+      <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="19" cy="12" r="1.5" fill="currentColor"/></symbol>
+      <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    </svg>
 
-    <div class="dash-layout">
-      <!-- ============================================================== -->
-      <!-- LEFT SIDEBAR: MINIMAL ADMIN NAVIGATION -->
-      <!-- ============================================================== -->
-      <aside class="dash-sidebar" data-sidebar>
-        <div class="sidebar-top">
-          <a href="/admin" class="sidebar-logo" aria-label="Ascelstack Admin" title="Ascelstack Admin">
-            <Logo tone="light" size={26} />
-          </a>
-          <button class="sidebar-close-btn" data-close-sidebar aria-label="Close sidebar">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>
-            </svg>
-          </button>
-        </div>
+    <header class="o-titlebar">
+      <button class="o-icon-btn o-menu-btn" type="button" data-drawer aria-label="Open menu"><svg class="i"><use href="#i-dots"/></svg></button>
+      <a class="o-logo" href="/admin" aria-label="Admin overview">A</a>
+      <nav class="o-tb-crumb" aria-label="Breadcrumb">
+        <a class="hide-sm" href="/admin">Admin</a>
+        {breadcrumbs.map((c, i) => (
+          <>
+            <span class="hide-sm" aria-hidden="true">›</span>
+            {c.href ? <a class={i < breadcrumbs.length - 1 ? 'hide-sm' : ''} href={c.href}>{c.label}</a> : <b>{c.label}</b>}
+          </>
+        ))}
+      </nav>
+      <div class="o-tb-right">
+        <button class="o-synced" type="button" data-sync title="Refresh data"><i data-sync-dot></i><span data-sync-label>Synced</span></button>
+        <button class="o-icon-btn" type="button" data-theme-toggle aria-label="Switch light or dark"><svg class="i"><use href="#i-moon"/></svg></button>
+        {avatar ? <img class="o-avatar" src={avatar} alt="" width="26" height="26" referrerpolicy="no-referrer" /> : <span class="o-avatar" aria-hidden="true">{initials}</span>}
+      </div>
+    </header>
 
-        <div class="sidebar-admin-badge">
-          <span class="mono admin-badge-tag">ADMINISTRATOR</span>
-          <span class="admin-badge-name" title={session?.email || 'admin@ascelstack.com'}>{session?.name || session?.email || 'Administrator'}</span>
-        </div>
-
-        <nav class="sidebar-nav" aria-label="Admin Navigation">
-          <!-- 1. Overview -->
-          <a href="/admin" class:list={['nav-item', { 'is-active': activeNav === 'overview' }]}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <rect width="7" height="9" x="3" y="3" rx="1" /><rect width="7" height="5" x="14" y="3" rx="1" />
-              <rect width="7" height="9" x="14" y="12" rx="1" /><rect width="7" height="5" x="3" y="16" rx="1" />
-            </svg>
-            <span>Overview</span>
-          </a>
-
-          <!-- 2. Users -->
-          <a href="/admin/users" class:list={['nav-item', { 'is-active': activeNav === 'users' }]}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" />
-              <path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" />
-            </svg>
-            <span>Users</span>
-          </a>
-
-          <!-- 3. Quotations -->
-          <a href="/admin/quotations" class:list={['nav-item', { 'is-active': activeNav === 'quotations' }]}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-              <polyline points="14 2 14 8 20 8" /><line x1="16" y1="13" x2="8" y2="13" /><line x1="16" y1="17" x2="8" y2="17" /><polyline points="10 9 9 9 8 9" />
-            </svg>
-            <span>Requests &amp; quotes</span>
-          </a>
-
-          <!-- Enquiries from the public contact form -->
-          <a href="/admin/inquiries" class:list={['nav-item', { 'is-active': activeNav === 'inquiries' }]}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v12H5.17L4 17.17V4z" /><path d="M8 9h8" /><path d="M8 12h5" /></svg>
-            <span>Enquiries</span>
-          </a>
-
-          <!-- 4. Client Agreements -->
-          <a href="/admin/agreements" class:list={['nav-item', { 'is-active': activeNav === 'agreements' }]} title="Professional Service Agreements">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-              <polyline points="14 2 14 8 20 8" />
-              <line x1="16" y1="13" x2="8" y2="13" />
-              <line x1="16" y1="17" x2="8" y2="17" />
-              <polyline points="10 9 9 9 8 9" />
-            </svg>
-            <span>Agreements</span>
-            
-          </a>
-
-          <!-- 5. Service Pricing & Coming Soon Controls -->
-          <a href="/admin/pricing" class:list={['nav-item', { 'is-active': activeNav === 'pricing' }]} title="Modify Service Pricing & Unplug Coming Soon">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <line x1="12" y1="1" x2="12" y2="23"></line>
-              <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
-            </svg>
-            <span>Services &amp; pricing</span>
-            
-          </a>
-
-          <!-- Shared workspace (desktop app data) -->
-          <a href="/admin/workspace" class:list={['nav-item', { 'is-active': activeNav === 'workspace' }]}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7l9-4 9 4-9 4-9-4z" /><path d="M3 12l9 4 9-4" /><path d="M3 17l9 4 9-4" /></svg>
-            <span>Workspace</span>
-          </a>
-
-          <!-- 5. Activity Logs -->
-          <a href="/admin/logs" class:list={['nav-item', { 'is-active': activeNav === 'logs' }]}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 20h9" /><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
-            </svg>
-            <span>Activity Logs</span>
-          </a>
-
-          <!-- 5. Settings -->
-          <a href="/admin/settings" class:list={['nav-item', { 'is-active': activeNav === 'settings' }]}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="3" />
-              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
-            </svg>
-            <span>Settings</span>
-          </a>
-
-          <!-- 6. Client Portal Switcher -->
-          <div class="sidebar-divider" role="separator"></div>
-          <a href="/dashboard" class="nav-item nav-item-portal" title="Switch to Client Customer Dashboard">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" /><polyline points="10 17 15 12 10 7" /><line x1="15" y1="12" x2="3" y2="12" />
-            </svg>
-            <span>Client Portal</span>
-            <span class="mono portal-badge">APP</span>
-          </a>
+    <div class="o-shell">
+      <aside class="o-side" aria-label="Admin menu">
+        <div class="o-ws"><span class="o-logo" aria-hidden="true">A</span><div><b>Ascelstack</b><small>Admin console</small></div>
+          <button class="o-icon-btn o-drawer-close" type="button" data-drawer-close aria-label="Close menu"><svg class="i"><use href="#i-x"/></svg></button></div>
+        <div class="o-sec">Work</div>
+        <nav class="o-nav" aria-label="Work">
+          {WORK.map(([key, href, label, icon]) => (
+            <a href={href} aria-current={activeNav === key ? 'page' : undefined}><svg class="i"><use href={`#${icon}`}/></svg><span>{label}</span></a>
+          ))}
         </nav>
-
-        <!-- Sidebar footer: site link and logout -->
-        <div class="sidebar-footer">
-          <a href="/" class="nav-item nav-site-item" title="Ascelstack Main Website">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="10" />
-              <line x1="2" y1="12" x2="22" y2="12" />
-              <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1 4-10z" />
-            </svg>
-            <span>Site</span>
-          </a>
-
-          <button class="nav-item nav-logout" type="button" data-action="open-admin-logout-modal" aria-label="Sign out">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" />
-              <line x1="21" x2="9" y1="12" y2="12" />
-            </svg>
-            <span>Logout</span>
-          </button>
+        <div class="o-sec">Manage</div>
+        <nav class="o-nav" aria-label="Manage">
+          {MANAGE.map(([key, href, label, icon]) => (
+            <a href={href} aria-current={activeNav === key ? 'page' : undefined}><svg class="i"><use href={`#${icon}`}/></svg><span>{label}</span></a>
+          ))}
+        </nav>
+        <div class="o-sec">Switch</div>
+        <nav class="o-nav" aria-label="Switch">
+          <a href="/dashboard"><svg class="i"><use href="#i-portal"/></svg><span>Client portal</span></a>
+          <a href="/"><svg class="i"><use href="#i-globe"/></svg><span>Website</span></a>
+        </nav>
+        <div class="o-side-foot">
+          <div class="o-me">
+            {avatar ? <img class="o-avatar" src={avatar} alt="" width="26" height="26" referrerpolicy="no-referrer" /> : <span class="o-avatar" aria-hidden="true">{initials}</span>}
+            <div><b>{session?.name || 'Administrator'}</b><small>{session?.email}</small></div>
+            <button class="o-icon-btn" type="button" data-action="open-admin-logout-modal" aria-label="Sign out" title="Sign out"><svg class="i"><use href="#i-out"/></svg></button>
+          </div>
         </div>
       </aside>
+      <div class="o-scrim" data-drawer-close aria-hidden="true"></div>
 
-      <!-- Sidebar Backdrop for Mobile/Tablet drawer (placed inside layout, below sidebar z-index) -->
-      <div class="dash-sidebar-backdrop" id="sidebar-backdrop" data-close-sidebar aria-hidden="true"></div>
-
-      <!-- ============================================================== -->
-      <!-- MAIN CONTAINER: TOPBAR & CONTENT -->
-      <!-- ============================================================== -->
-      <div class="dash-main-container">
-        <!-- Top App Bar -->
-        <header class="dash-topbar">
-          <div class="topbar-left">
-            <button class="topbar-toggle-btn" data-open-sidebar aria-label="Open sidebar menu" title="Open Menu">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <line x1="3" y1="12" x2="21" y2="12"></line>
-                <line x1="3" y1="6" x2="21" y2="6"></line>
-                <line x1="3" y1="18" x2="21" y2="18"></line>
-              </svg>
-            </button>
-            <div class="dash-breadcrumbs">
-              <span class="mono bread-root">Admin</span>
-              {breadcrumbs.map((crumb, idx) => (
-                <>
-                  <span class="bread-sep">/</span>
-                  {crumb.href ? (
-                    <a href={crumb.href} class="bread-link mono">{crumb.label}</a>
-                  ) : (
-                    <span class="bread-current">{crumb.label}</span>
-                  )}
-                </>
-              ))}
-            </div>
-          </div>
-
-          <div class="topbar-right">
-            <!-- Real-time DB sync indicator badge -->
-            <div class="realtime-status-pill" id="realtime-pill" title="Real-time Database Synchronization Active">
-              <span class="live-dot" id="realtime-dot"></span>
-              <span class="mono live-label" id="realtime-label">LIVE SYNC</span>
-            </div>
-
-            <!-- Admin Profile Indicator -->
-            <div class="admin-topbar-profile" title={`Authorized Admin: ${session?.email || 'admin@ascelstack.com'}`}>
-              {session?.avatarUrl ? (
-                <img src={session.avatarUrl} alt={session?.name || 'Admin'} class="admin-avatar-img" />
-              ) : (
-                <div class="admin-avatar-placeholder mono">
-                  {session?.name ? session.name[0].toUpperCase() : 'A'}
-                </div>
-              )}
-              <div class="admin-topbar-details">
-                <span class="admin-topbar-name">{session?.name || 'Administrator'}</span>
-                <span class="mono admin-topbar-email">{session?.email || 'admin@ascelstack.com'}</span>
-              </div>
-            </div>
-          </div>
-        </header>
-
-        <!-- Dynamic Page Content Slot -->
-        <main class="dash-content admin-content">
-          <slot />
-        </main>
-      </div>
+      <main class="o-main dash-content admin-content">
+        <slot />
+      </main>
     </div>
 
-    <!-- ADMIN LOGOUT CONFIRMATION MODAL -->
-    <div class="modal-backdrop" id="modal-admin-logout" hidden>
-      <div class="modal-dialog modal-dialog-sm" role="dialog" aria-modal="true" aria-labelledby="modal-logout-title">
-        <div class="modal-header">
-          <div>
-            <span class="mono eyebrow">Admin Session</span>
-            <h3 class="display modal-title" id="modal-logout-title">Sign out of Admin?</h3>
-          </div>
-          <button type="button" class="modal-close-btn" data-close-modal aria-label="Close dialog">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>
-            </svg>
-          </button>
-        </div>
-        <p class="modal-desc">
-          You are currently signed in as <strong>{session?.email || 'Administrator'}</strong>. Signing out ends your session on this device.
-        </p>
-        <div class="modal-actions modal-actions-logout">
-          <button type="button" class="btn btn-ghost" data-close-modal>Stay signed in</button>
-          <button type="button" class="btn btn-danger" id="btn-admin-logout-confirm">Sign out</button>
-        </div>
-      </div>
-    </div>
+    <nav class="o-tabbar" aria-label="Admin">
+      {TABS.map(([key, href, label, icon]) => (
+        <a href={href} aria-current={activeNav === key ? 'page' : undefined}><svg class="i"><use href={`#${icon}`}/></svg>{label}</a>
+      ))}
+      <button type="button" data-drawer aria-current={inTabs ? undefined : 'page'}><svg class="i"><use href="#i-more"/></svg>More</button>
+    </nav>
 
-    <!-- TOAST NOTIFICATION HUB -->
+    <!-- Sign-out confirmation -->
+    <dialog class="o-dialog" id="modal-admin-logout" aria-labelledby="modal-logout-title">
+      <div>
+        <header><div style="flex:1"><h2 id="modal-logout-title">Sign out of admin?</h2></div>
+          <button class="o-icon-btn" type="button" data-close-modal aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button></header>
+        <p class="o-msg">You are signed in as <b>{session?.email || 'Administrator'}</b>. Signing out ends your session on this device.</p>
+        <footer><button type="button" class="o-btn o-btn-secondary" data-close-modal>Stay signed in</button><button type="button" class="o-btn o-btn-danger" id="btn-admin-logout-confirm">Sign out</button></footer>
+      </div>
+    </dialog>
+
     <div class="toast-hub" id="admin-toast-hub" aria-live="polite"></div>
 
     <script>
-      // Sidebar mobile drawer toggles
-      const sidebar = document.querySelector<HTMLElement>('[data-sidebar]');
-      const backdrop = document.getElementById('sidebar-backdrop');
-      const openBtn = document.querySelector('[data-open-sidebar]');
-      const closeBtns = document.querySelectorAll('[data-close-sidebar]');
-
-      function toggleSidebar(open: boolean) {
-        sidebar?.classList.toggle('is-open', open);
-        backdrop?.classList.toggle('is-open', open);
-        document.body.classList.toggle('admin-sidebar-locked', open);
+      const body = document.body;
+      // Side panel: always visible on desktop, slides in from the ⋮ button (tablet) or More (phone)
+      const side = document.querySelector<HTMLElement>('.o-side')!;
+      const narrow = matchMedia('(max-width: 1100px)');
+      function drawer(open: boolean) {
+        body.classList.toggle('drawer-open', open);
+        side.toggleAttribute('inert', narrow.matches && !open);
+        if (open) side.querySelector<HTMLElement>('.o-nav a')?.focus();
       }
+      document.querySelectorAll('[data-drawer]').forEach((b) => b.addEventListener('click', () => drawer(true)));
+      document.querySelectorAll('[data-drawer-close]').forEach((b) => b.addEventListener('click', () => drawer(false)));
+      addEventListener('keydown', (e) => { if (e.key === 'Escape') drawer(false); });
+      narrow.addEventListener('change', () => drawer(false));
+      drawer(false);
 
-      openBtn?.addEventListener('click', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        toggleSidebar(true);
+      // Theme
+      document.querySelector('[data-theme-toggle]')?.addEventListener('click', () => {
+        const dark = body.dataset.theme !== 'dark';
+        if (dark) body.dataset.theme = 'dark'; else delete body.dataset.theme;
+        try { localStorage.setItem('asc_admin_theme', dark ? 'dark' : 'light'); } catch {}
+        window.dispatchEvent(new CustomEvent('asc:theme'));
       });
 
-      closeBtns.forEach((btn) => {
-        btn.addEventListener('click', (e) => {
-          e.preventDefault();
-          toggleSidebar(false);
-        });
-      });
-
-      // Stop propagation on clicks inside the sidebar so it never triggers backdrop dismissal
-      sidebar?.addEventListener('click', (e) => {
-        e.stopPropagation();
-      });
-
-      // On mobile screens, when a nav link is tapped, close the sidebar drawer so page navigation is seamless
-      const navLinks = sidebar?.querySelectorAll<HTMLAnchorElement>('.sidebar-nav a, .sidebar-footer a');
-      navLinks?.forEach((link) => {
-        link.addEventListener('click', () => {
-          if (window.innerWidth <= 1024) {
-            toggleSidebar(false);
-          }
-        });
-      });
-
-      // Close on Escape key
-      document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && sidebar?.classList.contains('is-open')) {
-          toggleSidebar(false);
-        }
-      });
-
-      // Logout Modal Handling
-      const logoutModal = document.getElementById('modal-admin-logout');
-      const openLogoutBtn = document.querySelector('[data-action="open-admin-logout-modal"]');
-      const closeLogoutBtns = logoutModal?.querySelectorAll('[data-close-modal]');
-      const confirmLogoutBtn = document.getElementById('btn-admin-logout-confirm');
-
-      openLogoutBtn?.addEventListener('click', () => {
-        if (logoutModal) logoutModal.hidden = false;
-      });
-
-      closeLogoutBtns?.forEach((btn) => {
-        btn.addEventListener('click', () => {
-          if (logoutModal) logoutModal.hidden = true;
-        });
-      });
-
-      confirmLogoutBtn?.addEventListener('click', async () => {
+      // Sign out
+      const logout = document.getElementById('modal-admin-logout') as HTMLDialogElement;
+      document.querySelectorAll('[data-action="open-admin-logout-modal"]').forEach((b) => b.addEventListener('click', () => { drawer(false); logout.showModal(); }));
+      logout.querySelectorAll('[data-close-modal]').forEach((b) => b.addEventListener('click', () => logout.close()));
+      document.getElementById('btn-admin-logout-confirm')?.addEventListener('click', async () => {
         try {
           await fetch('/api/admin/auth/logout', { method: 'POST' });
-          if ((window as any).Clerk) {
-            await (window as any).Clerk.signOut();
-          }
-          window.location.href = '/admin/login';
-        } catch {
-          window.location.href = '/admin/login';
-        }
+          if ((window as any).Clerk) await (window as any).Clerk.signOut();
+        } finally { location.href = '/admin/login'; }
       });
 
-      // Global Toast Notification System for Admin Panel
+      // Toasts used by every admin page. Text only, never parsed as HTML.
       (window as any).showAdminToast = (message: string, type: 'success' | 'error' | 'info' = 'success') => {
         const hub = document.getElementById('admin-toast-hub');
         if (!hub) return;
         const toast = document.createElement('div');
         toast.className = `toast-item toast-${type}`;
-        toast.innerHTML = `
-          <div class="toast-content">
-            <span class="toast-icon">
-              ${type === 'success' ? '✓' : type === 'error' ? '✕' : 'ℹ'}
-            </span>
-            <span>${message}</span>
-          </div>
-          <button type="button" class="toast-close" aria-label="Close">×</button>
-        `;
-        toast.querySelector('.toast-close')?.addEventListener('click', () => toast.remove());
-        hub.appendChild(toast);
-        setTimeout(() => {
-          toast.classList.add('is-leaving');
-          setTimeout(() => toast.remove(), 300);
-        }, 4000);
+        const content = document.createElement('div'); content.className = 'toast-content';
+        const icon = document.createElement('span'); icon.className = 'toast-icon'; icon.textContent = type === 'success' ? '✓' : type === 'error' ? '✕' : 'i';
+        const text = document.createElement('span'); text.textContent = String(message);
+        content.append(icon, text);
+        const close = document.createElement('button'); close.type = 'button'; close.className = 'toast-close'; close.setAttribute('aria-label', 'Close'); close.textContent = '×';
+        close.addEventListener('click', () => toast.remove());
+        toast.append(content, close); hub.append(toast);
+        setTimeout(() => { toast.classList.add('is-leaving'); setTimeout(() => toast.remove(), 300); }, 4000);
       };
 
-      // Real-Time Database Synchronization Heartbeat & Cross-tab Sync
-      let lastKnownHash = '';
-      let isCheckingSync = false;
-
-      async function checkSync(manualTrigger = false) {
-        if (isCheckingSync) return;
-        isCheckingSync = true;
-        const pillDot = document.getElementById('realtime-dot');
-        const pillLabel = document.getElementById('realtime-label');
-
+      // Live data: poll a cheap version hash and tell the page when anything changed
+      const dot = document.querySelector<HTMLElement>('[data-sync-dot]');
+      const label = document.querySelector<HTMLElement>('[data-sync-label]');
+      let lastHash = ''; let checking = false; let lastOk = 0;
+      const state = (s: 'ok' | 'busy' | 'warn' | 'off', text: string) => { if (dot) dot.dataset.state = s; if (label) label.textContent = text; };
+      async function checkSync(manual = false) {
+        if (checking) return; checking = true;
+        if (manual) state('busy', 'Syncing…');
         try {
-          if (manualTrigger && pillDot) {
-            pillDot.style.background = '#38bdf8';
-            if (pillLabel) pillLabel.textContent = 'SYNCING...';
+          const res = await fetch('/api/admin/sync', { cache: 'no-store' });
+          if (!res.ok) { state('warn', 'Retrying'); return; }
+          const data = await res.json();
+          const changed = lastHash && data.versionHash && lastHash !== data.versionHash;
+          lastHash = data.versionHash;
+          if (changed || manual) {
+            window.dispatchEvent(new CustomEvent('asc:db-sync', { detail: { ...data, manual } }));
+            if (manual) (window as any).showAdminToast?.('Data refreshed', 'success');
           }
-
-          const res = await fetch('/api/admin/sync', {
-            headers: { 'Cache-Control': 'no-cache' },
-            cache: 'no-store',
-          });
-
-          if (res.ok) {
-            const data = await res.json();
-            const hasChanged = lastKnownHash && data.versionHash && lastKnownHash !== data.versionHash;
-            lastKnownHash = data.versionHash;
-
-            if (hasChanged || manualTrigger) {
-              window.dispatchEvent(new CustomEvent('asc:db-sync', { detail: { ...data, manual: manualTrigger } }));
-              if (manualTrigger) {
-                (window as any).showAdminToast?.('Live data synchronized', 'success');
-              }
-            }
-
-            if (pillDot) pillDot.style.background = '#10b981';
-            if (pillLabel) pillLabel.textContent = 'LIVE SYNC';
-          } else {
-            if (pillDot) pillDot.style.background = '#f59e0b';
-            if (pillLabel) pillLabel.textContent = 'RETRYING';
-          }
-        } catch (e) {
-          if (pillDot) pillDot.style.background = '#ef4444';
-          if (pillLabel) pillLabel.textContent = 'OFFLINE';
-        } finally {
-          isCheckingSync = false;
-        }
+          lastOk = Date.now(); state('ok', 'Synced');
+        } catch { state('off', 'Offline'); } finally { checking = false; }
       }
-
-      // Manual sync button click on topbar pill
-      const realtimePill = document.getElementById('realtime-pill');
-      realtimePill?.addEventListener('click', () => {
-        checkSync(true);
-      });
-
-      // Poll sync every 5 seconds as a background heartbeat
+      document.querySelector('[data-sync]')?.addEventListener('click', () => checkSync(true));
       setInterval(() => { if (document.visibilityState === 'visible') checkSync(false); }, 10000);
+      setInterval(() => { if (lastOk && label && dot?.dataset.state === 'ok') { const s = Math.round((Date.now() - lastOk) / 1000); label.textContent = s < 15 ? 'Synced' : `Synced ${s < 60 ? s + 's' : Math.round(s / 60) + 'm'} ago`; } }, 5000);
       checkSync(false);
-
-      // Listen to cross-tab broadcasts
       try {
-        const bcAdmin = new BroadcastChannel('asc_admin_sync');
-        bcAdmin.onmessage = () => {
-          checkSync(false);
-        };
-        const bcCust = new BroadcastChannel('asc_customer_sync');
-        bcCust.onmessage = () => {
-          checkSync(false);
-        };
-      } catch (e) {}
-
-      // Cross-tab storage event
-      window.addEventListener('storage', (e) => {
-        if (e.key === 'asc_admin_sync_tick' || e.key === 'asc_customer_sync_tick') {
-          checkSync(false);
-        }
-      });
-
-      // Instant sync on focus / tab activation
-      window.addEventListener('focus', () => checkSync(false));
-      document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') {
-          checkSync(false);
-        }
-      });
-      window.addEventListener('pageshow', () => checkSync(false));
+        new BroadcastChannel('asc_admin_sync').onmessage = () => checkSync(false);
+        new BroadcastChannel('asc_customer_sync').onmessage = () => checkSync(false);
+      } catch {}
+      addEventListener('storage', (e) => { if (e.key === 'asc_admin_sync_tick' || e.key === 'asc_customer_sync_tick') checkSync(false); });
+      addEventListener('focus', () => checkSync(false));
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkSync(false); });
     </script>
     <script>
-      // Phones render .data-table rows as cards (see admin.css). Each cell needs its
-      // column name as a label, so copy the header text onto every cell.
+      // Phones render .data-table rows as cards (see admin.css). Each cell needs its column name as a label.
       const WIDE = /(customer|client|user|scope|inquiry|description|title|delta)/i;
       function labelTables(root: ParentNode = document) {
         root.querySelectorAll<HTMLTableElement>('table.data-table').forEach((table) => {

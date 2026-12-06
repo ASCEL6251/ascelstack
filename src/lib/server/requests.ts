@@ -1,6 +1,7 @@
 import { z } from 'zod';
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
-import { db, businesses, quotations, serviceRequests, services, servicePricing, quotationHistory } from '../../db';
+import { and, desc, eq, inArray, or, sql } from 'drizzle-orm';
+import { db, businesses, quotations, serviceRequests, services, servicePricing, quotationHistory, agreements, activityLogs } from '../../db';
+import { CLIENT_VISIBLE_STATUSES } from '../agreement-load';
 import { dbRowToPricing, GST_RATE, quote, type BizSize } from '../pricing';
 import type { AuthenticatedContext } from '../auth';
 import { logActivity } from '../auth';
@@ -149,4 +150,50 @@ export async function cancelCustomerRequest(userId: string, id: string) {
   await db.insert(quotationHistory).values({ quotationId: id, userId, adminEmail: 'customer', fieldChanged: 'quotation_status',
     previousValue: row.quotationStatus, newValue: 'Cancelled', description: 'Cancelled by the customer' });
   return 'ok';
+}
+
+/** Quotation states in which the customer is asked to approve or decline. */
+export const AWAITING_CUSTOMER = ['Quotation Sent', 'Awaiting Customer Approval'];
+
+/**
+ * The customer's answer to a quotation the team has sent. Only their own quotation, only while it is waiting on them,
+ * and only once a final amount exists. Records the decision in the history the admin panel shows.
+ */
+export async function respondToQuotation(auth: AuthenticatedContext, id: string, decision: 'approve' | 'decline', note?: string) {
+  const userId = auth.user.id;
+  const [row] = await db.select().from(quotations).where(and(eq(quotations.id, id), eq(quotations.userId, userId))).limit(1);
+  if (!row) return 'not_found' as const;
+  if (!AWAITING_CUSTOMER.includes(row.quotationStatus) || !(Number(row.finalQuotationAmount) > 0)) return 'locked' as const;
+  const next = decision === 'approve' ? 'Approved' : 'Rejected';
+  const now = new Date();
+  const updated = await db.update(quotations).set({ quotationStatus: next, updatedAt: now })
+    .where(and(eq(quotations.id, id), inArray(quotations.quotationStatus, AWAITING_CUSTOMER))).returning({ id: quotations.id });
+  if (!updated.length) return 'locked' as const; // answered in another tab a moment ago
+  await db.update(serviceRequests).set({ status: decision === 'approve' ? 'approved' : 'rejected', updatedAt: now }).where(eq(serviceRequests.quotationId, id));
+  const said = note ? ` Note: ${note}` : '';
+  await db.insert(quotationHistory).values({ quotationId: id, userId, adminEmail: 'customer', fieldChanged: 'quotation_status',
+    previousValue: row.quotationStatus, newValue: next, description: `${decision === 'approve' ? 'Approved' : 'Declined'} by the customer.${said}`.slice(0, 2000) });
+  await logActivity({ userId, businessId: row.businessId, activityType: decision === 'approve' ? 'quotation_approved' : 'quotation_declined',
+    description: `${decision === 'approve' ? 'Approved' : 'Declined'} quotation ${row.quotationNumber}`, metadata: { quotationNumber: row.quotationNumber } });
+  return next;
+}
+
+/** Agreements the team has sent to this customer (never drafts), newest first. */
+export async function listCustomerAgreements(auth: AuthenticatedContext) {
+  return db.select({
+    id: agreements.id, number: agreements.agreementNumber, token: agreements.secureToken, title: agreements.title,
+    project: agreements.projectName, status: agreements.status, currency: agreements.currency, total: agreements.totalAmount,
+    quotationId: agreements.quotationId, clientSignedAt: agreements.clientSignedAt, signedAt: agreements.signedAt,
+    createdAt: agreements.createdAt, updatedAt: agreements.updatedAt,
+  }).from(agreements).where(and(
+    inArray(agreements.status, CLIENT_VISIBLE_STATUSES),
+    or(eq(agreements.userId, auth.user.id), sql`lower(${agreements.clientEmail}) = lower(${auth.user.email})`,
+      auth.business ? eq(agreements.businessId, auth.business.id) : undefined),
+  )).orderBy(desc(agreements.createdAt)).limit(50);
+}
+
+/** The customer's own recent activity, for the dashboard timeline. */
+export async function listCustomerActivity(userId: string, limit = 8) {
+  return db.select({ type: activityLogs.activityType, text: activityLogs.description, at: activityLogs.createdAt })
+    .from(activityLogs).where(eq(activityLogs.userId, userId)).orderBy(desc(activityLogs.createdAt)).limit(limit);
 }

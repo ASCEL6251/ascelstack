@@ -1,30 +1,20 @@
 import type { APIRoute } from 'astro';
-import { eq, and, or, sql } from 'drizzle-orm';
+import { eq, and } from 'drizzle-orm';
 import { db, agreements, agreementSignatures, agreementAuditLogs } from '../../../db';
 import { agreementSignSchema } from '../../../lib/validations';
 import { getAuthenticatedUser } from '../../../lib/auth';
+import { isClientVisible } from '../../../lib/agreement-load';
+import { sameOrigin } from '../../../lib/server/http';
 
 export const prerender = false;
 
+/** Only the secret link token opens an agreement; reference numbers and ids are guessable, so they never do. */
 async function resolveAgreement(rawToken: string) {
-  if (!rawToken) return null;
-  const clean = rawToken.trim();
-  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(clean);
-  const conditions = [
-    eq(agreements.secureToken, clean),
-    sql`lower(${agreements.agreementNumber}) = lower(${clean})`,
-  ];
-  if (isUuid) {
-    conditions.push(eq(agreements.id, clean));
-  }
-
-  const [agreement] = await db
-    .select()
-    .from(agreements)
-    .where(or(...conditions))
-    .limit(1);
-
-  return agreement || null;
+  const clean = (rawToken || '').trim();
+  if (!/^[A-Za-z0-9_-]{16,255}$/.test(clean)) return null;
+  const [agreement] = await db.select().from(agreements).where(eq(agreements.secureToken, clean)).limit(1);
+  if (!agreement || !isClientVisible(agreement.status)) return null;
+  return agreement;
 }
 
 export const GET: APIRoute = async (context) => {
@@ -94,7 +84,7 @@ export const GET: APIRoute = async (context) => {
     );
   } catch (error: any) {
     console.error('API agreement token GET error:', error);
-    return new Response(JSON.stringify({ error: error.message || 'Internal Server Error' }), {
+    return new Response(JSON.stringify({ error: 'Something went wrong. Please try again.' }), {
       status: 500,
       headers: { 'Content-Type': 'application/json' },
     });
@@ -102,6 +92,7 @@ export const GET: APIRoute = async (context) => {
 };
 
 export const POST: APIRoute = async (context) => {
+  if (!sameOrigin(context.request)) return new Response(JSON.stringify({ error: 'origin_denied' }), { status: 403, headers: { 'Content-Type': 'application/json' } });
   try {
     const { token } = context.params;
     if (!token) {
@@ -120,7 +111,7 @@ export const POST: APIRoute = async (context) => {
       });
     }
 
-    // Try linking authenticated Clerk customer if user ID not yet linked
+    // Link the signed-in customer if the agreement isn't linked to an account yet
     try {
       const authData = await getAuthenticatedUser(context);
       if (authData?.user && !agreement.userId) {
@@ -239,7 +230,7 @@ export const POST: APIRoute = async (context) => {
     );
   } catch (error: any) {
     console.error('API agreement token sign POST error:', error);
-    return new Response(JSON.stringify({ error: error.message || 'Internal Server Error' }), {
+    return new Response(JSON.stringify({ error: 'Something went wrong. Please try again.' }), {
       status: 500,
       headers: { 'Content-Type': 'application/json' },
     });

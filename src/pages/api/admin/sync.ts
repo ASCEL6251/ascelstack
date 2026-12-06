@@ -1,7 +1,7 @@
 import type { APIRoute } from 'astro';
-import { db, quotations, users, quotationHistory, adminActivityLogs } from '../../../db';
+import { db } from '../../../db';
 import { getAdminSession } from '../../../lib/admin-auth';
-import { sql, desc } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 
 export const prerender = false;
 
@@ -17,20 +17,20 @@ export const GET: APIRoute = async (context) => {
 
     const acceptsSSE = context.request.headers.get('accept')?.includes('text/event-stream');
 
-    // 1. Get latest database timestamps
-    const [latestState] = await db.select({
-      maxQuotationUpdate: sql<string | null>`max(${quotations.updatedAt})`,
-      maxUserCreation: sql<string | null>`max(${users.createdAt})`,
-      maxHistoryCreation: sql<string | null>`max(${quotationHistory.createdAt})`,
-      maxAdminLog: sql<string | null>`max(${adminActivityLogs.createdAt})`,
-      quotationCount: sql<number>`count(*)::int`,
-    }).from(quotations);
-
-    const [{ userCount }] = await db
-      .select({ userCount: sql<number>`count(*)::int` })
-      .from(users);
-
-    const versionHash = `${latestState.maxQuotationUpdate || ''}_${latestState.maxUserCreation || ''}_${latestState.maxHistoryCreation || ''}_${latestState.quotationCount}_${userCount}`;
+    // 1. Latest change across everything the admin panel shows: requests, customers, enquiries and agreements.
+    const result: any = await db.execute(sql`select
+      (select max(updated_at) from web.quotations)::text as q,
+      (select count(*) from web.quotations)::int as qn,
+      (select max(created_at) from web.users)::text as u,
+      (select count(*) from web.users)::int as un,
+      (select max(created_at) from web.quotation_history)::text as h,
+      (select max(greatest(created_at, updated_at)) from web.inquiries)::text as i,
+      (select count(*) from web.inquiries)::int as inq,
+      (select max(updated_at) from web.agreements)::text as a`);
+    const row = (Array.isArray(result) ? result : result?.rows ?? [])[0] ?? {};
+    const latestState = { maxQuotationUpdate: row.q ?? null, maxUserCreation: row.u ?? null, maxHistoryCreation: row.h ?? null, quotationCount: Number(row.qn ?? 0) };
+    const userCount = Number(row.un ?? 0);
+    const versionHash = [row.q, row.qn, row.u, row.un, row.h, row.i, row.inq, row.a].map((v) => v ?? '').join('_');
 
     // If client asks for Server-Sent Events (SSE) stream
     if (acceptsSSE) {

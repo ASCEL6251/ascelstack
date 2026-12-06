@@ -1,7 +1,9 @@
 import type { APIRoute } from 'astro';
-import { eq, or, desc, sql } from 'drizzle-orm';
+import { eq, or, and, desc, sql, inArray } from 'drizzle-orm';
 import { db, agreements, agreementAuditLogs } from '../../../db';
 import { getAuthenticatedUser } from '../../../lib/auth';
+import { CLIENT_VISIBLE_STATUSES } from '../../../lib/agreement-load';
+import { sameOrigin } from '../../../lib/server/http';
 
 export const prerender = false;
 
@@ -36,13 +38,14 @@ export const GET: APIRoute = async (context) => {
         createdAt: agreements.createdAt,
       })
       .from(agreements)
-      .where(
+      .where(and(
+        inArray(agreements.status, CLIENT_VISIBLE_STATUSES),
         or(
           eq(agreements.userId, user.id),
           sql`lower(${agreements.clientEmail}) = lower(${user.email})`,
           business ? eq(agreements.businessId, business.id) : undefined
-        )
-      )
+        ),
+      ))
       .orderBy(desc(agreements.createdAt));
 
     return new Response(
@@ -63,6 +66,7 @@ export const GET: APIRoute = async (context) => {
  * Link an agreement to the authenticated customer using its unique Agreement Code or Token
  */
 export const POST: APIRoute = async (context) => {
+  if (!sameOrigin(context.request)) return new Response(JSON.stringify({ error: 'origin_denied' }), { status: 403, headers: { 'Content-Type': 'application/json' } });
   try {
     const authData = await getAuthenticatedUser(context);
     if (!authData) {
@@ -88,33 +92,27 @@ export const POST: APIRoute = async (context) => {
       rawCode = parts[parts.length - 1].replace(/\/print.*$/, '').replace(/\/$/, '');
     }
 
+    // Only the secret link token links an agreement; reference numbers are guessable.
     const cleanCode = rawCode.trim();
-    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(cleanCode);
-
-    const conditions = [
-      eq(agreements.secureToken, cleanCode),
-      sql`lower(${agreements.agreementNumber}) = lower(${cleanCode})`,
-    ];
-    if (isUuid) {
-      conditions.push(eq(agreements.id, cleanCode));
-    }
-
-    const [agreement] = await db
-      .select()
-      .from(agreements)
-      .where(or(...conditions))
-      .limit(1);
+    const [agreement] = /^[A-Za-z0-9_-]{16,255}$/.test(cleanCode)
+      ? await db.select().from(agreements)
+          .where(and(eq(agreements.secureToken, cleanCode), inArray(agreements.status, CLIENT_VISIBLE_STATUSES))).limit(1)
+      : [];
 
     if (!agreement) {
       return new Response(
         JSON.stringify({
-          error: `No agreement found matching code "${cleanCode}". Please verify the code from your email or contact support.`,
+          error: 'We could not find that agreement. Open the link from your email, or contact us.',
         }),
         { status: 404, headers: { 'Content-Type': 'application/json' } }
       );
     }
 
-    // Link agreement to authenticated Clerk customer and their business
+    if (agreement.userId && agreement.userId !== authData.user.id) {
+      return new Response(JSON.stringify({ error: 'This agreement belongs to another account.' }), { status: 403, headers: { 'Content-Type': 'application/json' } });
+    }
+
+    // Link the agreement to this customer and their business
     const updatePayload: any = {
       userId: authData.user.id,
       updatedAt: new Date(),
@@ -154,7 +152,7 @@ export const POST: APIRoute = async (context) => {
     );
   } catch (error: any) {
     console.error('API customer link agreement error:', error);
-    return new Response(JSON.stringify({ error: error.message || 'Failed to link agreement' }), {
+    return new Response(JSON.stringify({ error: 'We could not link that agreement. Please try again.' }), {
       status: 500,
       headers: { 'Content-Type': 'application/json' },
     });

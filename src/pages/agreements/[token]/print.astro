@@ -4,11 +4,14 @@ export const prerender = false;
 
 import AgreementDocument from '../../../components/agreement/AgreementDocument.astro';
 import { loadAgreementByToken } from '../../../lib/agreement-load';
+import { getAdminSession } from '../../../lib/admin-auth';
 
 const { token } = Astro.params;
 if (!token) return Astro.redirect('/agreements');
 
-const data = await loadAgreementByToken(token);
+// Drafts are only previewable by the team; clients see an agreement once it has been sent.
+const isTeam = Boolean(await getAdminSession(Astro));
+const data = await loadAgreementByToken(token, { allowDraft: isTeam });
 if (!data) return Astro.redirect('/404');
 
 const { agreement: a, clientSig, providerSig } = data;
