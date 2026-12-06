@@ -489,11 +489,10 @@ const PAYMENT_STATUS_OPTIONS = [
       }
     }
 
-    function escapeHtml(str: string) {
-      if (!str) return '';
-      const div = document.createElement('div');
-      div.textContent = str;
-      return div.innerHTML;
+    /** Escapes text for HTML content and quoted attributes (quotes included). */
+    function escapeHtml(str: unknown) {
+      if (str === null || str === undefined) return '';
+      return String(str).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
     }
 
     // Delegated delete listener

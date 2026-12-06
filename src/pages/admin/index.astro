@@ -20,8 +20,8 @@ const firstName = (session.name || session.email).split(/[\s@]/)[0];
 
 <AdminLayout title="Overview" activeNav="overview" breadcrumbs={[{ label: 'Overview' }]} session={session}>
   <div class="ov" data-ov>
-    <header class="ov-head">
-      <div>
+    <header class="ov-hero">
+      <div class="ov-hero-copy">
         <p class="ov-eyebrow" data-ov-today></p>
         <h1 class="ov-title"><span data-ov-greet>Hello</span>, <em>{firstName}</em></h1>
         <p class="ov-sub">Here’s what needs you today across requests, enquiries and customers.</p>
@@ -283,30 +283,32 @@ const firstName = (session.name || session.email).split(/[\s@]/)[0];
 <style is:global>
   /* Global on purpose: the overview is drawn in the browser, where scoped styles don't reach. Namespaced under .ov. */
   .ov { display: grid; gap: 1.25rem; max-width: 1400px; margin: 0 auto; }
-  .ov-head { display: flex; justify-content: space-between; align-items: end; gap: 1rem; flex-wrap: wrap; }
-  .ov-eyebrow { margin: 0; font: 500 0.72rem var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
-  .ov-title { margin: 0.3rem 0 0.25rem; font: 400 clamp(1.8rem, 1.3rem + 1.6vw, 2.5rem)/1.1 var(--font-display); color: var(--ink); }
-  .ov-title em { color: var(--accent); }
-  .ov-sub { margin: 0; color: var(--text-muted); font-size: 0.95rem; }
+  .ov-hero { position: relative; overflow: hidden; display: flex; justify-content: space-between; align-items: end; gap: 1.25rem; flex-wrap: wrap;
+    padding: clamp(1.4rem, 3vw, 2.2rem); border-radius: 22px; color: #fff;
+    background: radial-gradient(70% 140% at 100% 0%, rgba(148, 188, 227, 0.35), transparent 60%), radial-gradient(50% 120% at 0% 100%, rgba(89, 128, 166, 0.35), transparent 60%), linear-gradient(135deg, #16263a 0%, #0f1a27 100%);
+    box-shadow: 0 24px 48px -30px rgba(15, 26, 39, 0.8); }
+  .ov-hero::after { content: ''; position: absolute; inset: 0; pointer-events: none; background-image: linear-gradient(rgba(255,255,255,0.04) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.04) 1px, transparent 1px); background-size: 28px 28px; mask-image: linear-gradient(90deg, transparent, #000 60%); }
+  .ov-hero > * { position: relative; z-index: 1; }
+  .ov-eyebrow { margin: 0; font: 500 0.72rem var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: #94bce3; }
+  .ov-title { margin: 0.35rem 0 0.3rem; font: 400 clamp(1.9rem, 1.3rem + 1.8vw, 2.7rem)/1.08 var(--font-display); color: #fff; }
+  .ov-title em { color: #94bce3; }
+  .ov-sub { margin: 0; color: #b5c3d1; font-size: 0.95rem; }
   .ov-head-actions { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; }
-  .ov-live { display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.4rem 0.75rem; border-radius: 999px; background: #e9f5ee; color: #23683b; font: 600 0.75rem var(--font-body); }
-  .ov-live i { width: 7px; height: 7px; border-radius: 50%; background: #2f9a58; box-shadow: 0 0 0 0 rgba(47, 154, 88, 0.5); animation: ov-pulse 2s infinite; }
-  .ov-live.is-stale { background: #fbf1dc; color: #8a5a00; } .ov-live.is-stale i { background: #c58b16; animation: none; }
-  @keyframes ov-pulse { 70% { box-shadow: 0 0 0 7px rgba(47, 154, 88, 0); } 100% { box-shadow: 0 0 0 0 rgba(47, 154, 88, 0); } }
-  .ov-btn { display: inline-flex; align-items: center; min-height: 40px; padding: 0 1rem; border-radius: 999px; background: var(--ink); color: #fff; font: 600 0.86rem var(--font-body); text-decoration: none; border: 1px solid var(--ink); }
-  .ov-btn:hover { background: var(--accent); border-color: var(--accent); }
-  .ov-btn-ghost { background: #fff; color: var(--ink); border-color: var(--line); }
-  .ov-btn-ghost:hover { background: #fff; color: var(--accent); border-color: var(--accent); }
+  .ov-live { display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.4rem 0.75rem; border-radius: 999px; background: rgba(47, 154, 88, 0.16); color: #9be3b5; font: 600 0.75rem var(--font-body); border: 1px solid rgba(155, 227, 181, 0.2); }
+  .ov-live i { width: 7px; height: 7px; border-radius: 50%; background: #4cc47a; box-shadow: 0 0 0 0 rgba(76, 196, 122, 0.5); animation: ov-pulse 2s infinite; }
+  .ov-live.is-stale { background: rgba(217, 160, 51, 0.16); color: #f2cf8a; } .ov-live.is-stale i { background: #d9a033; animation: none; }
+  @keyframes ov-pulse { 70% { box-shadow: 0 0 0 7px rgba(76, 196, 122, 0); } 100% { box-shadow: 0 0 0 0 rgba(76, 196, 122, 0); } }
+  .ov-btn { display: inline-flex; align-items: center; min-height: 40px; padding: 0 1.05rem; border-radius: 999px; background: #fff; color: var(--ink); font: 600 0.86rem var(--font-body); text-decoration: none; border: 1px solid #fff; transition: background 0.18s, color 0.18s; }
+  .ov-btn:hover { background: #dbe8f5; border-color: #dbe8f5; }
+  .ov-btn-ghost { background: rgba(255, 255, 255, 0.06); color: #fff; border-color: rgba(255, 255, 255, 0.22); }
+  .ov-btn-ghost:hover { background: rgba(255, 255, 255, 0.14); border-color: rgba(255, 255, 255, 0.35); }
   .ov-error { margin: 0; padding: 0.8rem 1rem; border-radius: 12px; background: #fbeceb; color: #8a2b24; }
 
   .ov-kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1rem; }
-  .ov-kpi { position: relative; display: grid; gap: 0.3rem; align-content: start; padding: 1.1rem 1.15rem; border-radius: 18px; background: #fff; border: 1px solid var(--line); text-decoration: none; color: inherit; transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s; }
+  .ov-kpi { position: relative; display: grid; gap: 0.3rem; align-content: start; padding: 1.15rem 1.2rem; border-radius: 18px; background: #fff; border: 1px solid #e4e8ee; box-shadow: 0 1px 2px rgba(16,24,40,0.04), 0 8px 24px -16px rgba(16,24,40,0.18); text-decoration: none; color: inherit; transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s; }
   .ov-kpi:hover { border-color: rgba(89, 128, 166, 0.5); transform: translateY(-1px); box-shadow: 0 14px 30px -24px rgba(29, 45, 61, 0.55); }
-  .ov-kpi:first-child { background: linear-gradient(150deg, var(--ink), var(--ink-deep)); border-color: transparent; color: #fff; }
   .ov-kpi-label { display: flex; align-items: center; gap: 0.45rem; font: 600 0.8rem var(--font-body); color: var(--text-muted); }
-  .ov-kpi:first-child .ov-kpi-label, .ov-kpi:first-child small { color: var(--text-on-ink-muted); }
   .ov-kpi b { font: 400 2.2rem/1.05 var(--font-display); color: var(--ink); }
-  .ov-kpi:first-child b { color: #fff; }
   .ov-kpi small { color: var(--text-muted); font-size: 0.78rem; }
   .ov-dot { width: 8px; height: 8px; border-radius: 50%; background: #e0742b; box-shadow: 0 0 0 3px rgba(224, 116, 43, 0.2); }
   .ov-delta { font-size: 0.74rem; font-weight: 600; } .ov-delta.up { color: #23683b; } .ov-delta.down { color: #8a2b24; }
@@ -314,7 +316,8 @@ const firstName = (session.name || session.email).split(/[\s@]/)[0];
   .ov-grid { display: grid; gap: 1.25rem; }
   .ov-grid-chart { grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); }
   .ov-grid-half { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .ov-card { display: grid; gap: 1rem; align-content: start; padding: clamp(1rem, 2vw, 1.4rem); border-radius: 20px; background: #fff; border: 1px solid var(--line); min-width: 0; }
+  .ov-card { display: grid; gap: 1rem; align-content: start; padding: clamp(1rem, 2vw, 1.4rem); border-radius: 20px; background: #fff; border: 1px solid #e4e8ee; min-width: 0; box-shadow: 0 1px 2px rgba(16,24,40,0.04), 0 8px 24px -16px rgba(16,24,40,0.18); }
+  .ov-kpi.is-hot { border-color: rgba(224, 116, 43, 0.35); background: linear-gradient(180deg, #fff8f2, #fff 60%); }
   .ov-card h2 { margin: 0; font: 400 1.3rem/1.2 var(--font-display); color: var(--ink); }
   .ov-card-head { display: flex; justify-content: space-between; align-items: start; gap: 1rem; flex-wrap: wrap; }
   .ov-muted { margin: 0.2rem 0 0; color: var(--text-muted); font-size: 0.84rem; }
@@ -403,7 +406,6 @@ const firstName = (session.name || session.email).split(/[\s@]/)[0];
   @media (max-width: 720px) {
     .ov-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem; }
     .ov-kpi { padding: 0.9rem; } .ov-kpi b { font-size: 1.7rem; }
-    .ov-kpi:first-child { grid-column: 1 / -1; }
     .ov-head-actions { width: 100%; } .ov-head-actions .ov-btn { flex: 1; justify-content: center; }
     .ov-table thead { display: none; }
     .ov-table, .ov-table tbody, .ov-table tr, .ov-table td { display: block; width: 100%; }

@@ -1,0 +1,179 @@
+/* Admin theme: a refined layer over admin.css, applied to every admin page.
+   Loaded after admin.css, so these rules win without touching each page. */
+
+.admin-body {
+  --adm-bg: #f3f5f8;
+  --adm-card: #ffffff;
+  --adm-line: #e4e8ee;
+  --adm-line-strong: #d5dbe3;
+  --adm-muted: #66727f;
+  --adm-soft: #f7f9fb;
+  --adm-ring: rgba(89, 128, 166, 0.18);
+  --adm-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 8px 24px -16px rgba(16, 24, 40, 0.18);
+  background: var(--adm-bg);
+  background-image: radial-gradient(1200px 420px at 70% -120px, rgba(148, 188, 227, 0.22), transparent 70%);
+  background-attachment: fixed;
+}
+.admin-body .dash-bg-canvas { display: none; }
+
+/* Sidebar ----------------------------------------------------------------------------------- */
+.admin-body .dash-sidebar {
+  background: linear-gradient(180deg, #111c28 0%, #0d1620 100%);
+  border-right: 1px solid rgba(255, 255, 255, 0.05);
+  padding: 1.25rem 0.85rem;
+}
+.admin-body .sidebar-top { padding: 0.25rem 0.5rem 1rem; }
+.admin-body .sidebar-admin-badge {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 14px;
+  padding: 0.8rem 0.9rem;
+}
+.admin-body .admin-badge-tag { color: #8fb3d8; letter-spacing: 0.1em; font-size: 0.64rem; }
+.admin-body .sidebar-nav { gap: 0.15rem; }
+.admin-body .nav-item {
+  border-radius: 10px;
+  color: #a9b6c3;
+  font-size: 0.88rem;
+  min-height: 40px;
+  padding: 0.55rem 0.75rem;
+  border-left: 0;
+  position: relative;
+}
+.admin-body .nav-item svg { opacity: 0.75; transition: opacity 0.2s; }
+.admin-body .nav-item:hover { background: rgba(255, 255, 255, 0.05); color: #ffffff; }
+.admin-body .nav-item:hover svg { opacity: 1; }
+.admin-body .nav-item.is-active {
+  background: linear-gradient(90deg, rgba(148, 188, 227, 0.16), rgba(148, 188, 227, 0.04));
+  color: #ffffff;
+  border-left: 0;
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px rgba(148, 188, 227, 0.14);
+}
+.admin-body .nav-item.is-active svg { opacity: 1; color: #94bce3; }
+.admin-body .nav-item.is-active::before {
+  content: '';
+  position: absolute;
+  left: -0.85rem;
+  top: 22%;
+  bottom: 22%;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: #94bce3;
+}
+.admin-body .sidebar-divider { background: rgba(255, 255, 255, 0.07); margin-block: 0.6rem; }
+.admin-body .nav-item-portal { border: 1px solid rgba(255, 255, 255, 0.08); background: rgba(255, 255, 255, 0.03); }
+.admin-body .portal-badge { background: rgba(148, 188, 227, 0.16); color: #bcd6ef; border-radius: 6px; }
+.admin-body .sidebar-footer { border-top-color: rgba(255, 255, 255, 0.07); }
+
+/* Top bar ----------------------------------------------------------------------------------- */
+.admin-body .dash-topbar {
+  height: 60px;
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: saturate(160%) blur(14px);
+  -webkit-backdrop-filter: saturate(160%) blur(14px);
+  border-bottom: 1px solid var(--adm-line);
+  box-shadow: none;
+}
+.admin-body .bread-root { background: var(--adm-soft); border: 1px solid var(--adm-line); border-radius: 6px; }
+.admin-body .realtime-status-pill { background: #eef8f1; border-color: #cfe9d8; }
+.admin-body .live-label { color: #23683b; }
+.admin-body .admin-topbar-profile { border-radius: 999px; padding: 0.25rem 0.75rem 0.25rem 0.25rem; transition: background 0.2s; }
+.admin-body .admin-topbar-profile:hover { background: var(--adm-soft); }
+
+/* Content ----------------------------------------------------------------------------------- */
+.admin-body .dash-content { max-width: 1480px; margin-inline: auto; padding: clamp(1rem, 2.5vw, 2rem); }
+.admin-body .dash-content h1.display,
+.admin-body .dash-content .welcome-title {
+  font-size: clamp(1.75rem, 1.2rem + 1.4vw, 2.4rem);
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+}
+.admin-body .eyebrow { color: var(--accent); letter-spacing: 0.1em; }
+.admin-body .panel-subtitle, .admin-body .welcome-desc { color: var(--adm-muted); }
+
+.admin-body .card-panel,
+.admin-body .dash-welcome-card {
+  background: var(--adm-card);
+  border: 1px solid var(--adm-line);
+  border-radius: 18px;
+  box-shadow: var(--adm-shadow);
+}
+.admin-body .dash-welcome-card {
+  background: radial-gradient(60% 140% at 100% 0%, rgba(148, 188, 227, 0.22), transparent 60%), var(--adm-card);
+  margin-bottom: 1.5rem;
+}
+.admin-body .panel-header { border-bottom-color: var(--adm-line); }
+.admin-body .stat-box,
+.admin-body .metric-card,
+.admin-body .ws-kpi {
+  background: var(--adm-card);
+  border: 1px solid var(--adm-line);
+  border-radius: 16px;
+  box-shadow: var(--adm-shadow);
+}
+
+/* Tables ------------------------------------------------------------------------------------ */
+.admin-body .data-table th {
+  background: var(--adm-soft);
+  color: #6b7785;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--adm-line);
+}
+.admin-body .data-table td { border-bottom: 1px solid #eef1f5; }
+.admin-body .data-table tbody tr { transition: background 0.15s; }
+.admin-body .data-table tbody tr:hover td,
+.admin-body .table-row-hover:hover td { background: #f6f9fc; }
+.admin-body .requests-table-wrap { border-radius: 14px; border: 1px solid var(--adm-line); overflow: auto; }
+.admin-body .badge-pill { border-radius: 999px; font-weight: 600; }
+
+/* Buttons ----------------------------------------------------------------------------------- */
+.admin-body .btn {
+  border-radius: 999px;
+  font-weight: 600;
+  transition: background 0.18s, color 0.18s, border-color 0.18s, box-shadow 0.18s, transform 0.18s;
+}
+.admin-body .btn:active { transform: translateY(1px); }
+.admin-body .btn-primary { background: var(--ink); border-color: var(--ink); box-shadow: 0 6px 16px -10px rgba(29, 45, 61, 0.8); }
+.admin-body .btn-primary:hover { background: #2b4560; border-color: #2b4560; }
+.admin-body .btn-ghost { background: var(--adm-card); border: 1px solid var(--adm-line-strong); color: var(--ink); }
+.admin-body .btn-ghost:hover { border-color: var(--accent); color: var(--accent); background: var(--adm-card); }
+.admin-body .btn-table-action, .admin-body .btn-page { border-radius: 10px; }
+
+/* Forms ------------------------------------------------------------------------------------- */
+.admin-body .field input,
+.admin-body .field select,
+.admin-body .field textarea,
+.admin-body .admin-input,
+.admin-body .toolbar-search-input,
+.admin-body .toolbar-select {
+  border: 1px solid var(--adm-line-strong);
+  border-radius: 12px;
+  background: #fff;
+  transition: border-color 0.18s, box-shadow 0.18s;
+}
+.admin-body .field input:focus,
+.admin-body .field select:focus,
+.admin-body .field textarea:focus,
+.admin-body .admin-input:focus,
+.admin-body .toolbar-search-input:focus,
+.admin-body .toolbar-select:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px var(--adm-ring);
+}
+.admin-body .field-label { color: var(--ink); font-weight: 600; }
+
+@media (max-width: 1024px) {
+  .admin-body .nav-item.is-active::before { display: none; }
+}
+
+/* Search pills: the box is the field; the input inside stays bare. */
+.admin-body .toolbar-search-box { background: #fff; border: 1px solid var(--adm-line-strong); border-radius: 999px; transition: border-color 0.18s, box-shadow 0.18s; }
+.admin-body .toolbar-search-box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 4px var(--adm-ring); }
+.admin-body .toolbar-search-box .toolbar-search-input,
+.admin-body .toolbar-search-box .toolbar-search-input:focus { border: 0; box-shadow: none; background: transparent; border-radius: 0; }
