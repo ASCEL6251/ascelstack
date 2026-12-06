@@ -13,7 +13,7 @@ if (!session) {
   return Astro.redirect('/admin/login');
 }
 
-// 2. Fetch all services and live pricing records from Neon PostgreSQL
+// 2. Fetch all services and live pricing records from the database
 let allServices: any[] = [];
 let pricingMap: Record<string, Pricing> = { ...staticPricing };
 
@@ -39,7 +39,7 @@ try {
     }
   }
 } catch (err) {
-  console.warn('Neon query in admin/pricing, using static fallback:', err);
+  console.warn('Pricing query failed, using static fallback:', err);
 }
 
 // Ensure all 233 services exist in list
@@ -85,7 +85,7 @@ const disciplines = Array.from(new Set(serviceItems.map((s) => s.discipline))).s
       <div class="header-tags">
         <span class="eyebrow">Database Catalog Controls</span>
         <span class="live-sync-pill">
-          <span class="live-dot"></span> Neon Real-Time Sync
+          <span class="live-dot"></span> Live Sync
         </span>
       </div>
       <h1 class="display h2">Service Pricing & Availability</h1>
@@ -535,7 +535,7 @@ const disciplines = Array.from(new Set(serviceItems.map((s) => s.discipline))).s
         <button type="button" class="btn btn-ghost" id="drawer-cancel-btn">Cancel</button>
         <button type="submit" class="btn btn-primary" id="save-pricing-btn">
           <span class="btn-spinner" id="save-spinner" hidden></span>
-          <span id="save-btn-text">Save Changes to Neon DB</span>
+          <span id="save-btn-text">Save Changes</span>
         </button>
       </div>
     </form>
@@ -1832,7 +1832,7 @@ const disciplines = Array.from(new Set(serviceItems.map((s) => s.discipline))).s
     el.addEventListener('change', updatePreview);
   });
 
-  // Submit Drawer Form to Neon Database
+  // Submit Drawer Form to the database
   pricingForm?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const code = (document.getElementById('form-code') as HTMLInputElement).value;
@@ -1840,7 +1840,7 @@ const disciplines = Array.from(new Set(serviceItems.map((s) => s.discipline))).s
 
     saveBtn.disabled = true;
     saveSpinner.hidden = false;
-    saveBtnText.textContent = 'Saving to Neon DB...';
+    saveBtnText.textContent = 'Saving...';
 
     const status = (document.querySelector('input[name="status"]:checked') as HTMLInputElement).value;
     const type = (document.querySelector('input[name="type"]:checked') as HTMLInputElement).value;
@@ -1938,7 +1938,7 @@ const disciplines = Array.from(new Set(serviceItems.map((s) => s.discipline))).s
 
       updateHeaderCounts();
       closeEditor();
-      showToast(`Saved ${code} pricing to Neon database! Live site updated.`);
+      showToast(`Saved ${code} pricing. Live site and workspace updated.`);
 
       // Broadcast update across tabs
       pricingChannel?.postMessage({
@@ -1952,7 +1952,7 @@ const disciplines = Array.from(new Set(serviceItems.map((s) => s.discipline))).s
     } finally {
       saveBtn.disabled = false;
       saveSpinner.hidden = true;
-      saveBtnText.textContent = 'Save Changes to Neon DB';
+      saveBtnText.textContent = 'Save Changes';
     }
   });
 

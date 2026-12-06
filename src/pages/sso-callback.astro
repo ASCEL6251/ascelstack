@@ -1,0 +1,38 @@
+---
+export const prerender = false;
+import AuthLayout from '../layouts/AuthLayout.astro';
+const param = Astro.url.searchParams.get('redirect');
+const redirect = param && /^\/(?![/\\])[\w\-./?=&%#]*$/.test(param) ? param : '/dashboard';
+Astro.response.headers.set('Cache-Control', 'no-store');
+---
+<AuthLayout title="Signing you in · Ascelstack" eyebrow="Secure sign-in" headline="Almost" emphasis="there."
+  lead="We’re confirming your account. This only takes a moment.">
+  <div class="cb" data-callback data-redirect={redirect}>
+    <span class="cb-spin" aria-hidden="true"></span>
+    <p data-msg>Completing sign-in…</p>
+    <a href="/login" data-retry hidden>Back to sign in</a>
+  </div>
+</AuthLayout>
+<script>
+  import { $clerkStore, $isLoadedStore } from '@clerk/astro/client';
+  const box = document.querySelector<HTMLElement>('[data-callback]')!;
+  const redirect = box.dataset.redirect || '/dashboard';
+  const go = async (clerk: any) => {
+    try {
+      await clerk.handleRedirectCallback({ signInForceRedirectUrl: redirect, signUpForceRedirectUrl: redirect, continueSignUpUrl: '/sign-up' });
+    } catch {
+      box.querySelector('[data-msg]')!.textContent = 'We couldn’t complete sign-in. Please try again.';
+      box.querySelector<HTMLElement>('[data-retry]')!.hidden = false;
+      box.querySelector<HTMLElement>('.cb-spin')!.hidden = true;
+    }
+  };
+  if ($isLoadedStore.get()) go($clerkStore.get());
+  else { const stop = $isLoadedStore.subscribe((v) => { if (v) { stop(); go($clerkStore.get()); } }); }
+</script>
+<style>
+  .cb { display: grid; justify-items: center; gap: 1rem; color: var(--text-muted); text-align: center; }
+  .cb-spin { width: 28px; height: 28px; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--accent); animation: cb 0.8s linear infinite; }
+  .cb-spin[hidden] { display: none; }
+  .cb a { color: var(--accent); font-weight: 600; }
+  @keyframes cb { to { transform: rotate(360deg); } }
+</style>

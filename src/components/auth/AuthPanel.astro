@@ -1,0 +1,343 @@
+---
+/**
+ * Ascelstack sign-in and sign-up, built on the account provider's headless API (no third-party widgets or branding).
+ * Supports Google, email + password, one-time email codes, email verification, password reset and new-device checks.
+ */
+interface Props {
+  mode: 'sign-in' | 'sign-up';
+  redirect: string;
+  variant?: 'customer' | 'admin';
+  heading: string;
+  subheading: string;
+}
+const { mode, redirect, variant = 'customer', heading, subheading } = Astro.props;
+const q = redirect && redirect !== '/dashboard' ? `?redirect=${encodeURIComponent(redirect)}` : '';
+---
+
+<section class="ap" data-auth-panel data-mode={mode} data-redirect={redirect} data-variant={variant} aria-live="polite">
+  <header class="ap-head">
+    <h2 data-ap-title>{heading}</h2>
+    <p data-ap-sub>{subheading}</p>
+  </header>
+
+  <div class="ap-loading" data-view="loading"><span class="ap-spin" aria-hidden="true"></span><span>Preparing secure sign-in…</span></div>
+
+  <!-- Sign in -->
+  <form class="ap-view" data-view="sign-in" hidden novalidate>
+    <button type="button" class="ap-google" data-google><span class="g" aria-hidden="true"></span>Continue with Google</button>
+    <div class="ap-or"><span>or use your email</span></div>
+    <label class="ap-field"><span>Email address</span><input name="email" type="email" autocomplete="username" inputmode="email" required maxlength="254" /></label>
+    <label class="ap-field"><span>Password <button type="button" class="ap-link" data-to="forgot">Forgot password?</button></span>
+      <span class="ap-pw"><input name="password" type="password" autocomplete="current-password" required maxlength="128" /><button type="button" class="ap-eye" data-eye aria-label="Show password">Show</button></span></label>
+    <button type="submit" class="ap-primary">Sign in</button>
+    <button type="button" class="ap-secondary" data-code-signin>Email me a one-time code instead</button>
+    {variant === 'customer' && <p class="ap-switch">New to Ascelstack? <a href={`/sign-up${q}`}>Create an account</a></p>}
+  </form>
+
+  <!-- Sign up -->
+  <form class="ap-view" data-view="sign-up" hidden novalidate>
+    <button type="button" class="ap-google" data-google><span class="g" aria-hidden="true"></span>Sign up with Google</button>
+    <div class="ap-or"><span>or with your email</span></div>
+    <div class="ap-row">
+      <label class="ap-field"><span>First name</span><input name="firstName" autocomplete="given-name" required maxlength="60" /></label>
+      <label class="ap-field"><span>Last name</span><input name="lastName" autocomplete="family-name" maxlength="60" /></label>
+    </div>
+    <label class="ap-field"><span>Work email</span><input name="email" type="email" autocomplete="email" inputmode="email" required maxlength="254" /></label>
+    <label class="ap-field"><span>Password</span>
+      <span class="ap-pw"><input name="password" type="password" autocomplete="new-password" required minlength="8" maxlength="128" /><button type="button" class="ap-eye" data-eye aria-label="Show password">Show</button></span>
+      <small class="ap-hint">At least 8 characters. Avoid passwords you use elsewhere.</small></label>
+    <div id="clerk-captcha" class="ap-captcha"></div>
+    <button type="submit" class="ap-primary">Create account</button>
+    <p class="ap-fine">By creating an account you agree to our <a href="/terms">Terms</a> and <a href="/privacy">Privacy Policy</a>.</p>
+    <p class="ap-switch">Already have an account? <a href={`/login${q}`}>Sign in</a></p>
+  </form>
+
+  <!-- One-time code (sign-in code, email verification, new-device check) -->
+  <form class="ap-view" data-view="code" hidden novalidate>
+    <p class="ap-note" data-code-note>We sent a 6-digit code to your email.</p>
+    <label class="ap-field"><span>Verification code</span>
+      <input name="code" class="ap-code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required /></label>
+    <button type="submit" class="ap-primary">Verify and continue</button>
+    <div class="ap-actions"><button type="button" class="ap-link" data-resend>Resend code</button><button type="button" class="ap-link" data-back>Use a different method</button></div>
+  </form>
+
+  <!-- Password reset -->
+  <form class="ap-view" data-view="forgot" hidden novalidate>
+    <p class="ap-note">Enter your account email and we’ll send a code to reset your password.</p>
+    <label class="ap-field"><span>Email address</span><input name="email" type="email" autocomplete="username" inputmode="email" required maxlength="254" /></label>
+    <button type="submit" class="ap-primary">Send reset code</button>
+    <div class="ap-actions"><button type="button" class="ap-link" data-back>Back to sign in</button></div>
+  </form>
+
+  <form class="ap-view" data-view="reset" hidden novalidate>
+    <p class="ap-note" data-reset-note>Enter the code from your email and choose a new password.</p>
+    <label class="ap-field"><span>Reset code</span><input name="code" class="ap-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required /></label>
+    <label class="ap-field"><span>New password</span>
+      <span class="ap-pw"><input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required /><button type="button" class="ap-eye" data-eye aria-label="Show password">Show</button></span></label>
+    <label class="ap-check"><input type="checkbox" name="signOutOthers" checked /> Sign out of other devices</label>
+    <button type="submit" class="ap-primary">Reset password and sign in</button>
+    <div class="ap-actions"><button type="button" class="ap-link" data-back>Back to sign in</button></div>
+  </form>
+
+  <div class="ap-view ap-done" data-view="done" hidden><span class="ap-spin" aria-hidden="true"></span><span>Signed in. Taking you to your account…</span></div>
+
+  <p class="ap-error" data-error role="alert" hidden></p>
+  <p class="ap-secure"><span aria-hidden="true">●</span> Encrypted connection · verified sessions</p>
+</section>
+
+<script>
+  import { $clerkStore, $isLoadedStore } from '@clerk/astro/client';
+
+  type Clerk = any;
+  const panel = document.querySelector<HTMLElement>('[data-auth-panel]')!;
+  const startMode = panel.dataset.mode as 'sign-in' | 'sign-up';
+  const variant = panel.dataset.variant;
+  const raw = panel.dataset.redirect || '/dashboard';
+  const redirect = raw.startsWith('/') && !raw.startsWith('//') && !raw.startsWith('/\\') ? raw : '/dashboard';
+  const errorBox = panel.querySelector<HTMLElement>('[data-error]')!;
+  const views = panel.querySelectorAll<HTMLElement>('[data-view]');
+
+  let clerk: Clerk;
+  let codeFlow: 'first' | 'second' | 'signup' = 'first';
+  let busy = false;
+
+  const show = (name: string) => {
+    views.forEach((v) => (v.hidden = v.dataset.view !== name));
+    const first = panel.querySelector<HTMLInputElement>(`[data-view="${name}"] input:not([type=checkbox])`);
+    first?.focus({ preventScroll: true });
+  };
+  const fail = (message: string) => { errorBox.textContent = message; errorBox.hidden = false; };
+  const clear = () => { errorBox.hidden = true; errorBox.textContent = ''; };
+  const message = (err: any) => {
+    const e = err?.errors?.[0];
+    const code = e?.code as string | undefined;
+    if (code === 'form_password_incorrect') return 'That email and password don’t match. Try again or reset your password.';
+    if (code === 'form_identifier_not_found') return variant === 'admin' ? 'No account uses that email.' : 'No account uses that email. Create one instead.';
+    if (code === 'form_code_incorrect') return 'That code is not correct. Check the latest email and try again.';
+    if (code === 'verification_expired') return 'That code has expired. Send a new one.';
+    if (code === 'form_identifier_exists') return 'An account already uses that email. Sign in instead.';
+    if (code === 'form_password_pwned') return 'That password has appeared in a data breach. Choose a different one.';
+    if (code === 'too_many_requests' || err?.status === 429) return 'Too many attempts. Wait a minute and try again.';
+    if (code === 'form_password_length_too_short' || code === 'form_password_validation_failed') return 'Choose a stronger password: at least 8 characters.';
+    if (code === 'form_param_format_invalid' || code === 'form_param_nil') return 'Check the details you entered and try again.';
+    if (code === 'strategy_for_user_invalid' || code === 'form_param_value_invalid')
+      return 'That sign-in method isn’t available for this account. Try Google or “Email me a one-time code”.';
+    if (code === 'not_allowed_access' || code === 'sign_up_restricted') return 'This account can’t be used here. Contact us if you need access.';
+    if (code === 'user_locked') return 'This account is temporarily locked after too many attempts. Try again later.';
+    if (code === 'session_exists') return 'You’re already signed in.';
+    if (!navigator.onLine) return 'You appear to be offline. Check your connection and try again.';
+    // Never show raw technical messages from the account service.
+    return 'We couldn’t complete that just now. Please try again, or use “Email me a one-time code”.';
+  };
+
+  async function run<T>(button: HTMLButtonElement | null, task: () => Promise<T>) {
+    if (busy) return;
+    busy = true; clear();
+    const label = button?.textContent;
+    if (button) { button.disabled = true; button.dataset.busy = 'true'; button.textContent = 'Please wait…'; }
+    try { return await task(); }
+    catch (err) { fail(message(err)); }
+    finally { busy = false; if (button) { button.disabled = false; delete button.dataset.busy; button.textContent = label ?? ''; } }
+  }
+
+  async function finish(sessionId: string | null) {
+    if (!sessionId) throw new Error('Sign-in did not complete.');
+    show('done');
+    await clerk.setActive({ session: sessionId });
+    window.location.assign(redirect);
+  }
+
+  function codeNote(text: string) { panel.querySelector<HTMLElement>('[data-code-note]')!.textContent = text; }
+
+  async function afterSignIn(signIn: any) {
+    if (signIn.status === 'complete') return finish(signIn.createdSessionId);
+    if (signIn.status === 'needs_second_factor' || signIn.status === 'needs_client_trust') {
+      const factor = (signIn.supportedSecondFactors || []).find((f: any) => f.strategy === 'email_code');
+      if (!factor) throw new Error('This account needs a verification method that is not available here.');
+      await signIn.prepareSecondFactor({ strategy: 'email_code', emailAddressId: factor.emailAddressId });
+      codeFlow = 'second';
+      codeNote('For your security, confirm this new device with the 6-digit code we just emailed you.');
+      return show('code');
+    }
+    throw new Error('Additional verification is required. Try signing in with Google or a one-time code.');
+  }
+
+  // Wire up the views.
+  panel.querySelectorAll<HTMLButtonElement>('[data-eye]').forEach((b) => b.addEventListener('click', () => {
+    const input = b.previousElementSibling as HTMLInputElement;
+    const visible = input.type === 'text';
+    input.type = visible ? 'password' : 'text';
+    b.textContent = visible ? 'Show' : 'Hide';
+    b.setAttribute('aria-label', visible ? 'Show password' : 'Hide password');
+  }));
+  panel.querySelectorAll<HTMLButtonElement>('[data-back]').forEach((b) => b.addEventListener('click', () => { clear(); show(startMode); }));
+  panel.querySelector<HTMLButtonElement>('[data-to="forgot"]')?.addEventListener('click', () => {
+    clear();
+    const email = (panel.querySelector('[data-view="sign-in"] [name=email]') as HTMLInputElement).value;
+    (panel.querySelector('[data-view="forgot"] [name=email]') as HTMLInputElement).value = email;
+    show('forgot');
+  });
+
+  panel.querySelectorAll<HTMLButtonElement>('[data-google]').forEach((b) => b.addEventListener('click', () => run(b, async () => {
+    const callback = `/sso-callback?redirect=${encodeURIComponent(redirect)}`;
+    const resource = startMode === 'sign-up' ? clerk.client.signUp : clerk.client.signIn;
+    await resource.authenticateWithRedirect({ strategy: 'oauth_google', redirectUrl: callback, redirectUrlComplete: redirect });
+  })));
+
+  const signInForm = panel.querySelector<HTMLFormElement>('[data-view="sign-in"]')!;
+  signInForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const email = (signInForm.elements.namedItem('email') as HTMLInputElement).value.trim();
+    const password = (signInForm.elements.namedItem('password') as HTMLInputElement).value;
+    if (!email || !password) return fail('Enter your email and password.');
+    run(signInForm.querySelector('.ap-primary'), async () => afterSignIn(await clerk.client.signIn.create({ identifier: email, password })));
+  });
+
+  panel.querySelector<HTMLButtonElement>('[data-code-signin]')?.addEventListener('click', (e) => {
+    const email = (signInForm.elements.namedItem('email') as HTMLInputElement).value.trim();
+    if (!email) return fail('Enter your email address first.');
+    run(e.currentTarget as HTMLButtonElement, async () => {
+      const signIn = await clerk.client.signIn.create({ identifier: email });
+      const factor = (signIn.supportedFirstFactors || []).find((f: any) => f.strategy === 'email_code');
+      if (!factor) throw new Error('One-time codes are not available for this account. Use your password.');
+      await signIn.prepareFirstFactor({ strategy: 'email_code', emailAddressId: factor.emailAddressId });
+      codeFlow = 'first';
+      codeNote(`We sent a 6-digit code to ${email}.`);
+      show('code');
+    });
+  });
+
+  const signUpForm = panel.querySelector<HTMLFormElement>('[data-view="sign-up"]')!;
+  signUpForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const get = (n: string) => (signUpForm.elements.namedItem(n) as HTMLInputElement).value.trim();
+    const password = (signUpForm.elements.namedItem('password') as HTMLInputElement).value;
+    if (!get('firstName') || !get('email')) return fail('Enter your name and email.');
+    if (password.length < 8) return fail('Use a password of at least 8 characters.');
+    run(signUpForm.querySelector('.ap-primary'), async () => {
+      const signUp = await clerk.client.signUp.create({ firstName: get('firstName'), lastName: get('lastName') || undefined, emailAddress: get('email'), password });
+      if (signUp.status === 'complete') return finish(signUp.createdSessionId);
+      await signUp.prepareEmailAddressVerification({ strategy: 'email_code' });
+      codeFlow = 'signup';
+      codeNote(`We sent a 6-digit code to ${get('email')} to confirm it’s yours.`);
+      show('code');
+    });
+  });
+
+  const codeForm = panel.querySelector<HTMLFormElement>('[data-view="code"]')!;
+  codeForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const code = (codeForm.elements.namedItem('code') as HTMLInputElement).value.replace(/\D/g, '');
+    if (code.length !== 6) return fail('Enter the 6-digit code.');
+    run(codeForm.querySelector('.ap-primary'), async () => {
+      if (codeFlow === 'signup') {
+        const signUp = await clerk.client.signUp.attemptEmailAddressVerification({ code });
+        if (signUp.status !== 'complete') throw new Error('Some details are still missing. Please contact support.');
+        return finish(signUp.createdSessionId);
+      }
+      const signIn = codeFlow === 'first'
+        ? await clerk.client.signIn.attemptFirstFactor({ strategy: 'email_code', code })
+        : await clerk.client.signIn.attemptSecondFactor({ strategy: 'email_code', code });
+      return afterSignIn(signIn);
+    });
+  });
+  panel.querySelector<HTMLButtonElement>('[data-resend]')!.addEventListener('click', (e) => run(e.currentTarget as HTMLButtonElement, async () => {
+    if (codeFlow === 'signup') await clerk.client.signUp.prepareEmailAddressVerification({ strategy: 'email_code' });
+    else {
+      const signIn = clerk.client.signIn;
+      const list = codeFlow === 'first' ? signIn.supportedFirstFactors : signIn.supportedSecondFactors;
+      const factor = (list || []).find((f: any) => f.strategy === 'email_code');
+      if (codeFlow === 'first') await signIn.prepareFirstFactor({ strategy: 'email_code', emailAddressId: factor?.emailAddressId });
+      else await signIn.prepareSecondFactor({ strategy: 'email_code', emailAddressId: factor?.emailAddressId });
+    }
+    codeNote('A new code is on its way. Use the most recent email.');
+  }));
+
+  const forgotForm = panel.querySelector<HTMLFormElement>('[data-view="forgot"]')!;
+  forgotForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const email = (forgotForm.elements.namedItem('email') as HTMLInputElement).value.trim();
+    if (!email) return fail('Enter your email address.');
+    run(forgotForm.querySelector('.ap-primary'), async () => {
+      await clerk.client.signIn.create({ strategy: 'reset_password_email_code', identifier: email });
+      panel.querySelector<HTMLElement>('[data-reset-note]')!.textContent = `Enter the code we sent to ${email} and choose a new password.`;
+      show('reset');
+    });
+  });
+
+  const resetForm = panel.querySelector<HTMLFormElement>('[data-view="reset"]')!;
+  resetForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const code = (resetForm.elements.namedItem('code') as HTMLInputElement).value.replace(/\D/g, '');
+    const password = (resetForm.elements.namedItem('password') as HTMLInputElement).value;
+    const signOutOfOtherSessions = (resetForm.elements.namedItem('signOutOthers') as HTMLInputElement).checked;
+    if (code.length !== 6 || password.length < 8) return fail('Enter the 6-digit code and a new password of at least 8 characters.');
+    run(resetForm.querySelector('.ap-primary'), async () => {
+      let signIn = await clerk.client.signIn.attemptFirstFactor({ strategy: 'reset_password_email_code', code });
+      if (signIn.status === 'needs_new_password') signIn = await signIn.resetPassword({ password, signOutOfOtherSessions });
+      return afterSignIn(signIn);
+    });
+  });
+
+  // Start once the account client has loaded.
+  const ready = (instance: Clerk) => {
+    clerk = instance;
+    if (clerk.user && clerk.session) { show('done'); window.location.replace(redirect); return; }
+    show(startMode);
+  };
+  if ($isLoadedStore.get() && $clerkStore.get()) ready($clerkStore.get());
+  else {
+    const stop = $isLoadedStore.subscribe((loaded) => { if (loaded && $clerkStore.get()) { stop(); ready($clerkStore.get()); } });
+    setTimeout(() => { if (!clerk) fail('Sign-in could not load. Check your connection, disable blockers for this site, and reload.'); }, 15000);
+  }
+</script>
+
+<style>
+  .ap { width: 100%; max-width: 26rem; display: grid; gap: 1.1rem; }
+  .ap-head h2 { margin: 0 0 0.35rem; font-family: var(--font-display); font-weight: 400; font-size: clamp(1.7rem, 1.4rem + 1vw, 2.1rem); color: var(--ink); }
+  .ap-head p { margin: 0; color: var(--text-muted); font-size: 0.95rem; line-height: 1.5; }
+  .ap-view { display: grid; gap: 0.85rem; }
+  .ap-view[hidden], .ap-loading[hidden] { display: none; }
+  .ap-loading, .ap-done { display: flex; align-items: center; gap: 0.7rem; color: var(--text-muted); font-size: 0.92rem; padding: 1.5rem 0; }
+  .ap-spin { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--accent); animation: ap-spin 0.8s linear infinite; }
+  @keyframes ap-spin { to { transform: rotate(360deg); } }
+  .ap-google { display: flex; align-items: center; justify-content: center; gap: 0.65rem; width: 100%; min-height: 48px; border-radius: 12px;
+    border: 1px solid var(--line); background: var(--paper-raised); color: var(--text); font: 600 0.95rem var(--font-body); cursor: pointer;
+    transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s; }
+  .ap-google:hover { border-color: rgba(29, 45, 61, 0.35); box-shadow: 0 8px 22px -14px rgba(29, 45, 61, 0.45); transform: translateY(-1px); }
+  .ap-google .g { width: 18px; height: 18px; background: conic-gradient(from -45deg, #ea4335 0 25%, #fbbc05 0 50%, #34a853 0 75%, #4285f4 0); border-radius: 50%;
+    -webkit-mask: radial-gradient(circle, transparent 38%, #000 40%); mask: radial-gradient(circle, transparent 38%, #000 40%); }
+  .ap-or { display: flex; align-items: center; gap: 0.75rem; color: var(--text-muted); font-size: 0.78rem; font-family: var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; }
+  .ap-or::before, .ap-or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+  .ap-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+  .ap-field { display: grid; gap: 0.4rem; font-size: 0.85rem; font-weight: 600; color: var(--ink); }
+  .ap-field > span:first-child { display: flex; justify-content: space-between; align-items: baseline; }
+  .ap-field input { width: 100%; box-sizing: border-box; min-height: 46px; padding: 0.7rem 0.9rem; border-radius: 12px; border: 1px solid var(--line);
+    background: #fff; color: var(--text); font: 400 1rem var(--font-body); transition: border-color 0.2s, box-shadow 0.2s; }
+  .ap-field input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px rgba(89, 128, 166, 0.16); }
+  .ap-pw { position: relative; display: block; }
+  .ap-pw input { padding-right: 4.2rem; }
+  .ap-eye { position: absolute; right: 0.5rem; top: 50%; transform: translateY(-50%); border: 0; background: none; color: var(--accent); font: 600 0.8rem var(--font-body); cursor: pointer; padding: 0.4rem; }
+  .ap-code { letter-spacing: 0.5em; font-family: var(--font-mono) !important; font-size: 1.25rem !important; text-align: center; }
+  .ap-hint { font-weight: 400; color: var(--text-muted); font-size: 0.78rem; }
+  .ap-primary { min-height: 48px; border: 0; border-radius: 999px; background: var(--ink); color: var(--paper); font: 600 0.98rem var(--font-body); cursor: pointer;
+    transition: background 0.2s, transform 0.2s, box-shadow 0.2s; }
+  .ap-primary:hover:not(:disabled) { background: var(--accent); transform: translateY(-1px); box-shadow: 0 12px 26px -14px rgba(29, 45, 61, 0.6); }
+  .ap-primary:disabled, .ap-secondary:disabled, .ap-google:disabled { opacity: 0.65; cursor: progress; }
+  .ap-secondary { min-height: 44px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--ink); font: 600 0.9rem var(--font-body); cursor: pointer; }
+  .ap-secondary:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+  .ap-link { border: 0; background: none; padding: 0; color: var(--accent); font: 600 0.82rem var(--font-body); cursor: pointer; }
+  .ap-link:hover { text-decoration: underline; }
+  .ap-actions { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+  .ap-check { display: flex; gap: 0.5rem; align-items: center; font-size: 0.85rem; color: var(--text-muted); }
+  .ap-note { margin: 0; color: var(--text-muted); font-size: 0.92rem; line-height: 1.5; }
+  .ap-switch, .ap-fine { margin: 0.2rem 0 0; text-align: center; font-size: 0.87rem; color: var(--text-muted); }
+  .ap-fine { font-size: 0.78rem; }
+  .ap-switch a, .ap-fine a { color: var(--accent); font-weight: 600; }
+  .ap-captcha:empty { display: none; }
+  .ap-error { margin: 0; padding: 0.75rem 0.95rem; border-radius: 12px; background: #fbeceb; border: 1px solid #efc6c3; color: #8a2b24; font-size: 0.88rem; line-height: 1.45; }
+  .ap-error[hidden] { display: none; }
+  .ap-secure { margin: 0; text-align: center; font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-muted); letter-spacing: 0.04em; }
+  .ap-secure span { color: #3f8f5a; font-size: 0.6rem; vertical-align: 1px; }
+  @media (max-width: 420px) { .ap-row { grid-template-columns: 1fr; } }
+</style>

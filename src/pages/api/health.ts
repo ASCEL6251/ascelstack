@@ -46,6 +46,7 @@ export const GET: APIRoute = async () => {
       }
     );
   } catch (error: any) {
+    console.error('Health check database error:', error?.cause?.message || error?.message);
     const latencyMs = Date.now() - startTime;
     return new Response(
       JSON.stringify({
@@ -58,7 +59,7 @@ export const GET: APIRoute = async () => {
           database: 'disconnected',
           catalog: 'unavailable',
         },
-        error: error?.message || 'Database health check failed',
+        error: 'Database health check failed',
       }),
       {
         status: 503,

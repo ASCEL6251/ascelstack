@@ -22,7 +22,3 @@ export const POST: APIRoute = async (context) => {
     { status: 200, headers }
   );
 };
-
-export const GET: APIRoute = async (context) => {
-  return POST(context);
-};

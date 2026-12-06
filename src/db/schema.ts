@@ -1,8 +1,11 @@
-import { pgTable, uuid, varchar, text, timestamp, jsonb, index, uniqueIndex, numeric, integer, boolean } from 'drizzle-orm/pg-core';
+import { pgSchema, uuid, varchar, text, timestamp, jsonb, index, uniqueIndex, numeric, integer, boolean } from 'drizzle-orm/pg-core';
 import { relations, sql } from 'drizzle-orm';
 
+/** Website tables live in their own schema in the shared AscelStack database, away from the public data API. */
+export const web = pgSchema('web');
+
 // 1. Users Table (identity mapping from Clerk)
-export const users = pgTable(
+export const users = web.table(
   'users',
   {
     id: uuid('id').defaultRandom().primaryKey(),
@@ -22,7 +25,7 @@ export const users = pgTable(
 );
 
 // 2. Businesses Table
-export const businesses = pgTable(
+export const businesses = web.table(
   'businesses',
   {
     id: uuid('id').defaultRandom().primaryKey(),
@@ -50,7 +53,7 @@ export const businesses = pgTable(
 );
 
 // 3. Services Table (populated from Ascelstack catalogue)
-export const services = pgTable(
+export const services = web.table(
   'services',
   {
     id: uuid('id').defaultRandom().primaryKey(),
@@ -72,7 +75,7 @@ export const services = pgTable(
 );
 
 // 3b. Service Pricing Table (Real-time dynamic pricing & coming-soon controls)
-export const servicePricing = pgTable(
+export const servicePricing = web.table(
   'service_pricing',
   {
     id: uuid('id').defaultRandom().primaryKey(),
@@ -104,7 +107,7 @@ export const servicePricing = pgTable(
 );
 
 // 4. Quotations Table (Core Enterprise Quotations & Inquiries)
-export const quotations = pgTable(
+export const quotations = web.table(
   'quotations',
   {
     id: uuid('id').defaultRandom().primaryKey(),
@@ -131,6 +134,7 @@ export const quotations = pgTable(
     pricingBreakdown: jsonb('pricing_breakdown').default([]),
     internalNotes: text('internal_notes'), // strictly hidden from customer
     customerNotes: text('customer_notes'), // customer-visible update notes
+    crmLeadId: uuid('crm_lead_id'), // lead created in the workspace CRM for this request
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
@@ -145,7 +149,7 @@ export const quotations = pgTable(
 );
 
 // 5. Service Requests Table (Individual items / pipelines requested)
-export const serviceRequests = pgTable(
+export const serviceRequests = web.table(
   'service_requests',
   {
     id: uuid('id').defaultRandom().primaryKey(),
@@ -174,7 +178,7 @@ export const serviceRequests = pgTable(
 );
 
 // 6. Quotation History Table (Audit of every change to quotations)
-export const quotationHistory = pgTable(
+export const quotationHistory = web.table(
   'quotation_history',
   {
     id: uuid('id').defaultRandom().primaryKey(),
@@ -196,7 +200,7 @@ export const quotationHistory = pgTable(
 );
 
 // 7. Activity Logs Table (User activity)
-export const activityLogs = pgTable(
+export const activityLogs = web.table(
   'activity_logs',
   {
     id: uuid('id').defaultRandom().primaryKey(),
@@ -217,7 +221,7 @@ export const activityLogs = pgTable(
 );
 
 // 8. Admin Activity Logs Table (Administrative audit trail)
-export const adminActivityLogs = pgTable(
+export const adminActivityLogs = web.table(
   'admin_activity_logs',
   {
     id: uuid('id').defaultRandom().primaryKey(),
@@ -237,7 +241,7 @@ export const adminActivityLogs = pgTable(
 );
 
 // 9. Agreement Templates Table
-export const agreementTemplates = pgTable(
+export const agreementTemplates = web.table(
   'agreement_templates',
   {
     id: uuid('id').defaultRandom().primaryKey(),
@@ -257,7 +261,7 @@ export const agreementTemplates = pgTable(
 );
 
 // 10. Company Settings Table (Document branding & GSTIN settings)
-export const companySettings = pgTable(
+export const companySettings = web.table(
   'company_settings',
   {
     id: uuid('id').defaultRandom().primaryKey(),
@@ -278,7 +282,7 @@ export const companySettings = pgTable(
 );
 
 // 11. Agreements Table
-export const agreements = pgTable(
+export const agreements = web.table(
   'agreements',
   {
     id: uuid('id').defaultRandom().primaryKey(),
@@ -360,7 +364,7 @@ export const agreements = pgTable(
 );
 
 // 12. Agreement Signatures Table
-export const agreementSignatures = pgTable(
+export const agreementSignatures = web.table(
   'agreement_signatures',
   {
     id: uuid('id').defaultRandom().primaryKey(),
@@ -385,7 +389,7 @@ export const agreementSignatures = pgTable(
 );
 
 // 13. Agreement Audit Logs Table
-export const agreementAuditLogs = pgTable(
+export const agreementAuditLogs = web.table(
   'agreement_audit_logs',
   {
     id: uuid('id').defaultRandom().primaryKey(),
@@ -565,3 +569,35 @@ export type AgreementSignature = typeof agreementSignatures.$inferSelect;
 export type NewAgreementSignature = typeof agreementSignatures.$inferInsert;
 export type AgreementAuditLog = typeof agreementAuditLogs.$inferSelect;
 export type NewAgreementAuditLog = typeof agreementAuditLogs.$inferInsert;
+
+// Enquiries sent from the public contact form (no account needed). Mirrored to the workspace CRM as leads.
+export const inquiries = web.table(
+  'inquiries',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    reference: varchar('reference', { length: 30 }).notNull().unique(),
+    name: varchar('name', { length: 120 }).notNull(),
+    email: varchar('email', { length: 254 }).notNull(),
+    phone: varchar('phone', { length: 32 }),
+    company: varchar('company', { length: 160 }),
+    category: varchar('category', { length: 40 }),
+    budget: varchar('budget', { length: 40 }),
+    areas: jsonb('areas').default([]),
+    serviceCode: varchar('service_code', { length: 20 }),
+    message: text('message').notNull(),
+    page: varchar('page', { length: 200 }),
+    status: varchar('status', { length: 20 }).default('new').notNull(), // new | contacted | qualified | closed | spam
+    adminNotes: text('admin_notes'),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+    ipHash: varchar('ip_hash', { length: 64 }),
+    crmLeadId: uuid('crm_lead_id'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index('inquiries_created_idx').on(table.createdAt),
+    index('inquiries_status_idx').on(table.status),
+    index('inquiries_ip_idx').on(table.ipHash, table.createdAt),
+  ]
+);
+export type Inquiry = typeof inquiries.$inferSelect;

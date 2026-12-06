@@ -1,0 +1,187 @@
+---
+export const prerender = false;
+
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { getAdminSession } from '../../lib/admin-auth';
+
+const session = await getAdminSession(Astro);
+if (!session) return Astro.redirect('/admin/login');
+---
+
+<AdminLayout title="Workspace" activeNav="workspace" breadcrumbs={[{ label: 'Workspace' }]} session={session}>
+  <section class="ws-kpis" id="ws-kpis" aria-label="Workspace summary">
+    <div class="ws-kpi"><span>Open leads</span><b data-k="open_leads">—</b><small><i data-k="web_leads_30d">—</i> from the website in 30 days</small></div>
+    <div class="ws-kpi"><span>Customers</span><b data-k="customers">—</b><small><i data-k="open_quotations">—</i> open quotations</small></div>
+    <div class="ws-kpi"><span>Invoiced</span><b data-k="invoiced_paise" data-money>—</b><small><i data-k="received_paise" data-money>—</i> received</small></div>
+    <div class="ws-kpi"><span>Active projects</span><b data-k="active_projects">—</b><small><i data-k="open_tasks">—</i> open tasks</small></div>
+  </section>
+
+  <div class="card-panel">
+    <div class="panel-header-flex">
+      <div>
+        <span class="eyebrow">Live from the AscelStack One app</span>
+        <h1 class="display h3">Workspace</h1>
+        <p class="panel-subtitle">The same records your team works on in the desktop app. Read-only here; edits happen in the app.</p>
+      </div>
+      <div class="panel-header-actions"><span class="badge-pill mono" id="ws-total">—</span></div>
+    </div>
+
+    <nav class="ws-tabs" id="ws-tabs" aria-label="Workspace records">
+      <button type="button" data-view="leads" class="is-active">Leads</button>
+      <button type="button" data-view="customers">Customers</button>
+      <button type="button" data-view="quotations">Quotations</button>
+      <button type="button" data-view="invoices">Invoices</button>
+      <button type="button" data-view="projects">Projects</button>
+      <button type="button" data-view="tasks">Tasks</button>
+      <button type="button" data-view="expenses">Expenses</button>
+    </nav>
+
+    <form class="admin-toolbar" id="ws-search" role="search">
+      <div class="toolbar-search-box">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+        <input type="search" name="q" maxlength="100" placeholder="Search…" class="toolbar-search-input" aria-label="Search records" />
+      </div>
+    </form>
+
+    <div class="requests-table-wrap" id="ws-table" aria-live="polite"><div class="empty-state"><p class="empty-desc">Loading…</p></div></div>
+
+    <div class="pagination-bar" id="ws-pager" hidden>
+      <span class="mono text-xs text-muted" id="ws-page-label"></span>
+      <div class="pagination-buttons">
+        <button type="button" class="btn-page" id="ws-prev">← Previous</button>
+        <button type="button" class="btn-page" id="ws-next">Next →</button>
+      </div>
+    </div>
+  </div>
+</AdminLayout>
+
+<style>
+  .ws-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.85rem; margin-bottom: 1.1rem; }
+  .ws-kpi { position: relative; overflow: hidden; display: grid; gap: 0.3rem; padding: 1.05rem 1.15rem; border-radius: 16px; border: 1px solid var(--line, #e5e7eb);
+    background: linear-gradient(160deg, var(--paper, #fff), var(--paper-sunk, #f6f7f9)); }
+  .ws-kpi::after { content: ''; position: absolute; right: -30px; top: -30px; width: 90px; height: 90px; border-radius: 50%; background: radial-gradient(circle, rgba(89,128,166,.18), transparent 70%); }
+  .ws-kpi span { font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: .1em; text-transform: uppercase; color: var(--text-muted); }
+  .ws-kpi b { font-family: var(--font-display); font-weight: 400; font-size: 1.9rem; line-height: 1.1; color: var(--ink); }
+  .ws-kpi small { color: var(--text-muted); font-size: 0.78rem; }
+  .ws-kpi i { font-style: normal; font-weight: 600; color: var(--text); }
+  .ws-tabs { display: flex; gap: 0.25rem; overflow-x: auto; padding: 0.25rem; margin-bottom: 1rem; border-radius: 12px; background: var(--paper-sunk, #f3f4f6); scrollbar-width: none; }
+  .ws-tabs button { flex: none; border: 0; background: transparent; font: inherit; font-size: 0.85rem; padding: 0.5rem 0.95rem; border-radius: 9px; cursor: pointer; color: var(--text-muted); }
+  .ws-tabs button:hover { color: var(--ink); }
+  .ws-tabs button.is-active { background: var(--paper, #fff); color: var(--ink); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .ws-pill { display: inline-block; padding: 0.15rem 0.6rem; border-radius: 999px; font-size: 0.72rem; font-weight: 600; background: var(--paper-sunk, #f3f4f6); color: var(--text); white-space: nowrap; }
+  .ws-pill.good { background: #dcfce7; color: #15803d; } .ws-pill.warn { background: #fef3c7; color: #92400e; }
+  .ws-pill.bad { background: #fee2e2; color: #991b1b; } .ws-pill.info { background: #e0f2fe; color: #0369a1; }
+  .ws-bar { display: inline-block; width: 70px; height: 6px; border-radius: 999px; background: var(--paper-sunk, #eef0f3); overflow: hidden; vertical-align: middle; margin-right: 0.4rem; }
+  .ws-bar i { display: block; height: 100%; background: var(--ink); }
+  @media (max-width: 900px) { .ws-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 420px) { .ws-kpi b { font-size: 1.5rem; } }
+</style>
+
+<script>
+  type Col = { key: string; label: string; kind?: 'money' | 'date' | 'pill' | 'progress' | 'list' | 'mono' };
+  const COLS: Record<string, Col[]> = {
+    leads: [{ key: 'company', label: 'Company' }, { key: 'contact', label: 'Contact' }, { key: 'email', label: 'Email', kind: 'mono' }, { key: 'source', label: 'Source' },
+      { key: 'stage', label: 'Stage', kind: 'pill' }, { key: 'value_paise', label: 'Value', kind: 'money' }, { key: 'owner', label: 'Owner' }, { key: 'created_at', label: 'Added', kind: 'date' }],
+    customers: [{ key: 'name', label: 'Customer' }, { key: 'contact', label: 'Contact' }, { key: 'email', label: 'Email', kind: 'mono' }, { key: 'city', label: 'City' },
+      { key: 'services', label: 'Services', kind: 'list' }, { key: 'status', label: 'Status', kind: 'pill' }, { key: 'created_at', label: 'Since', kind: 'date' }],
+    quotations: [{ key: 'number', label: 'Number', kind: 'mono' }, { key: 'customer', label: 'Customer' }, { key: 'status', label: 'Status', kind: 'pill' },
+      { key: 'total_paise', label: 'Total', kind: 'money' }, { key: 'issued_on', label: 'Issued', kind: 'date' }, { key: 'valid_until', label: 'Valid until', kind: 'date' }],
+    invoices: [{ key: 'number', label: 'Number', kind: 'mono' }, { key: 'customer', label: 'Customer' }, { key: 'status', label: 'Status', kind: 'pill' },
+      { key: 'total_paise', label: 'Total', kind: 'money' }, { key: 'paid_paise', label: 'Received', kind: 'money' }, { key: 'due_on', label: 'Due', kind: 'date' }],
+    projects: [{ key: 'name', label: 'Project' }, { key: 'team', label: 'Team' }, { key: 'status', label: 'Status', kind: 'pill' }, { key: 'progress', label: 'Tasks done', kind: 'progress' },
+      { key: 'due_date', label: 'Due', kind: 'date' }],
+    tasks: [{ key: 'number', label: 'ID', kind: 'mono' }, { key: 'title', label: 'Task' }, { key: 'project', label: 'Project' }, { key: 'status', label: 'Status', kind: 'pill' },
+      { key: 'priority', label: 'Priority', kind: 'pill' }, { key: 'assignee', label: 'Assignee' }, { key: 'due_on', label: 'Due', kind: 'date' }],
+    expenses: [{ key: 'spent_on', label: 'Date', kind: 'date' }, { key: 'vendor', label: 'Vendor' }, { key: 'category', label: 'Category' },
+      { key: 'amount_paise', label: 'Amount', kind: 'money' }, { key: 'status', label: 'Status', kind: 'pill' }],
+  };
+  const TONE: Record<string, string> = {
+    Converted: 'good', 'Payment Received': 'good', 'Agreement Signed': 'good', Active: 'good', Accepted: 'good', Approved: 'good', Issued: 'info', Completed: 'good', Done: 'good',
+    Lost: 'bad', Rejected: 'bad', Cancelled: 'bad', Expired: 'bad', Urgent: 'bad', Inactive: 'bad',
+    'New Lead': 'info', Sent: 'info', 'In progress': 'info', 'In review': 'warn', Pending: 'warn', 'Pending Approval': 'warn', Onboarding: 'warn', High: 'warn', Negotiation: 'warn',
+  };
+  const inr = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
+  const money = (p: unknown) => inr.format(Number(p ?? 0) / 100);
+  const date = (d: unknown) => (d ? new Date(String(d)).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
+  const $ = (id: string) => document.getElementById(id)!;
+  const state = { view: 'leads', q: '', page: 1, pages: 1 };
+
+  function el(tag: string, cls?: string, text?: string) {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+
+  function cell(col: Col, row: Record<string, any>) {
+    const td = el('td');
+    td.dataset.label = col.label;
+    const v = row[col.key];
+    if (col.kind === 'money') { td.className = 'mono'; td.textContent = money(v); }
+    else if (col.kind === 'date') { td.className = 'mono text-xs text-muted'; td.textContent = date(v); }
+    else if (col.kind === 'pill') td.append(el('span', `ws-pill ${TONE[v] ?? ''}`, v ?? '—'));
+    else if (col.kind === 'list') td.textContent = Array.isArray(v) && v.length ? v.join(', ') : '—';
+    else if (col.kind === 'progress') {
+      const pct = row.tasks ? Math.round((row.done / row.tasks) * 100) : 0;
+      const bar = el('span', 'ws-bar'); const fill = el('i'); fill.style.width = `${pct}%`; bar.append(fill);
+      td.append(bar, el('span', 'mono text-xs', `${row.done}/${row.tasks}`));
+    } else { if (col.kind === 'mono') td.className = 'mono text-xs'; td.textContent = v == null || v === '' ? '—' : String(v); }
+    return td;
+  }
+
+  async function load() {
+    const params = new URLSearchParams({ view: state.view, q: state.q, page: String(state.page) });
+    const res = await fetch(`/api/admin/workspace?${params}`, { credentials: 'same-origin' });
+    if (res.status === 401) { location.href = '/admin/login'; return; }
+    const data = await res.json().catch(() => null);
+    const wrap = $('ws-table');
+    wrap.replaceChildren();
+    if (!res.ok || !data) { wrap.append(el('div', 'empty-state', 'Could not load workspace data.')); return; }
+    document.querySelectorAll<HTMLElement>('[data-k]').forEach((n) => {
+      const v = data.summary[n.dataset.k!];
+      n.textContent = v == null ? '—' : 'money' in n.dataset ? money(v) : Number(v).toLocaleString('en-IN');
+    });
+    state.pages = data.pages;
+    $('ws-total').textContent = `${data.total} records`;
+    if (!data.rows.length) {
+      const empty = el('div', 'empty-state');
+      empty.append(el('h3', 'display empty-title', 'Nothing here yet'), el('p', 'empty-desc', state.q ? 'No records match your search.' : 'Records created in the app will appear here.'));
+      wrap.append(empty);
+    } else {
+      const cols = COLS[state.view];
+      const table = el('table', 'data-table');
+      const head = el('thead'); const hr = el('tr');
+      cols.forEach((c) => hr.append(el('th', '', c.label)));
+      head.append(hr);
+      const body = el('tbody');
+      for (const r of data.rows) { const tr = el('tr', 'table-row-hover'); cols.forEach((c) => tr.append(cell(c, r))); body.append(tr); }
+      table.append(head, body);
+      wrap.append(table);
+    }
+    $('ws-pager').hidden = state.pages <= 1;
+    $('ws-page-label').textContent = `Page ${state.page} of ${state.pages}`;
+    ($('ws-prev') as HTMLButtonElement).disabled = state.page <= 1;
+    ($('ws-next') as HTMLButtonElement).disabled = state.page >= state.pages;
+  }
+
+  $('ws-tabs').addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('button[data-view]');
+    if (!b) return;
+    document.querySelectorAll('#ws-tabs button').forEach((n) => n.classList.toggle('is-active', n === b));
+    state.view = b.dataset.view!; state.page = 1;
+    history.replaceState(null, '', `#${state.view}`);
+    load();
+  });
+  let timer: number | undefined;
+  $('ws-search').addEventListener('input', (e) => {
+    clearTimeout(timer);
+    timer = window.setTimeout(() => { state.q = (e.target as HTMLInputElement).value.trim(); state.page = 1; load(); }, 250);
+  });
+  $('ws-search').addEventListener('submit', (e) => e.preventDefault());
+  $('ws-prev').addEventListener('click', () => { if (state.page > 1) { state.page--; load(); } });
+  $('ws-next').addEventListener('click', () => { if (state.page < state.pages) { state.page++; load(); } });
+  const initial = location.hash.slice(1);
+  if (initial in COLS) { state.view = initial; document.querySelectorAll<HTMLElement>('#ws-tabs button').forEach((n) => n.classList.toggle('is-active', n.dataset.view === initial)); }
+  load();
+  setInterval(() => { if (document.visibilityState === 'visible') load(); }, 30000);
+</script>

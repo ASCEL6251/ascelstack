@@ -13,11 +13,12 @@
   "observability": {
     "enabled": true
   },
-  // Environment variables synced with Cloudflare Workers
-  // NOTE: Only non-sensitive variables belong in "vars".
-  // Sensitive secrets (DATABASE_URL, CLERK_SECRET_KEY, ADMIN_SESSION_SECRET)
-  // are encrypted at rest and managed via Cloudflare Secrets / Dashboard.
-  "vars": {
-    "ADMIN_EMAILS": "basakarnab430@gmail.com,sujoymoulick05@gmail.com,souvikchowdhury5756@gmail.com,ascelstack.servise@gmail.com"
-  }
+  // Database: Hyperdrive pools connections to the shared AscelStack database (restricted "ascel_web" login) and
+  // handles its TLS. The connection string lives inside the Hyperdrive config, not in this repository.
+  "hyperdrive": [
+    { "binding": "HYPERDRIVE", "id": "527ad3c1bb004a27850dc6a474a89bdf", "localConnectionString": "postgres://local:local@localhost:5432/postgres" }
+  ],
+  // Settings and secrets (ADMIN_EMAILS, CLERK_SECRET_KEY, PUBLIC_CLERK_PUBLISHABLE_KEY) are kept in the
+  // Cloudflare dashboard so addresses and credentials never live in this public repository.
+  "keep_vars": true
 }

@@ -99,7 +99,7 @@ try {
   totalRevenue = revenueResult[0]?.totalRevenue || 0;
   pipelineValue = revenueResult[0]?.pipelineValue || 0;
 
-  // 2. Fetch Recent Real Quotations & Inquiries from Neon DB
+  // 2. Fetch Recent Real Quotations & Inquiries from the database
   // Ordered by latest update/creation so any status or payment update jumps to the top in real time!
   recentQuotations = await db
     .select({
@@ -124,7 +124,7 @@ try {
     .orderBy(desc(sql`COALESCE(${quotations.updatedAt}, ${quotations.createdAt})`))
     .limit(8);
 
-  // 3. Fetch Recent Change History from Neon DB
+  // 3. Fetch Recent Change History from the database
   recentHistory = await db
     .select({
       id: quotationHistory.id,
@@ -174,14 +174,14 @@ const approvedPct = totalQuotations > 0 ? Math.round((approvedQuotations / total
     <div class="welcome-copy">
       <div class="welcome-tag-row">
         <span class="eyebrow">Enterprise Control Plane</span>
-        <div class="live-pulse-badge" title="Live Auto-Sync with Neon Database & Clerk">
+        <div class="live-pulse-badge" title="Live sync with the shared database">
           <span class="buzzblink-dot"></span>
           <span class="mono text-xs">REAL-TIME AUTO-SYNC</span>
         </div>
       </div>
       <h1 class="display welcome-title">Ascelstack <em>Overview</em></h1>
       <p class="welcome-desc">
-        Real-time pipeline monitoring, live quotation tracking, customer activity audit, and project progress oversight directly synchronized with your Neon database.
+        Real-time pipeline monitoring, live quotation tracking, customer activity audit, and project progress oversight synchronised with the shared AscelStack database.
       </p>
     </div>
     <div class="welcome-actions">

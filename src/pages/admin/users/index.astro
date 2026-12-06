@@ -81,7 +81,7 @@ const totalPages = Math.ceil(totalCount / limit) || 1;
         <span class="eyebrow">Identity & Accounts</span>
         <h1 class="display h3">Registered Users</h1>
         <p class="panel-subtitle" id="users-count-subtitle">
-          Showing <span id="users-shown-count">{userList.length}</span> of <span id="users-total-count">{totalCount}</span> registered user accounts synchronized with Clerk & Neon
+          Showing <span id="users-shown-count">{userList.length}</span> of <span id="users-total-count">{totalCount}</span> registered user accounts with live sign-in status
         </p>
       </div>
 
@@ -101,7 +101,7 @@ const totalPages = Math.ceil(totalCount / limit) || 1;
           type="text"
           name="q"
           value={search}
-          placeholder="Search by full name, email, Clerk ID, or UUID..."
+          placeholder="Search by full name, email, sign-in ID, or account ID..."
           class="toolbar-search-input"
         />
         {search && (
@@ -170,7 +170,7 @@ const totalPages = Math.ceil(totalCount / limit) || 1;
                     <a
                       href={`/admin/users/${u.id}`}
                       class="account-id-link"
-                      title={`Click to open user profile (Neon UUID: ${u.id})`}
+                      title={`Click to open user profile (ID: ${u.id})`}
                     >
                       <span class="id-pill id-pill-neon mono">ID: {u.id.slice(0, 8)}... ↗</span>
                     </a>

@@ -491,7 +491,7 @@ const serverUser = authData
     try {
       await submitEstimate(user, getCart(), note);
       clearCart();
-      location.href = '/dashboard#my-services';
+      location.href = '/dashboard#requests';
     } catch (err: any) {
       alert(err.message || 'Failed to submit estimate');
       busy = false;

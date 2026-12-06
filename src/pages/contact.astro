@@ -147,7 +147,8 @@ const faqs = [
           </fieldset>
 
           <div class="row">
-            <label class="field">
+            <div class="hp-field" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off" /></label></div>
+              <label class="field">
               <span class="mono">Your Name *</span>
               <input name="name" required placeholder="Priya Sharma" autocomplete="name" />
             </label>
@@ -388,37 +389,49 @@ const faqs = [
     picked.querySelector<HTMLInputElement>('[data-picked-input]')!.value = '';
   });
 
-  form.addEventListener('submit', (e) => {
+  const startedAt = Date.now();
+  form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const data = new FormData(form);
     const name = String(data.get('name') ?? '').trim();
     const email = String(data.get('email') ?? '').trim();
     const message = String(data.get('message') ?? '').trim();
+    const errorEl = form.querySelector<HTMLElement>('[data-error]')!;
 
     const ok = name.length > 1 && /.+@.+\..+/.test(email) && message.length > 5;
-    form.querySelector<HTMLElement>('[data-error]')!.hidden = !!ok;
+    errorEl.hidden = !!ok;
     if (!ok) return;
 
-    // Generate random reference ID
-    const refCode = `ASC-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
-    if (ticketIdEl) ticketIdEl.textContent = refCode;
-    if (replyEmailEl) replyEmailEl.textContent = email;
-
-    // Persist in localStorage for customer reference
+    const submit = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+    if (submit) submit.disabled = true;
     try {
-      const stored = JSON.parse(localStorage.getItem('ascelstack_enquiries') || '[]');
-      stored.unshift({
-        id: refCode,
-        date: new Date().toISOString(),
-        name,
-        email,
-        message,
-        service: data.get('service') || null,
+      const res = await fetch('/api/inquiries', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name, email, message,
+          phone: String(data.get('phone') ?? '').trim() || undefined,
+          company: String(data.get('company') ?? '').trim() || undefined,
+          category: String(data.get('category') ?? '') || undefined,
+          budget: String(data.get('budget') ?? '') || undefined,
+          areas: data.getAll('areas').map(String).slice(0, 20),
+          service: String(data.get('service') ?? '') || undefined,
+          website: String(data.get('website') ?? '') || undefined,
+          page: '/contact',
+          startedAt,
+        }),
       });
-      localStorage.setItem('ascelstack_enquiries', JSON.stringify(stored.slice(0, 5)));
-    } catch (_) {}
-
-    doneCard.hidden = false;
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error && body.error.includes(' ') ? body.error : 'Please check your details and try again.');
+      if (ticketIdEl) ticketIdEl.textContent = body.reference;
+      if (replyEmailEl) replyEmailEl.textContent = email;
+      doneCard.hidden = false;
+    } catch (err: any) {
+      errorEl.textContent = err.message || 'We could not send your message. Please email support@ascelstack.com.';
+      errorEl.hidden = false;
+    } finally {
+      if (submit) submit.disabled = false;
+    }
   });
 
   resetBtn?.addEventListener('click', () => {
@@ -428,6 +441,7 @@ const faqs = [
 </script>
 
 <style>
+  .hp-field { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
   /* ------------------------------------------------------------- Contact Hero */
   .contact-hero {
     padding-top: calc(var(--nav-h) + clamp(3rem, 7vw, 6rem));

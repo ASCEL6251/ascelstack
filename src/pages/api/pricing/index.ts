@@ -55,7 +55,7 @@ export const GET: APIRoute = async ({ url }) => {
         }
       }
     } catch (dbErr) {
-      console.warn('Neon DB query error in /api/pricing, serving fallback:', dbErr);
+      console.warn('Pricing query failed, serving fallback:', dbErr);
     }
 
     return new Response(

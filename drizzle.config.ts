@@ -1,10 +1,11 @@
 import { defineConfig } from 'drizzle-kit';
 
+// The schema is applied to the shared AscelStack database through the migrations in the ascelstack-api repository
+// (supabase/migrations). WEB_DATABASE_URL must come from the environment; never commit a connection string.
 export default defineConfig({
   schema: './src/db/schema.ts',
   out: './drizzle',
   dialect: 'postgresql',
-  dbCredentials: {
-    url: process.env.DATABASE_URL || 'postgresql://neondb_owner:npg_jmTPdVvnc3l9@ep-twilight-rice-be9v7edz-pooler.c-9.us-east-2.aws.neon.tech/neondb?sslmode=require',
-  },
+  schemaFilter: ['web'],
+  dbCredentials: { url: process.env.WEB_DATABASE_URL ?? '' },
 });

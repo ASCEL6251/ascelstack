@@ -2,7 +2,7 @@
 export const prerender = false;
 
 import AdminLayout from '../../../layouts/AdminLayout.astro';
-import { getAdminSession } from '../../../lib/admin-auth';
+import { getAdminSession, isAuthorizedAdminEmail } from '../../../lib/admin-auth';
 import { db, users, businesses, quotations, activityLogs, serviceRequests, services } from '../../../db';
 import { clerkClient, createClerkClient } from '@clerk/astro/server';
 import { eq, desc, sql } from 'drizzle-orm';
@@ -46,7 +46,7 @@ try {
     clerkAuth = {
       verified: isVerified,
       primaryEmail: cu.emailAddresses?.find((e) => e.id === cu.primaryEmailAddressId)?.emailAddress || cu.emailAddresses?.[0]?.emailAddress || user.email,
-      provider: ext?.provider === 'oauth_google' ? 'Google OAuth' : ext?.provider || 'Email / Clerk Auth',
+      provider: ext?.provider === 'oauth_google' ? 'Google OAuth' : ext?.provider || 'Email',
       lastSignInAt: cu.lastSignInAt,
       createdAt: cu.createdAt,
       banned: cu.banned,
@@ -55,6 +55,8 @@ try {
 } catch (clerkErr) {
   // Silent fallback if Clerk API is offline
 }
+
+const protectedAccount = user.email.toLowerCase() === session.email || isAuthorizedAdminEmail(user.email, Astro);
 
 // 3. Fetch businesses owned by this user
 const userBusinesses = await db
@@ -140,8 +142,18 @@ const totalUserSpent = userQuotations
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67" />
           </svg>
-          <span id="sync-btn-text">Sync with Cloud Auth & Neon</span>
+          <span id="sync-btn-text">Refresh account details</span>
         </button>
+        {!protectedAccount && (
+          <>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-suspend-user" data-action={clerkAuth?.banned ? 'restore' : 'suspend'}>
+              {clerkAuth?.banned ? 'Restore sign-in' : 'Suspend sign-in'}
+            </button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-delete-user" data-email={user.email} style="color:#ef4444;border-color:rgba(239,68,68,.35);">
+              Delete account
+            </button>
+          </>
+        )}
       </div>
     </div>
 
@@ -161,10 +173,10 @@ const totalUserSpent = userQuotations
             <h1 class="display h2 user-title-name" id="user-display-name">{user.fullName || 'Ascelstack Customer'}</h1>
             <div class="user-badges-flex">
               <span class="badge-status-active">
-                <span class="status-dot"></span> Active Account
+                <span class="status-dot"></span> {clerkAuth?.banned ? 'Suspended' : 'Active Account'}
               </span>
               {clerkAuth ? (
-                <span class="badge-cloud-auth" title={`Clerk Provider: ${clerkAuth.provider}`}>
+                <span class="badge-cloud-auth" title={`Sign-in method: ${clerkAuth.provider}`}>
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
                   </svg>
@@ -172,7 +184,7 @@ const totalUserSpent = userQuotations
                 </span>
               ) : (
                 <span class="badge-cloud-auth badge-cloud-neon">
-                  <span>Neon Synced</span>
+                  <span>Profile saved</span>
                 </span>
               )}
             </div>
@@ -181,11 +193,11 @@ const totalUserSpent = userQuotations
           <p class="user-meta-email mono" id="user-display-email">{user.email}</p>
 
           <div class="user-tags-row">
-            <span class="mono user-id-tag tag-neon" title={`Neon Database UUID: ${user.id}`}>
+            <span class="mono user-id-tag tag-neon" title={`Website account ID: ${user.id}`}>
               UUID: {user.id}
             </span>
-            <span class="mono user-id-tag tag-clerk" title={`Clerk Cloud Auth ID: ${user.clerkUserId}`}>
-              Clerk: {user.clerkUserId}
+            <span class="mono user-id-tag tag-clerk" title={`Sign-in account ID: ${user.clerkUserId}`}>
+              Sign-in: {user.clerkUserId}
             </span>
             {clerkAuth?.lastSignInAt && (
               <span class="mono user-id-tag tag-time">
@@ -738,7 +750,7 @@ const totalUserSpent = userQuotations
   </style>
 
   <script define:vars={{ userId: user.id }}>
-    // On-demand Sync with Cloud Auth & Neon
+    // On-demand refresh of account details
     const btnSync = document.getElementById('btn-sync-user');
     const syncText = document.getElementById('sync-btn-text');
 
@@ -754,10 +766,10 @@ const totalUserSpent = userQuotations
 
         const data = await res.json();
         btnSync.removeAttribute('disabled');
-        if (syncText) syncText.textContent = 'Sync with Cloud Auth & Neon';
+        if (syncText) syncText.textContent = 'Refresh account details';
 
         if (res.ok) {
-          (window as any).showAdminToast?.(data.message || 'User synchronized with Clerk & Neon!', 'success');
+          (window as any).showAdminToast?.(data.message || 'Account details refreshed', 'success');
           // Reload page to reflect fresh synced data
           setTimeout(() => window.location.reload(), 800);
         } else {
@@ -765,9 +777,41 @@ const totalUserSpent = userQuotations
         }
       } catch (err) {
         btnSync.removeAttribute('disabled');
-        if (syncText) syncText.textContent = 'Sync with Cloud Auth & Neon';
+        if (syncText) syncText.textContent = 'Refresh account details';
         (window as any).showAdminToast?.('Connection error during sync', 'error');
       }
+    });
+
+    // Suspend / restore and delete
+    async function userAction(method, body) {
+      const res = await fetch(`/api/admin/users/${userId}`, { method, credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Something went wrong.');
+      return data;
+    }
+    const btnSuspend = document.getElementById('btn-suspend-user');
+    btnSuspend?.addEventListener('click', async () => {
+      const action = btnSuspend.dataset.action;
+      if (!confirm(action === 'suspend' ? 'Suspend this account? The customer will be signed out and cannot sign in until restored.' : 'Restore sign-in for this account?')) return;
+      try {
+        btnSuspend.setAttribute('disabled', 'true');
+        await userAction('PATCH', { action });
+        window.showAdminToast?.(action === 'suspend' ? 'Account suspended' : 'Sign-in restored', 'success');
+        setTimeout(() => window.location.reload(), 600);
+      } catch (e) { btnSuspend.removeAttribute('disabled'); window.showAdminToast?.(e.message, 'error'); }
+    });
+    const btnDelete = document.getElementById('btn-delete-user');
+    btnDelete?.addEventListener('click', async () => {
+      const email = btnDelete.dataset.email;
+      const typed = prompt(`This permanently deletes the sign-in account, businesses, requests and quotations for ${email}.\n\nType the email address to confirm:`);
+      if (typed == null) return;
+      if (typed.trim().toLowerCase() !== String(email).toLowerCase()) { window.showAdminToast?.('The email did not match. Nothing was deleted.', 'error'); return; }
+      try {
+        btnDelete.setAttribute('disabled', 'true');
+        await userAction('DELETE', { confirm: typed.trim() });
+        window.showAdminToast?.('Account deleted', 'success');
+        setTimeout(() => { window.location.href = '/admin/users'; }, 700);
+      } catch (e) { btnDelete.removeAttribute('disabled'); window.showAdminToast?.(e.message, 'error'); }
     });
 
     // Real-time listener for quotation updates

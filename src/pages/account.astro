@@ -8,7 +8,7 @@ if (!auth.isAuthenticated || !auth.userId) {
 
 const submitted = Astro.url.searchParams.get('submitted');
 if (submitted) {
-  return Astro.redirect('/dashboard#my-services');
+  return Astro.redirect('/dashboard#requests');
 }
 
 return Astro.redirect('/dashboard');

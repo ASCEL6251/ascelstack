@@ -1,6 +1,8 @@
 import type { APIRoute } from 'astro';
 import { db, users, businesses, quotations, activityLogs, serviceRequests, services } from '../../../../db';
-import { getAdminSession } from '../../../../lib/admin-auth';
+import { getAdminSession, isAuthorizedAdminEmail, logAdminAction } from '../../../../lib/admin-auth';
+import { clientIp, fail, json, readJson, sameOrigin } from '../../../../lib/server/http';
+import { z } from 'zod';
 import { clerkClient, createClerkClient } from '@clerk/astro/server';
 import { eq, desc, sql } from 'drizzle-orm';
 
@@ -235,7 +237,7 @@ export const POST: APIRoute = async (context) => {
       return new Response(
         JSON.stringify({
           success: true,
-          message: 'User synchronized successfully with Clerk & Neon',
+          message: 'User synchronised successfully',
           user: updatedUser,
           clerkAuth: clerkData,
           syncedAt: new Date().toISOString(),
@@ -247,7 +249,7 @@ export const POST: APIRoute = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Database profile confirmed. Clerk API did not return remote updates.',
+        message: 'Database profile confirmed. the account service returned no changes.',
         user,
         syncedAt: new Date().toISOString(),
       }),
@@ -259,5 +261,75 @@ export const POST: APIRoute = async (context) => {
       JSON.stringify({ error: 'Failed to synchronize user account' }),
       { status: 500, headers: { 'Content-Type': 'application/json' } }
     );
+  }
+};
+
+function accounts(context: any) {
+  try {
+    return clerkClient(context);
+  } catch {
+    return createClerkClient({ secretKey: process.env.CLERK_SECRET_KEY || (import.meta as any).env?.CLERK_SECRET_KEY });
+  }
+}
+
+async function findUser(id: string) {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  const [user] = await db.select().from(users).where(eq(users.id, id)).limit(1);
+  return user ?? null;
+}
+
+/** PATCH { action: 'suspend' | 'restore' } — blocks or restores sign-in for a customer account. */
+export const PATCH: APIRoute = async (context) => {
+  if (!sameOrigin(context.request)) return fail(403, 'Forbidden');
+  const session = await getAdminSession(context);
+  if (!session) return fail(401, 'Unauthorized');
+  const parsed = z.strictObject({ action: z.enum(['suspend', 'restore']) }).safeParse(await readJson(context.request));
+  if (!parsed.success) return fail(400, 'Invalid request.');
+  const user = await findUser(context.params.id ?? '');
+  if (!user) return fail(404, 'User not found.');
+  if (user.email.toLowerCase() === session.email || isAuthorizedAdminEmail(user.email, context)) return fail(409, 'Administrator accounts cannot be suspended here.');
+  try {
+    const client = accounts(context);
+    if (parsed.data.action === 'suspend') await client.users.banUser(user.clerkUserId);
+    else await client.users.unbanUser(user.clerkUserId);
+    await db.update(users).set({ updatedAt: new Date() }).where(eq(users.id, user.id));
+    await logAdminAction({
+      adminEmail: session.email, action: `user_${parsed.data.action}`, targetType: 'user', targetId: user.id,
+      description: `${parsed.data.action === 'suspend' ? 'Suspended' : 'Restored'} ${user.email}`, ipAddress: clientIp(context.request) ?? undefined,
+    });
+    return json({ ok: true });
+  } catch {
+    return fail(502, 'The account service did not accept the change. Try again.');
+  }
+};
+
+/**
+ * DELETE { confirm: <user email> } — permanently deletes the customer's sign-in account and their website records
+ * (businesses, requests and quotations cascade). Workspace leads already copied to the app are kept.
+ */
+export const DELETE: APIRoute = async (context) => {
+  if (!sameOrigin(context.request)) return fail(403, 'Forbidden');
+  const session = await getAdminSession(context);
+  if (!session) return fail(401, 'Unauthorized');
+  const parsed = z.strictObject({ confirm: z.string().max(254) }).safeParse(await readJson(context.request));
+  if (!parsed.success) return fail(400, 'Invalid request.');
+  const user = await findUser(context.params.id ?? '');
+  if (!user) return fail(404, 'User not found.');
+  if (parsed.data.confirm.trim().toLowerCase() !== user.email.toLowerCase()) return fail(400, 'Type the account email to confirm.');
+  if (user.email.toLowerCase() === session.email || isAuthorizedAdminEmail(user.email, context)) return fail(409, 'Administrator accounts cannot be deleted here.');
+  try {
+    await accounts(context).users.deleteUser(user.clerkUserId);
+  } catch (err: any) {
+    if (err?.status !== 404) return fail(502, 'The account service did not delete the sign-in. Nothing was removed.');
+  }
+  try {
+    await db.delete(users).where(eq(users.id, user.id));
+    await logAdminAction({
+      adminEmail: session.email, action: 'user_deleted', targetType: 'user', targetId: user.id,
+      description: `Deleted account ${user.email}`, ipAddress: clientIp(context.request) ?? undefined,
+    });
+    return json({ ok: true });
+  } catch {
+    return fail(500, 'The sign-in was removed but the website records could not be deleted. Try again.');
   }
 };

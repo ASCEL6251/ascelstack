@@ -18,24 +18,19 @@ export interface SavedEstimate {
 export async function submitEstimate(user: User, cart: Cart, note = ''): Promise<SavedEstimate> {
   const est: Estimate = buildEstimate(cart);
 
-  // Submit to real Neon PostgreSQL API
-  const res = await fetch('/api/customer/estimate', {
+  // Sends the cart as one quotation request (priced again on the server).
+  const res = await fetch('/api/customer/requests', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      cart,
-      note,
-      totals: est.groups,
+      size: cart.size,
+      items: cart.items.map((i) => ({ id: i.id, pkg: i.pkg, qty: i.qty })),
+      inquiry: note.trim() ? { message: note.trim().slice(0, 3000) } : {},
     }),
   });
-
-  if (!res.ok) {
-    const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'Failed to submit estimate to server');
-  }
-
-  const result = await res.json();
-  const estimateId = result.estimateId || `EST-${Date.now().toString(36).toUpperCase()}`;
+  const result = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(result.error === 'invalid_input' ? 'Please check your cart and try again.' : result.error || 'Could not send your request.');
+  const estimateId = result.number;
 
   const saved: SavedEstimate = {
     id: estimateId,
@@ -59,7 +54,7 @@ export async function listEstimates(_user: User): Promise<any[]> {
       return data.requests || [];
     }
   } catch (e) {
-    console.warn('Failed to fetch requests from Neon API:', e);
+    
   }
   return [];
 }
@@ -72,7 +67,7 @@ export async function getEstimate(_user: User, id: string): Promise<any | null> 
       return (data.requests || []).find((r: any) => r.id === id) ?? null;
     }
   } catch (e) {
-    console.warn('Failed to fetch request from Neon API:', e);
+    
   }
   return null;
 }
