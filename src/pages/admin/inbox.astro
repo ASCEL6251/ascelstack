@@ -1,0 +1,455 @@
+---
+export const prerender = false;
+
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { getAdminSession } from '../../lib/admin-auth';
+import { mailboxes } from '../../lib/server/mail';
+
+const session = await getAdminSession(Astro);
+if (!session) return Astro.redirect('/admin/login');
+const boxes = mailboxes();
+---
+
+<AdminLayout title="Inbox" activeNav="inbox" breadcrumbs={[{ label: 'Inbox' }]} session={session}>
+  <div class="mx" data-mailboxes={boxes.join(',')}>
+    <div class="o-page-head">
+      <div><h1>Inbox</h1><p class="o-sub">Mail for {boxes.join(', ')}. Replies go out from the same address.</p></div>
+      <div class="o-actions"><button type="button" class="o-btn o-btn-primary" id="mx-compose">Write a message</button></div>
+    </div>
+
+    <div class="o-banner mx-setup" id="mx-setup" hidden></div>
+
+    <div class="mx-bar">
+      <div class="o-seg iq-tabs" id="mx-folders" role="tablist" aria-label="Folders">
+        <button type="button" class="inq-chip is-active" data-folder="inbox">Inbox<em data-count="inbox"></em></button>
+        <button type="button" class="inq-chip" data-folder="sent">Sent<em data-count="sent"></em></button>
+        <button type="button" class="inq-chip" data-folder="archive">Archive<em data-count="archive"></em></button>
+        <button type="button" class="inq-chip" data-folder="spam">Spam<em data-count="spam"></em></button>
+        <button type="button" class="inq-chip" data-folder="trash">Trash<em data-count="trash"></em></button>
+      </div>
+      <form class="o-toolbar mx-search" id="mx-search" role="search">
+        <label class="o-field" style="flex:1">
+          <svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input type="search" name="q" maxlength="100" placeholder="Search sender, subject or text" aria-label="Search mail" />
+        </label>
+      </form>
+    </div>
+
+    <div class="inq-layout mx-layout">
+      <div class="o-card inq-list" id="mx-list" aria-live="polite"><div class="o-empty"><p>Loading…</p></div></div>
+      <div class="iq-scrim" id="mx-scrim" hidden></div>
+      <aside class="o-card mx-read" id="mx-read" hidden aria-label="Conversation">
+        <div class="mx-read-head">
+          <h2 id="mx-subject"></h2>
+          <button type="button" class="o-icon-btn" id="mx-close" aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button>
+        </div>
+        <div class="mx-tools" id="mx-tools">
+          <button type="button" class="o-btn o-btn-secondary o-btn-sm" data-act="reply">Reply</button>
+          <button type="button" class="o-btn o-btn-secondary o-btn-sm" data-act="replyAll">Reply all</button>
+          <button type="button" class="o-btn o-btn-secondary o-btn-sm" data-act="forward">Forward</button>
+          <span class="o-spacer"></span>
+          <button type="button" class="o-btn o-btn-ghost o-btn-sm" data-act="unread">Mark unread</button>
+          <button type="button" class="o-btn o-btn-ghost o-btn-sm" data-act="archive">Archive</button>
+          <button type="button" class="o-btn o-btn-ghost o-btn-sm" data-act="spam">Spam</button>
+          <button type="button" class="o-btn o-btn-ghost o-btn-sm" data-act="restore">Move to inbox</button>
+          <button type="button" class="o-btn o-btn-ghost o-btn-sm" data-act="trash">Delete</button>
+          <button type="button" class="o-btn o-btn-danger o-btn-sm" data-act="purge">Delete forever</button>
+        </div>
+        <div class="mx-thread" id="mx-thread"></div>
+      </aside>
+    </div>
+
+    <div class="iq-pages" id="mx-pager" hidden>
+      <span class="o-spacer"></span>
+      <button type="button" class="o-btn o-btn-secondary o-btn-sm" id="mx-prev">Newer</button>
+      <button type="button" class="o-btn o-btn-secondary o-btn-sm" id="mx-next">Older</button>
+    </div>
+  </div>
+
+  <dialog class="o-dialog mx-compose" id="mx-dialog" aria-labelledby="mx-dialog-title">
+    <form method="dialog" id="mx-form" class="o-form">
+      <div class="mx-dialog-head"><h2 id="mx-dialog-title">New message</h2>
+        <button type="button" class="o-icon-btn" data-dialog-close aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button></div>
+      <label class="mx-from" hidden>From <select name="from">{boxes.map((b) => <option value={b}>{b}</option>)}</select></label>
+      <label>To <input name="to" type="text" inputmode="email" autocomplete="off" placeholder="name@company.com, another@company.com" required /></label>
+      <div class="mx-copies" id="mx-copies" hidden>
+        <label>Cc <input name="cc" type="text" inputmode="email" autocomplete="off" /></label>
+        <label>Bcc <input name="bcc" type="text" inputmode="email" autocomplete="off" /></label>
+      </div>
+      <button type="button" class="o-link mx-copy-btn" id="mx-copy-btn">Add Cc or Bcc</button>
+      <label>Subject <input name="subject" type="text" maxlength="300" required /></label>
+      <label>Message <textarea name="text" rows="12" maxlength="100000" required></textarea></label>
+      <div class="mx-files">
+        <label class="o-btn o-btn-secondary o-btn-sm mx-attach">Attach files<input type="file" id="mx-file" multiple hidden /></label>
+        <div class="mx-file-list" id="mx-file-list"></div>
+      </div>
+      <p class="o-msg bad" id="mx-error" hidden></p>
+      <div class="o-dialog-actions">
+        <button type="button" class="o-btn o-btn-secondary" data-dialog-close>Discard</button>
+        <button type="submit" class="o-btn o-btn-primary" id="mx-send">Send</button>
+      </div>
+    </form>
+  </dialog>
+</AdminLayout>
+
+<style is:global>
+  .mx-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 10px; }
+  .mx-bar .iq-tabs { margin: 0; }
+  .mx-search { flex: 1 1 260px; margin: 0; }
+  .mx-setup { margin-bottom: 12px; }
+  .mx-row { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 10px; align-items: center; width: 100%; text-align: left; padding: 10px var(--pad); border-top: 1px solid var(--border-subtle); }
+  .mx-row:first-child { border-top: 0; }
+  .mx-row:hover { background: var(--hover); }
+  .mx-row.is-active { background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
+  .mx-row.is-unread .mx-who, .mx-row.is-unread .mx-subj { font-weight: 640; color: var(--text); }
+  .mx-dot { width: 8px; height: 8px; border-radius: 50%; justify-self: center; }
+  .mx-row.is-unread .mx-dot { background: var(--accent); }
+  .mx-main { min-width: 0; display: grid; gap: 1px; }
+  .mx-who { font-size: .86rem; font-weight: 520; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mx-line { font-size: .8rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mx-subj { color: var(--text); font-weight: 500; }
+  .mx-side { display: grid; justify-items: end; gap: 3px; font-size: .74rem; color: var(--text-faint); white-space: nowrap; }
+  .mx-flag { font-size: .7rem; padding: 1px 6px; border-radius: 999px; background: var(--neutral-soft); color: var(--text-muted); }
+  .mx-flag.bad { background: var(--bad-soft, #fde8e8); color: var(--bad, #b42318); }
+  .mx-layout.has-detail { grid-template-columns: minmax(0, 1fr) minmax(360px, 1.25fr); }
+  .mx-read { position: sticky; top: 62px; padding: 14px var(--pad); display: grid; gap: 12px; max-height: calc(100vh - 80px); overflow-y: auto; align-content: start; }
+  .mx-read-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+  .mx-read-head h2 { font-size: 1.05rem; margin: 2px 0; overflow-wrap: anywhere; }
+  .mx-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .mx-thread { display: grid; gap: 10px; }
+  .mx-msg { border: 1px solid var(--border-subtle); border-radius: var(--r-lg); overflow: hidden; background: var(--surface); }
+  .mx-msg-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; padding: 10px 12px; font-size: .82rem; }
+  .mx-msg-head b { font-weight: 600; overflow-wrap: anywhere; }
+  .mx-msg-head small { color: var(--text-faint); font-size: .74rem; }
+  .mx-msg-to { grid-column: 1 / -1; color: var(--text-muted); font-size: .76rem; overflow-wrap: anywhere; }
+  .mx-body { padding: 0 12px 12px; }
+  .mx-text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .86rem; line-height: 1.55; margin: 0; }
+  .mx-frame { width: 100%; border: 0; display: block; min-height: 60px; background: #fff; border-radius: 6px; }
+  .mx-images { font-size: .76rem; color: var(--text-muted); display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .mx-atts { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 12px 12px; }
+  .mx-att { display: inline-flex; gap: 6px; align-items: center; font-size: .76rem; padding: 4px 9px; border-radius: 6px; border: 1px solid var(--border-subtle); background: var(--surface-sunken); max-width: 100%; }
+  .mx-att span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mx-failed { margin: 0 12px 12px; font-size: .78rem; color: var(--bad, #b42318); }
+  .mx-compose { width: min(680px, calc(100vw - 24px)); }
+  .mx-dialog-head { display: flex; justify-content: space-between; align-items: center; }
+  .mx-dialog-head h2 { margin: 0; font-size: 1.05rem; }
+  .mx-copies { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .mx-copy-btn { justify-self: start; font-size: .8rem; background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; }
+  .mx-files { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .mx-attach { cursor: pointer; }
+  .mx-file-list { display: flex; flex-wrap: wrap; gap: 6px; }
+  .mx-file-list button { font: inherit; font-size: .76rem; border: 1px solid var(--border-subtle); background: var(--surface-sunken); border-radius: 6px; padding: 3px 8px; cursor: pointer; color: var(--text); }
+  @media (max-width: 1000px) {
+    .mx-layout.has-detail { grid-template-columns: minmax(0, 1fr); }
+    .mx-read { position: fixed; left: 0; right: 0; bottom: 0; top: auto; max-height: 90vh; z-index: 60; border-radius: 12px 12px 0 0; box-shadow: var(--shadow-pop); padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+  }
+  @media (max-width: 560px) {
+    .mx-copies { grid-template-columns: 1fr; }
+    .mx-tools .o-btn-ghost { padding-inline: 7px; }
+  }
+</style>
+
+<script>
+  type Addr = { address: string; name?: string };
+  type Row = { id: string; folder: string; direction: 'in' | 'out'; fromAddress: string; fromName: string | null; toAddresses: Addr[]; subject: string; snippet: string; hasAttachments: boolean; isRead: boolean; isStarred: boolean; status: string; receivedAt: string };
+  type Msg = Row & { ccAddresses: Addr[]; replyTo: string | null; bodyText: string | null; bodyHtml: string | null; error: string | null; sentBy: string | null; attachments: { id: string; filename: string; contentType: string; sizeBytes: number }[] };
+  type Thread = { id: string; subject: string; mailbox: string; folder: string; messages: Msg[] };
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const toast = (m: string, t: 'success' | 'error' = 'success') => (window as any).showAdminToast?.(m, t);
+  const root = document.querySelector<HTMLElement>('.mx')!;
+  const MAILBOXES = (root.dataset.mailboxes || '').split(',').filter(Boolean);
+  const state = { folder: 'inbox', q: '', page: 1, hasMore: false, rows: [] as Row[], open: null as Thread | null, openId: '', version: '', canSend: true, files: [] as File[], replyTo: '' };
+
+  function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string) {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  const who = (a: Addr | { address: string; name?: string | null }) => a.name || a.address;
+  const list = (xs: Addr[]) => xs.map((a) => (a.name ? `${a.name} <${a.address}>` : a.address)).join(', ');
+  const when = (d: string) => {
+    const t = new Date(d), now = new Date();
+    return t.toDateString() === now.toDateString()
+      ? t.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
+      : t.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', ...(t.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}) });
+  };
+  const full = (d: string) => new Date(d).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const size = (n: number) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+
+  async function api(path: string, init?: RequestInit) {
+    const res = await fetch(path, { credentials: 'same-origin', ...init, headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) } });
+    if (res.status === 401) { location.href = '/admin/login'; throw new Error('Signed out'); }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { const e: any = new Error(data.error || 'Something went wrong.'); e.setup = data.setup; throw e; }
+    return data;
+  }
+
+  function showSetup(kind: 'tables' | 'send' | null) {
+    const b = $('mx-setup');
+    b.hidden = !kind;
+    if (kind === 'tables') b.textContent = 'The mailbox is almost ready. Its database tables still need to be created; new mail is being forwarded to the backup address until then.';
+    if (kind === 'send') b.textContent = 'You can read mail here. Sending is switched off until the Resend API key is added to the website settings.';
+  }
+
+  async function load(quiet = false) {
+    const listEl = $('mx-list');
+    try {
+      const params = new URLSearchParams({ folder: state.folder, q: state.q, page: String(state.page) });
+      const data = await api(`/api/admin/mail?${params}`);
+      if (quiet && data.version === state.version) return;
+      state.version = data.version; state.rows = data.messages; state.hasMore = data.hasMore; state.canSend = data.canSend;
+      showSetup(data.canSend ? null : 'send');
+      document.querySelectorAll<HTMLElement>('[data-count]').forEach((c) => {
+        const k = c.dataset.count!; const v = data.counts[k];
+        c.textContent = k === 'inbox' ? (v?.unread ? String(v.unread) : '') : (v?.total ? String(v.total) : '');
+      });
+      (window as any).ascSetMailBadge?.(data.counts.inbox?.unread ?? 0);
+      render();
+    } catch (e: any) {
+      if (e.setup) { showSetup('tables'); listEl.replaceChildren(empty('No mail yet', 'Messages will appear here once the mailbox is set up.')); return; }
+      if (!quiet) listEl.replaceChildren(empty('Could not load mail', e.message));
+    }
+  }
+
+  function empty(title: string, body: string) {
+    const d = el('div', 'o-empty'); d.append(el('b', '', title), el('p', '', body)); return d;
+  }
+
+  function render() {
+    const listEl = $('mx-list');
+    listEl.replaceChildren();
+    if (!state.rows.length) {
+      const msg = state.q ? 'Nothing matches your search.' : ({ inbox: 'New mail to the team address appears here.', sent: 'Messages you send appear here.', archive: 'Archived conversations appear here.', spam: 'Nothing marked as spam.', trash: 'Deleted mail stays here until you delete it forever.' } as Record<string, string>)[state.folder];
+      listEl.append(empty(state.q ? 'No results' : 'Nothing here', msg));
+    }
+    for (const r of state.rows) {
+      const row = el('button', 'mx-row'); row.type = 'button'; row.dataset.id = r.id;
+      if (!r.isRead && r.direction === 'in') row.classList.add('is-unread');
+      if (state.openId === r.id) row.classList.add('is-active');
+      const main = el('div', 'mx-main');
+      const name = r.direction === 'out' ? `To: ${r.toAddresses.map(who).join(', ')}` : who({ address: r.fromAddress, name: r.fromName });
+      const line = el('div', 'mx-line');
+      line.append(el('span', 'mx-subj', r.subject || '(no subject)'), document.createTextNode(r.snippet ? ` — ${r.snippet}` : ''));
+      main.append(el('div', 'mx-who', name), line);
+      const side = el('div', 'mx-side');
+      side.append(el('span', '', when(r.receivedAt)));
+      if (r.status === 'failed') side.append(el('span', 'mx-flag bad', 'Not sent'));
+      else if (r.hasAttachments) side.append(el('span', 'mx-flag', 'Attachment'));
+      row.append(el('span', 'mx-dot'), main, side);
+      row.addEventListener('click', () => open(r.id));
+      listEl.append(row);
+    }
+    $('mx-pager').hidden = state.page <= 1 && !state.hasMore;
+    ($('mx-prev') as HTMLButtonElement).disabled = state.page <= 1;
+    ($('mx-next') as HTMLButtonElement).disabled = !state.hasMore;
+  }
+
+  /** Shows an HTML email in a sandboxed frame: no scripts, no forms, remote images only when asked. */
+  function frame(html: string, allowImages: boolean) {
+    const f = el('iframe', 'mx-frame');
+    f.setAttribute('sandbox', 'allow-same-origin allow-popups allow-popups-to-escape-sandbox');
+    f.setAttribute('referrerpolicy', 'no-referrer');
+    f.title = 'Message';
+    const csp = `default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data: ${allowImages ? 'https:' : ''}; form-action 'none'`;
+    f.srcdoc = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><base target="_blank"><style>body{margin:8px;font:14px/1.5 -apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#1f2328;overflow-wrap:anywhere}img{max-width:100%;height:auto}table{max-width:100%}pre{white-space:pre-wrap}</style></head><body>${html}</body></html>`;
+    const fit = () => { try { const d = f.contentDocument; if (d?.body) f.style.height = `${Math.min(d.documentElement.scrollHeight + 4, 4000)}px`; } catch {} };
+    f.addEventListener('load', () => { fit(); setTimeout(fit, 300); setTimeout(fit, 1200); });
+    return f;
+  }
+
+  function renderMessage(m: Msg) {
+    const box = el('article', 'mx-msg');
+    const head = el('div', 'mx-msg-head');
+    const from = el('b', '', m.direction === 'out' ? `${m.fromName || m.fromAddress}${m.sentBy ? ` (sent by ${m.sentBy})` : ''}` : (m.fromName ? `${m.fromName} <${m.fromAddress}>` : m.fromAddress));
+    head.append(from, el('small', '', full(m.receivedAt)), el('div', 'mx-msg-to', `To: ${list(m.toAddresses)}${m.ccAddresses?.length ? `  ·  Cc: ${list(m.ccAddresses)}` : ''}`));
+    box.append(head);
+    const body = el('div', 'mx-body');
+    if (m.bodyHtml) {
+      const hasRemote = /<img[^>]+src=["']?https?:/i.test(m.bodyHtml);
+      if (hasRemote && m.direction === 'in') {
+        const bar = el('div', 'mx-images');
+        const btn = el('button', 'o-link', 'Show images'); btn.type = 'button';
+        bar.append(el('span', '', 'Images from the web are hidden to protect your privacy.'), btn);
+        let f = frame(m.bodyHtml, false);
+        btn.addEventListener('click', () => { const g = frame(m.bodyHtml!, true); f.replaceWith(g); f = g; bar.remove(); });
+        body.append(bar, f);
+      } else body.append(frame(m.bodyHtml, true));
+    } else body.append(el('pre', 'mx-text', m.bodyText || '(no text)'));
+    box.append(body);
+    if (m.attachments.length) {
+      const atts = el('div', 'mx-atts');
+      for (const a of m.attachments) {
+        const link = el('a', 'mx-att'); link.href = `/api/admin/mail/attachments/${a.id}`; link.download = a.filename;
+        link.append(el('span', '', a.filename), el('small', 'o-faint', size(a.sizeBytes)));
+        atts.append(link);
+      }
+      box.append(atts);
+    }
+    if (m.status === 'failed') box.append(el('p', 'mx-failed', `Not sent: ${m.error || 'the mail service refused it.'}`));
+    return box;
+  }
+
+  async function open(id: string) {
+    state.openId = id;
+    document.querySelectorAll('.mx-row').forEach((n) => n.classList.toggle('is-active', (n as HTMLElement).dataset.id === id));
+    const read = $('mx-read');
+    read.hidden = false; $('mx-scrim').hidden = false; read.parentElement!.classList.add('has-detail');
+    $('mx-thread').replaceChildren(el('p', 'o-faint', 'Opening…'));
+    try {
+      const t: Thread = await api(`/api/admin/mail/${id}`);
+      if (state.openId !== id) return;
+      state.open = t;
+      $('mx-subject').textContent = t.subject || '(no subject)';
+      $('mx-thread').replaceChildren(...t.messages.map(renderMessage));
+      const f = t.folder;
+      const show: Record<string, boolean> = {
+        reply: true, replyAll: true, forward: true,
+        unread: f === 'inbox', archive: f === 'inbox', spam: f === 'inbox',
+        restore: f === 'archive' || f === 'spam' || f === 'trash', trash: f !== 'trash', purge: f === 'trash' || f === 'spam',
+      };
+      $('mx-tools').querySelectorAll<HTMLElement>('[data-act]').forEach((b) => { b.hidden = !show[b.dataset.act!]; });
+      const row = state.rows.find((r) => r.id === id);
+      if (row && !row.isRead) { row.isRead = true; render(); load(true); }
+    } catch (e: any) { $('mx-thread').replaceChildren(el('p', 'o-msg bad', e.message)); }
+  }
+
+  function close() {
+    state.open = null; state.openId = '';
+    $('mx-read').hidden = true; $('mx-scrim').hidden = true;
+    $('mx-read').parentElement!.classList.remove('has-detail');
+    document.querySelectorAll('.mx-row.is-active').forEach((n) => n.classList.remove('is-active'));
+  }
+
+  const threadIds = () => (state.open ? state.open.messages.filter((m) => m.folder === state.open!.folder).map((m) => m.id) : []);
+
+  async function act(kind: string) {
+    const t = state.open; if (!t) return;
+    const last = [...t.messages].reverse().find((m) => m.direction === 'in') ?? t.messages[t.messages.length - 1];
+    if (kind === 'reply' || kind === 'replyAll' || kind === 'forward') return compose(kind, t, last);
+    try {
+      const ids = threadIds();
+      if (kind === 'purge') {
+        if (!confirm('Delete this conversation forever? This cannot be undone.')) return;
+        await api('/api/admin/mail', { method: 'DELETE', body: JSON.stringify({ ids }) });
+        toast('Deleted forever');
+      } else {
+        const change: Record<string, unknown> = kind === 'unread' ? { isRead: false } : { folder: { archive: 'archive', spam: 'spam', trash: 'trash', restore: 'inbox' }[kind] };
+        await api('/api/admin/mail', { method: 'PATCH', body: JSON.stringify({ ids, ...change }) });
+        toast({ unread: 'Marked unread', archive: 'Archived', spam: 'Moved to spam', trash: 'Moved to trash', restore: 'Moved to inbox' }[kind] || 'Done');
+      }
+      close(); state.version = ''; load();
+    } catch (e: any) { toast(e.message, 'error'); }
+  }
+
+  // ---- Compose ----
+  const dialog = $<HTMLDialogElement>('mx-dialog');
+  const form = $<HTMLFormElement>('mx-form');
+  const field = (n: string) => form.elements.namedItem(n) as HTMLInputElement;
+
+  function renderFiles() {
+    $('mx-file-list').replaceChildren(...state.files.map((f, i) => {
+      const b = el('button', '', `${f.name} · ${size(f.size)} ✕`); b.type = 'button'; b.title = 'Remove';
+      b.addEventListener('click', () => { state.files.splice(i, 1); renderFiles(); });
+      return b;
+    }));
+  }
+
+  function compose(kind: 'new' | 'reply' | 'replyAll' | 'forward', t?: Thread, m?: Msg) {
+    if (!state.canSend) { toast('Sending is not set up yet.', 'error'); return; }
+    form.reset(); state.files = []; renderFiles(); state.replyTo = '';
+    $('mx-error').hidden = true; $('mx-copies').hidden = true; $('mx-copy-btn').hidden = false;
+    (form.querySelector('.mx-from') as HTMLElement).hidden = MAILBOXES.length < 2;
+    $('mx-dialog-title').textContent = { new: 'New message', reply: 'Reply', replyAll: 'Reply all', forward: 'Forward' }[kind];
+    if (t && m) {
+      const mailbox = t.mailbox;
+      (form.elements.namedItem('from') as HTMLSelectElement).value = mailbox;
+      const base = (t.subject || '').replace(/^\s*((re|fwd?)\s*:\s*)+/i, '');
+      const quoted = `\n\nOn ${full(m.receivedAt)}, ${m.fromName || m.fromAddress} wrote:\n${(m.bodyText || '').split('\n').map((l) => `> ${l}`).join('\n')}`;
+      if (kind === 'forward') {
+        field('subject').value = `Fwd: ${base}`;
+        field('text').value = `\n\n---------- Forwarded message ----------\nFrom: ${m.fromName ? `${m.fromName} <${m.fromAddress}>` : m.fromAddress}\nDate: ${full(m.receivedAt)}\nSubject: ${m.subject}\nTo: ${list(m.toAddresses)}\n\n${m.bodyText || ''}`;
+      } else {
+        state.replyTo = m.id;
+        const target = m.direction === 'out' ? m.toAddresses.map((a) => a.address) : [m.replyTo || m.fromAddress];
+        field('to').value = target.join(', ');
+        if (kind === 'replyAll') {
+          const others = [...m.toAddresses, ...(m.ccAddresses || [])].map((a) => a.address).filter((a) => a !== mailbox && !target.includes(a));
+          if (others.length) { field('cc').value = [...new Set(others)].join(', '); $('mx-copies').hidden = false; $('mx-copy-btn').hidden = true; }
+        }
+        field('subject').value = `Re: ${base}`;
+        field('text').value = quoted;
+      }
+    }
+    dialog.showModal();
+    const focus = field('to').value ? field('text') : field('to');
+    focus.focus();
+    if (focus === field('text')) field('text').setSelectionRange(0, 0);
+  }
+
+  const toBase64 = (file: File) => new Promise<string>((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(String(r.result).split(',')[1] || '');
+    r.onerror = () => rej(new Error(`Could not read ${file.name}`));
+    r.readAsDataURL(file);
+  });
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const err = $('mx-error'); err.hidden = true;
+    const btn = $<HTMLButtonElement>('mx-send'); btn.disabled = true; btn.textContent = 'Sending…';
+    try {
+      const total = state.files.reduce((s, f) => s + f.size, 0);
+      if (total > 10 * 1024 * 1024) throw new Error('Attachments can be up to 10 MB in total.');
+      const attachments = await Promise.all(state.files.map(async (f) => ({ filename: f.name, type: f.type || 'application/octet-stream', contentBase64: await toBase64(f) })));
+      await api('/api/admin/mail/send', { method: 'POST', body: JSON.stringify({
+        from: (form.elements.namedItem('from') as HTMLSelectElement).value,
+        to: field('to').value, cc: field('cc').value, bcc: field('bcc').value,
+        subject: field('subject').value, text: field('text').value,
+        ...(state.replyTo ? { replyToMessageId: state.replyTo } : {}), attachments,
+      }) });
+      dialog.close(); toast('Message sent');
+      state.version = ''; await load();
+      if (state.openId) open(state.openId);
+    } catch (e: any) { err.textContent = e.message; err.hidden = false; }
+    finally { btn.disabled = false; btn.textContent = 'Send'; }
+  });
+
+  $('mx-file').addEventListener('change', (e) => {
+    const input = e.target as HTMLInputElement;
+    state.files.push(...Array.from(input.files || []));
+    if (state.files.length > 10) { state.files = state.files.slice(0, 10); toast('Up to 10 attachments.', 'error'); }
+    input.value = ''; renderFiles();
+  });
+  $('mx-copy-btn').addEventListener('click', () => { $('mx-copies').hidden = false; $('mx-copy-btn').hidden = true; field('cc').focus(); });
+  dialog.querySelectorAll('[data-dialog-close]').forEach((b) => b.addEventListener('click', () => {
+    if (field('text').value.trim().length > 40 && !confirm('Discard this message?')) return;
+    dialog.close();
+  }));
+
+  // ---- Wiring ----
+  $('mx-compose').addEventListener('click', () => compose('new'));
+  $('mx-tools').addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-act]'); if (b) act(b.dataset.act!); });
+  $('mx-close').addEventListener('click', close);
+  $('mx-scrim').addEventListener('click', close);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !dialog.open) close(); });
+  $('mx-folders').addEventListener('click', (e) => {
+    const chip = (e.target as HTMLElement).closest<HTMLElement>('[data-folder]'); if (!chip) return;
+    document.querySelectorAll('#mx-folders [data-folder]').forEach((c) => c.classList.toggle('is-active', c === chip));
+    state.folder = chip.dataset.folder!; state.page = 1; state.version = ''; close(); load();
+  });
+  let timer: number | undefined;
+  $('mx-search').addEventListener('input', (e) => {
+    clearTimeout(timer);
+    timer = window.setTimeout(() => { state.q = ((e.target as HTMLInputElement).value || '').trim(); state.page = 1; state.version = ''; load(); }, 250);
+  });
+  $('mx-search').addEventListener('submit', (e) => e.preventDefault());
+  $('mx-prev').addEventListener('click', () => { if (state.page > 1) { state.page--; state.version = ''; load(); } });
+  $('mx-next').addEventListener('click', () => { if (state.hasMore) { state.page++; state.version = ''; load(); } });
+
+  load();
+  // New mail shows up within a few seconds while the page is open.
+  setInterval(() => { if (document.visibilityState === 'visible') load(true); }, 8000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') load(true); });
+</script>

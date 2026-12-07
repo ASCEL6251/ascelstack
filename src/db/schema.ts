@@ -1,4 +1,4 @@
-import { pgSchema, uuid, varchar, text, timestamp, jsonb, index, uniqueIndex, numeric, integer, boolean } from 'drizzle-orm/pg-core';
+import { pgSchema, uuid, varchar, text, timestamp, jsonb, index, uniqueIndex, numeric, integer, boolean, customType } from 'drizzle-orm/pg-core';
 import { relations, sql } from 'drizzle-orm';
 
 /** Website tables live in their own schema in the shared AscelStack database, away from the public data API. */
@@ -410,6 +410,64 @@ export const agreementAuditLogs = web.table(
     index('agreement_audit_logs_action_idx').on(table.action),
     index('agreement_audit_logs_created_at_idx').on(table.createdAt),
   ]
+);
+
+// 14. Team mailbox: mail received through Cloudflare Email Routing and sent through Resend
+const bytea = customType<{ data: Uint8Array; driverData: Uint8Array }>({ dataType: () => 'bytea' });
+
+export type MailAddress = { address: string; name?: string };
+
+export const mailMessages = web.table(
+  'mail_messages',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    mailbox: text('mailbox').notNull(),
+    folder: text('folder').notNull().default('inbox'), // inbox | sent | archive | trash | spam
+    direction: text('direction').notNull(), // in | out
+    messageId: text('message_id'),
+    inReplyTo: text('in_reply_to'),
+    refs: text('refs').array().notNull().default([]),
+    threadId: text('thread_id').notNull(),
+    fromAddress: text('from_address').notNull(),
+    fromName: text('from_name'),
+    toAddresses: jsonb('to_addresses').$type<MailAddress[]>().notNull().default([]),
+    ccAddresses: jsonb('cc_addresses').$type<MailAddress[]>().notNull().default([]),
+    replyTo: text('reply_to'),
+    subject: text('subject').notNull().default(''),
+    snippet: text('snippet').notNull().default(''),
+    bodyText: text('body_text'),
+    bodyHtml: text('body_html'),
+    hasAttachments: boolean('has_attachments').notNull().default(false),
+    isRead: boolean('is_read').notNull().default(false),
+    isStarred: boolean('is_starred').notNull().default(false),
+    status: text('status').notNull().default('received'), // received | sending | sent | failed
+    providerId: text('provider_id'),
+    error: text('error'),
+    sentBy: text('sent_by'),
+    sizeBytes: integer('size_bytes'),
+    receivedAt: timestamp('received_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index('mail_messages_list_idx').on(table.mailbox, table.folder, table.receivedAt),
+    index('mail_messages_thread_idx').on(table.threadId),
+  ]
+);
+
+export const mailAttachments = web.table(
+  'mail_attachments',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    messageId: uuid('message_id').notNull().references(() => mailMessages.id, { onDelete: 'cascade' }),
+    filename: text('filename').notNull(),
+    contentType: text('content_type').notNull().default('application/octet-stream'),
+    sizeBytes: integer('size_bytes').notNull(),
+    contentId: text('content_id'),
+    isInline: boolean('is_inline').notNull().default(false),
+    data: bytea('data').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index('mail_attachments_message_idx').on(table.messageId)]
 );
 
 // Relations
