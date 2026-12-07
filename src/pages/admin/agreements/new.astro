@@ -837,9 +837,9 @@ try {
     });
 
     container.querySelectorAll('[data-action="remove-clause"]').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', async () => {
         const idx = parseInt(btn.getAttribute('data-index'), 10);
-        if (confirm(`Remove Section ${idx + 1}: "${activeClauses[idx].title}"?`)) {
+        if (await ascConfirm(`"${activeClauses[idx].title}" will be removed and the sections renumbered.`, { title: `Remove section ${idx + 1}?`, ok: 'Remove section', danger: true })) {
           activeClauses.splice(idx, 1);
           activeClauses.forEach((c, i) => (c.sectionNumber = i + 1));
           renderClausesEditor();
@@ -856,8 +856,8 @@ try {
   document.getElementById('btn-collapse-all-clauses')?.addEventListener('click', () => {
     document.querySelectorAll('.clause-card-body').forEach((b) => (b.style.display = 'none'));
   });
-  document.getElementById('btn-reset-default-clauses')?.addEventListener('click', () => {
-    if (confirm('Reset all clauses to the standard 25 sections? Any custom text changes will be overwritten.')) {
+  document.getElementById('btn-reset-default-clauses')?.addEventListener('click', async () => {
+    if (await ascConfirm('Any custom text changes will be overwritten.', { title: 'Reset to the standard 25 sections?', ok: 'Reset clauses', danger: true })) {
       activeClauses = JSON.parse(JSON.stringify(standardClauses));
       renderClausesEditor();
       showToast('Reset to standard 25 legal clauses');

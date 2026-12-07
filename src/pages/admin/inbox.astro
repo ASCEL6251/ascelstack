@@ -4,10 +4,12 @@ export const prerender = false;
 import AdminLayout from '../../layouts/AdminLayout.astro';
 import { getAdminSession } from '../../lib/admin-auth';
 import { mailboxes } from '../../lib/server/mail';
+import { MAIL_PRESETS } from '../../lib/mail-presets';
 
 const session = await getAdminSession(Astro);
 if (!session) return Astro.redirect('/admin/login');
 const boxes = mailboxes();
+const presetGroups = [...new Set(MAIL_PRESETS.map((p) => p.group))];
 ---
 
 <AdminLayout title="Inbox" activeNav="inbox" breadcrumbs={[{ label: 'Inbox' }]} session={session}>
@@ -70,6 +72,17 @@ const boxes = mailboxes();
     <form method="dialog" id="mx-form" class="o-form">
       <div class="mx-dialog-head"><h2 id="mx-dialog-title">New message</h2>
         <button type="button" class="o-icon-btn" data-dialog-close aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button></div>
+      <div class="mx-presets">
+        <label>Template
+          <select id="mx-preset">
+            <option value="">Start from a template…</option>
+            {presetGroups.map((g) => (
+              <optgroup label={g}>{MAIL_PRESETS.filter((p) => p.group === g).map((p) => <option value={p.id}>{p.label}</option>)}</optgroup>
+            ))}
+          </select>
+        </label>
+        <button type="button" class="o-btn o-btn-secondary o-btn-sm" id="mx-preview-btn">Preview</button>
+      </div>
       <label class="mx-from" hidden>From <select name="from">{boxes.map((b) => <option value={b}>{b}</option>)}</select></label>
       <label>To <input name="to" type="text" inputmode="email" autocomplete="off" placeholder="name@company.com, another@company.com" required /></label>
       <div class="mx-copies" id="mx-copies" hidden>
@@ -78,7 +91,11 @@ const boxes = mailboxes();
       </div>
       <button type="button" class="o-link mx-copy-btn" id="mx-copy-btn">Add Cc or Bcc</button>
       <label>Subject <input name="subject" type="text" maxlength="300" required /></label>
-      <label>Message <textarea name="text" rows="12" maxlength="100000" required></textarea></label>
+      <label class="mx-message">Message <textarea name="text" rows="12" maxlength="100000" required></textarea></label>
+      <div class="mx-preview" id="mx-preview" hidden>
+        <p class="mx-preview-note">How the client will see it. Words in [brackets] still need replacing.</p>
+        <iframe id="mx-preview-frame" title="Email preview" sandbox="allow-popups allow-popups-to-escape-sandbox"></iframe>
+      </div>
       <div class="mx-files">
         <label class="o-btn o-btn-secondary o-btn-sm mx-attach">Attach files<input type="file" id="mx-file" multiple hidden /></label>
         <div class="mx-file-list" id="mx-file-list"></div>
@@ -130,7 +147,12 @@ const boxes = mailboxes();
   .mx-att { display: inline-flex; gap: 6px; align-items: center; font-size: .76rem; padding: 4px 9px; border-radius: 6px; border: 1px solid var(--border-subtle); background: var(--surface-sunken); max-width: 100%; }
   .mx-att span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .mx-failed { margin: 0 12px 12px; font-size: .78rem; color: var(--bad, #b42318); }
-  .mx-compose { width: min(680px, calc(100vw - 24px)); }
+  .mx-compose { width: min(720px, calc(100vw - 24px)); }
+  .mx-presets { display: flex; gap: 10px; align-items: end; padding: 10px 12px; border: 1px solid var(--border-subtle); border-radius: 10px; background: var(--surface-sunken); }
+  .mx-presets label { flex: 1; margin: 0; }
+  .mx-preview { display: grid; gap: 6px; }
+  .mx-preview-note { margin: 0; font-size: .78rem; color: var(--text-muted); }
+  .mx-preview iframe { width: 100%; height: min(60vh, 560px); border: 1px solid var(--border-subtle); border-radius: 10px; background: #eef2f6; }
   .mx-dialog-head { display: flex; justify-content: space-between; align-items: center; }
   .mx-dialog-head h2 { margin: 0; font-size: 1.05rem; }
   .mx-copies { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -150,6 +172,8 @@ const boxes = mailboxes();
 </style>
 
 <script>
+  import { MAIL_PRESETS } from '../../lib/mail-presets';
+  const ask = (message: string, opts?: Record<string, unknown>) => (window as any).ascConfirm(message, opts) as Promise<boolean>;
   type Addr = { address: string; name?: string };
   type Row = { id: string; folder: string; direction: 'in' | 'out'; fromAddress: string; fromName: string | null; toAddresses: Addr[]; subject: string; snippet: string; hasAttachments: boolean; isRead: boolean; isStarred: boolean; status: string; receivedAt: string };
   type Msg = Row & { ccAddresses: Addr[]; replyTo: string | null; bodyText: string | null; bodyHtml: string | null; error: string | null; sentBy: string | null; attachments: { id: string; filename: string; contentType: string; sizeBytes: number }[] };
@@ -331,7 +355,7 @@ const boxes = mailboxes();
     try {
       const ids = threadIds();
       if (kind === 'purge') {
-        if (!confirm('Delete this conversation forever? This cannot be undone.')) return;
+        if (!(await ask('Delete this conversation forever? This cannot be undone.', { ok: 'Delete forever', danger: true }))) return;
         await api('/api/admin/mail', { method: 'DELETE', body: JSON.stringify({ ids }) });
         toast('Deleted forever');
       } else {
@@ -358,7 +382,7 @@ const boxes = mailboxes();
 
   function compose(kind: 'new' | 'reply' | 'replyAll' | 'forward', t?: Thread, m?: Msg) {
     if (!state.canSend) { toast('Sending is not set up yet.', 'error'); return; }
-    form.reset(); state.files = []; renderFiles(); state.replyTo = '';
+    form.reset(); state.files = []; renderFiles(); state.replyTo = ''; showPreview(false);
     $('mx-error').hidden = true; $('mx-copies').hidden = true; $('mx-copy-btn').hidden = false;
     (form.querySelector('.mx-from') as HTMLElement).hidden = MAILBOXES.length < 2;
     $('mx-dialog-title').textContent = { new: 'New message', reply: 'Reply', replyAll: 'Reply all', forward: 'Forward' }[kind];
@@ -387,6 +411,42 @@ const boxes = mailboxes();
     focus.focus();
     if (focus === field('text')) field('text').setSelectionRange(0, 0);
   }
+
+  // ---- Templates and preview ----
+  const presetSel = $<HTMLSelectElement>('mx-preset');
+  const previewBtn = $<HTMLButtonElement>('mx-preview-btn');
+  function showPreview(on: boolean) {
+    $('mx-preview').hidden = !on;
+    (form.querySelector('.mx-message') as HTMLElement).hidden = on;
+    previewBtn.textContent = on ? 'Edit' : 'Preview';
+  }
+  presetSel.addEventListener('change', async () => {
+    const p = MAIL_PRESETS.find((x) => x.id === presetSel.value);
+    if (!p) return;
+    const current = field('text').value;
+    const quoteAt = current.search(/\n\n(On .+ wrote:|---------- Forwarded message)/);
+    const own = (quoteAt >= 0 ? current.slice(0, quoteAt) : current).trim();
+    if (own.length > 40 && !(await ask('Replace what you have written with this template?', { ok: 'Replace' }))) { presetSel.value = ''; return; }
+    const rest = quoteAt >= 0 ? current.slice(quoteAt) : '';
+    field('text').value = p.text + rest;
+    if (!state.replyTo || !field('subject').value) field('subject').value = p.subject;
+    presetSel.value = '';
+    showPreview(false);
+    const ta = field('text'); ta.focus();
+    const at = ta.value.indexOf('['); if (at >= 0) ta.setSelectionRange(at, ta.value.indexOf(']', at) + 1);
+    toast(`Template added: ${p.label}. Replace the words in [brackets].`);
+  });
+  previewBtn.addEventListener('click', async () => {
+    if (!$('mx-preview').hidden) return showPreview(false);
+    previewBtn.disabled = true;
+    try {
+      const res = await fetch('/api/admin/mail/preview', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subject: field('subject').value, text: field('text').value }) });
+      if (!res.ok) throw new Error('Could not show the preview.');
+      $<HTMLIFrameElement>('mx-preview-frame').srcdoc = await res.text();
+      showPreview(true);
+    } catch (e: any) { toast(e.message, 'error'); }
+    finally { previewBtn.disabled = false; }
+  });
 
   const toBase64 = (file: File) => new Promise<string>((res, rej) => {
     const r = new FileReader();
@@ -423,8 +483,8 @@ const boxes = mailboxes();
     input.value = ''; renderFiles();
   });
   $('mx-copy-btn').addEventListener('click', () => { $('mx-copies').hidden = false; $('mx-copy-btn').hidden = true; field('cc').focus(); });
-  dialog.querySelectorAll('[data-dialog-close]').forEach((b) => b.addEventListener('click', () => {
-    if (field('text').value.trim().length > 40 && !confirm('Discard this message?')) return;
+  dialog.querySelectorAll('[data-dialog-close]').forEach((b) => b.addEventListener('click', async () => {
+    if (field('text').value.trim().length > 40 && !(await ask('Discard this message?', { ok: 'Discard', danger: true }))) return;
     dialog.close();
   }));
 

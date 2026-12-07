@@ -17,6 +17,8 @@ if (!data) return Astro.redirect('/404');
 const { agreement: a, clientSig, providerSig } = data;
 const executed = Boolean(clientSig && providerSig);
 const autoDownload = Astro.url.searchParams.has('download');
+// Printed by the server for an email attachment: leave out analytics.
+const serverPdf = Astro.url.searchParams.has('pdf');
 
 // Becomes the default file name in the browser's "Save as PDF" dialog.
 const slug = (s: string) => s.replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '-');
@@ -42,7 +44,7 @@ const pageCss = `
 <!doctype html>
 <html lang="en">
   <head>
-    <GoogleTag />
+    {!serverPdf && <GoogleTag />}
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex, nofollow" />

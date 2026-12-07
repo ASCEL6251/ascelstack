@@ -166,7 +166,7 @@ const qs = (over: Record<string, string | number | undefined>) => {
   const toast = (m: string, t: 'success' | 'error' = 'success') => (window as any).showAdminToast?.(m, t);
   document.querySelectorAll<HTMLButtonElement>('[data-delete]').forEach((btn) => btn.addEventListener('click', async () => {
     const number = btn.dataset.number;
-    if (!confirm(`Delete request ${number}? This cannot be undone.`)) return;
+    if (!(await ascConfirm('This permanently deletes the request and its quotation. It cannot be undone.', { title: `Delete request ${number}?`, ok: 'Delete request', danger: true }))) return;
     btn.disabled = true;
     try {
       const res = await fetch(`/api/admin/quotations/${btn.dataset.delete}`, { method: 'DELETE' });

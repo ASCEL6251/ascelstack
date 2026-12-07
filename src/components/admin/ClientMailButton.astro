@@ -1,0 +1,147 @@
+---
+/**
+ * "Email client" button + dialog. Opening it loads a draft written from the record's saved state (GET endpoint);
+ * the admin can edit it and presses Send (POST endpoint). Nothing is sent without that click.
+ */
+interface Props {
+  endpoint: string;
+  label?: string;
+  title?: string;
+  class?: string;
+}
+const { endpoint, label = 'Email client', title = 'Email the client', class: cls = 'btn btn-sm btn-ghost' } = Astro.props;
+const uid = `cm-${Math.random().toString(36).slice(2, 8)}`;
+---
+
+<button type="button" class={`${cls} cm-open`} data-cm-open={uid}>
+  <svg class="i" aria-hidden="true" style="width:15px;height:15px"><use href="#i-mail" /></svg>
+  <span>{label}</span>
+</button>
+
+<dialog class="o-dialog cm-dialog" id={uid} data-endpoint={endpoint} aria-labelledby={`${uid}-title`}>
+  <form method="dialog" class="o-form cm-form">
+    <div class="cm-head">
+      <h2 id={`${uid}-title`}>{title}</h2>
+      <button type="button" class="o-icon-btn" data-cm-close aria-label="Close"><svg class="i"><use href="#i-x" /></svg></button>
+    </div>
+    <p class="cm-loading">Writing the email from the current state…</p>
+    <div class="cm-body" hidden>
+      <p class="cm-from">From <b data-cm-from></b></p>
+      <label>To <input name="to" type="email" autocomplete="off" required /></label>
+      <label>Subject <input name="subject" type="text" maxlength="300" required /></label>
+      <label>Message <textarea name="text" rows="14" maxlength="20000" required></textarea></label>
+      <label class="cm-attach" hidden><input type="checkbox" name="attachPdf" /> <span>Attach the agreement PDF <small data-cm-file></small></span></label>
+      <p class="o-msg cm-note" hidden></p>
+    </div>
+    <p class="o-msg bad cm-error" hidden></p>
+    <div class="o-dialog-actions">
+      <button type="button" class="o-btn o-btn-secondary" data-cm-close>Cancel</button>
+      <button type="submit" class="o-btn o-btn-primary cm-send" disabled>Send</button>
+    </div>
+  </form>
+</dialog>
+
+<style is:global>
+  .cm-open { display: inline-flex; align-items: center; gap: 6px; }
+  .cm-dialog { width: min(640px, calc(100vw - 24px)); }
+  .cm-head { display: flex; justify-content: space-between; align-items: center; }
+  .cm-head h2 { margin: 0; font-size: 1.05rem; }
+  .cm-body { display: grid; gap: 12px; }
+  .cm-from { margin: 0; font-size: .82rem; color: var(--text-muted); }
+  .cm-loading { color: var(--text-muted); font-size: .88rem; }
+  .cm-attach { display: flex !important; flex-direction: row !important; align-items: center; gap: 8px; font-size: .88rem; }
+  .cm-attach small { color: var(--text-faint); font-family: var(--font-mono, monospace); font-size: .74rem; }
+  .cm-dialog textarea { font: inherit; line-height: 1.5; }
+</style>
+
+<script is:inline>
+  (() => {
+    if (window.__cmReady) return;
+    window.__cmReady = true;
+    const show = (el, on) => { if (el) el.hidden = !on; };
+
+    async function open(dialog) {
+      const form = dialog.querySelector('form');
+      const err = dialog.querySelector('.cm-error');
+      const send = dialog.querySelector('.cm-send');
+      show(dialog.querySelector('.cm-loading'), true);
+      show(dialog.querySelector('.cm-body'), false);
+      show(err, false);
+      send.disabled = true;
+      send.textContent = 'Send';
+      dialog.showModal();
+      try {
+        const res = await fetch(dialog.dataset.endpoint, { headers: { Accept: 'application/json' } });
+        const d = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(d.error || 'Could not prepare the email.');
+        form.to.value = d.to || '';
+        form.subject.value = d.subject || '';
+        form.text.value = d.text || '';
+        dialog.querySelector('[data-cm-from]').textContent = d.from || '';
+        const attach = dialog.querySelector('.cm-attach');
+        show(attach, Boolean(d.canAttach));
+        form.attachPdf.checked = Boolean(d.attachPdf);
+        dialog.querySelector('[data-cm-file]').textContent = d.fileName ? `(${d.fileName})` : '';
+        const note = dialog.querySelector('.cm-note');
+        note.textContent = d.note || '';
+        show(note, Boolean(d.note));
+        show(dialog.querySelector('.cm-loading'), false);
+        show(dialog.querySelector('.cm-body'), true);
+        if (!d.canSend) {
+          err.textContent = 'Sending is not set up yet (no Resend key on the website).';
+          show(err, true);
+        } else {
+          send.disabled = false;
+        }
+      } catch (e) {
+        show(dialog.querySelector('.cm-loading'), false);
+        err.textContent = e.message;
+        show(err, true);
+      }
+    }
+
+    document.addEventListener('click', (ev) => {
+      const opener = ev.target.closest('[data-cm-open]');
+      if (opener) {
+        const dialog = document.getElementById(opener.dataset.cmOpen);
+        if (dialog) open(dialog);
+        return;
+      }
+      const closer = ev.target.closest('[data-cm-close]');
+      if (closer) closer.closest('dialog')?.close();
+    });
+
+    document.addEventListener('submit', async (ev) => {
+      const form = ev.target;
+      if (!form.classList?.contains('cm-form')) return;
+      ev.preventDefault();
+      const dialog = form.closest('dialog');
+      const err = dialog.querySelector('.cm-error');
+      const send = dialog.querySelector('.cm-send');
+      show(err, false);
+      send.disabled = true;
+      send.textContent = form.attachPdf.checked && !dialog.querySelector('.cm-attach').hidden ? 'Creating PDF and sending…' : 'Sending…';
+      try {
+        const res = await fetch(dialog.dataset.endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            to: form.to.value,
+            subject: form.subject.value,
+            text: form.text.value,
+            attachPdf: !dialog.querySelector('.cm-attach').hidden && form.attachPdf.checked,
+          }),
+        });
+        const d = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(d.error || 'The email could not be sent.');
+        send.textContent = 'Sent';
+        setTimeout(() => { dialog.close(); location.reload(); }, 700);
+      } catch (e) {
+        err.textContent = e.message;
+        show(err, true);
+        send.disabled = false;
+        send.textContent = 'Send';
+      }
+    });
+  })();
+</script>

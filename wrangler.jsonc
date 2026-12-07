@@ -10,6 +10,8 @@
     "binding": "ASSETS",
     "directory": "./dist"
   },
+  // Headless Chrome (Cloudflare Browser Rendering) prints agreement PDFs for the "Email client" button.
+  "browser": { "binding": "BROWSER" },
   "observability": {
     "enabled": true
   },

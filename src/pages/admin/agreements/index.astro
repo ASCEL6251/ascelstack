@@ -186,12 +186,12 @@ const FILTERS: [string, string, number][] = [
   document.querySelectorAll<HTMLButtonElement>('[data-copy-link]').forEach((btn) => btn.addEventListener('click', async () => {
     const link = `${location.origin}/agreements/${btn.dataset.copyLink}`;
     try { await navigator.clipboard.writeText(link); toast('Signing link copied. Send it to the client.'); }
-    catch { prompt('Copy the signing link:', link); }
+    catch { void ascPrompt('Copy this secure link and send it to the client.', { title: 'Signing link', value: link, readonly: true }); }
   }));
 
   document.querySelectorAll<HTMLButtonElement>('[data-delete]').forEach((btn) => btn.addEventListener('click', async () => {
     const number = btn.dataset.number;
-    if (!confirm(`Delete agreement ${number}? This cannot be undone.`)) return;
+    if (!(await ascConfirm('This permanently deletes the agreement, its signatures and history. It cannot be undone.', { title: `Delete agreement ${number}?`, ok: 'Delete agreement', danger: true }))) return;
     btn.disabled = true;
     try {
       const res = await fetch(`/api/admin/agreements/${btn.dataset.delete}`, { method: 'DELETE' });

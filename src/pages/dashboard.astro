@@ -2,6 +2,7 @@
 export const prerender = false;
 import GoogleTag from '../components/GoogleTag.astro';
 import BrandMark from '../components/BrandMark.astro';
+import UiDialogs from '../components/UiDialogs.astro';
 import '../styles/one.css';
 import { getAuthenticatedUser } from '../lib/auth';
 import { CONSENT_VERSION, hasCurrentConsent } from '../lib/consent';
@@ -305,6 +306,7 @@ const avatar = /^https:\/\//.test(initial.user.avatar) ? initial.user.avatar : '
     </dialog>
     <div class="o-toast" data-toast role="status" hidden></div>
     <script id="db-data" type="application/json" set:html={JSON.stringify(initial).replace(/</g, '\\u003c')}></script>
+    <UiDialogs />
   </body>
 </html>
 
@@ -541,7 +543,7 @@ const avatar = /^https:\/\//.test(initial.user.avatar) ? initial.user.avatar : '
     const note = h('textarea', { rows: '2', maxlength: '1000', placeholder: 'Anything we should know? (optional)' }) as HTMLTextAreaElement;
     const msg = h('p', { class: 'o-msg bad', role: 'alert', hidden: true });
     const act = async (action: 'approve' | 'decline', btn: HTMLButtonElement) => {
-      if (action === 'decline' && !confirm('Decline this quotation? Our team will be in touch.')) return;
+      if (action === 'decline' && !(await ascConfirm('Our team will be in touch to talk through it.', { title: 'Decline this quotation?', ok: 'Decline', danger: true }))) return;
       btn.disabled = true; msg.hidden = true;
       try {
         const res = await fetch('/api/customer/requests', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: r.id, action, note: note.value.trim() || undefined }) });
@@ -618,7 +620,7 @@ const avatar = /^https:\/\//.test(initial.user.avatar) ? initial.user.avatar : '
   root.querySelectorAll<HTMLElement>('[data-layout]').forEach((b) => b.addEventListener('click', () => { layout = b.dataset.layout!; syncLayout(); renderRequests(); }));
   $('[data-req-search]').addEventListener('input', () => renderRequests());
   async function cancel(r: Req) {
-    if (!confirm(`Cancel request ${r.number}?`)) return;
+    if (!(await ascConfirm('Our team will be notified. You can raise a new request at any time.', { title: `Cancel request ${r.number}?`, ok: 'Cancel request', cancel: 'Keep it', danger: true }))) return;
     const res = await fetch('/api/customer/requests', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: r.id, action: 'cancel' }) });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) return toast(body.error || 'Could not cancel this request.');
@@ -688,7 +690,7 @@ const avatar = /^https:\/\//.test(initial.user.avatar) ? initial.user.avatar : '
             h('span', { text: String(l.qty) }), h('button', { type: 'button', 'aria-label': 'Increase', text: '+', onclick: () => setQty(l.id, l.pkg, l.qty + 1) })),
           h('div', { class: 'price' }, l.total === null ? 'On quote' : money(l.total), l.quote.recurrence !== 'once' ? h('small', { text: `per ${l.quote.recurrence}` }) : null),
           h('button', { class: 'o-x', type: 'button', 'aria-label': `Remove ${l.name}`, text: '×', onclick: () => removeItem(l.id, l.pkg) }));
-      })), h('div', { style: 'padding:8px var(--pad) 10px' }, h('button', { class: 'o-link', type: 'button', text: 'Clear cart', onclick: () => { if (confirm('Remove everything from your cart?')) clearCart(); } })));
+      })), h('div', { style: 'padding:8px var(--pad) 10px' }, h('button', { class: 'o-link', type: 'button', text: 'Clear cart', onclick: async () => { if (await ascConfirm('This removes every service from your cart.', { title: 'Clear your cart?', ok: 'Clear cart', danger: true })) clearCart(); } })));
     }
     $('[data-totals]').replaceChildren(...(est.groups.length ? est.groups.map((g) => h('div', {}, g.recurrence === 'once' ? 'One-time estimate' : `Recurring (${g.recurrence})`,
       h('b', { text: money(g.subtotal) }), h('small', { text: `+ ${money(g.gst)} GST` }))) : [h('div', {}, 'Add services to see an estimate.')]),

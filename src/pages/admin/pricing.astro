@@ -604,7 +604,7 @@ const disciplines = Array.from(new Set(serviceItems.map((s) => s.discipline))).s
         timestamp: Date.now(),
       });
     } catch (err: any) {
-      alert(`Error toggling status: ${err.message}`);
+      (window as any).showAdminToast?.(`Could not change the status: ${err.message}`, 'error');
       btn.textContent = oldText;
     } finally {
       btn.disabled = false;
@@ -953,7 +953,7 @@ const disciplines = Array.from(new Set(serviceItems.map((s) => s.discipline))).s
         timestamp: Date.now(),
       });
     } catch (err: any) {
-      alert(`Error saving pricing: ${err.message}`);
+      (window as any).showAdminToast?.(`Could not save pricing: ${err.message}`, 'error');
     } finally {
       saveBtn.disabled = false;
       saveSpinner.hidden = true;

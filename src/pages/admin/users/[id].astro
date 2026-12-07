@@ -799,7 +799,9 @@ const totalUserSpent = userQuotations
     const btnSuspend = document.getElementById('btn-suspend-user');
     btnSuspend?.addEventListener('click', async () => {
       const action = btnSuspend.dataset.action;
-      if (!confirm(action === 'suspend' ? 'Suspend this account? The customer will be signed out and cannot sign in until restored.' : 'Restore sign-in for this account?')) return;
+      if (!(await (action === 'suspend'
+        ? ascConfirm('The customer will be signed out and cannot sign in until you restore access.', { title: 'Suspend this account?', ok: 'Suspend', danger: true })
+        : ascConfirm('The customer will be able to sign in again.', { title: 'Restore sign-in?', ok: 'Restore' })))) return;
       try {
         btnSuspend.setAttribute('disabled', 'true');
         await userAction('PATCH', { action });
@@ -810,7 +812,7 @@ const totalUserSpent = userQuotations
     const btnDelete = document.getElementById('btn-delete-user');
     btnDelete?.addEventListener('click', async () => {
       const email = btnDelete.dataset.email;
-      const typed = prompt(`This permanently deletes the sign-in account, businesses, requests and quotations for ${email}.\n\nType the email address to confirm:`);
+      const typed = await ascPrompt(`This permanently deletes the sign-in account, businesses, requests and quotations for ${email}. It cannot be undone.`, { title: 'Delete this account?', placeholder: String(email), match: String(email), ok: 'Delete account', danger: true });
       if (typed == null) return;
       if (typed.trim().toLowerCase() !== String(email).toLowerCase()) { window.showAdminToast?.('The email did not match. Nothing was deleted.', 'error'); return; }
       try {

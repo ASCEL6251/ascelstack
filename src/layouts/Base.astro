@@ -1,4 +1,5 @@
 ---
+import UiDialogs from '../components/UiDialogs.astro';
 import GoogleTag from '../components/GoogleTag.astro';
 import '../styles/global.css';
 import Nav from '../components/Nav.astro';
@@ -69,5 +70,6 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
       import { initMotion } from '../scripts/motion';
       initMotion();
     </script>
+    <UiDialogs />
   </body>
 </html>

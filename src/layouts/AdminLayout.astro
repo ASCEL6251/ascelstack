@@ -1,4 +1,5 @@
 ---
+import UiDialogs from '../components/UiDialogs.astro';
 import GoogleTag from '../components/GoogleTag.astro';
 import BrandMark from '../components/BrandMark.astro';
 export const prerender = false;
@@ -275,5 +276,6 @@ const inTabs = TABS.some(([k]) => k === activeNav);
       labelTables();
       new MutationObserver(() => labelTables()).observe(document.body, { childList: true, subtree: true });
     </script>
+    <UiDialogs />
   </body>
 </html>

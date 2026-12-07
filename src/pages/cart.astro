@@ -493,7 +493,7 @@ const serverUser = authData
       clearCart();
       location.href = '/dashboard#requests';
     } catch (err: any) {
-      alert(err.message || 'Failed to submit estimate');
+      void ascAlert(err.message || 'Please try again in a moment.', { title: 'The estimate could not be submitted' });
       busy = false;
       renderActions(true);
     }

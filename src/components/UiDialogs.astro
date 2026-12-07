@@ -1,0 +1,116 @@
+---
+/**
+ * In-page replacements for the browser's alert / confirm / prompt boxes ("ascelstack.com says…").
+ * Promise-based, so callers write `if (!(await ascConfirm('Delete?'))) return;`.
+ *
+ *   ascConfirm(message, { title, ok, cancel, danger })                 -> Promise<boolean>
+ *   ascPrompt(message, { title, value, placeholder, ok, danger,
+ *                        match, multiline, readonly, required })      -> Promise<string | null>
+ *   ascAlert(message, { title, ok })                                   -> Promise<void>
+ *
+ * `match` only enables OK once the typed text equals it (for "type the email to confirm").
+ * `readonly` shows a value to copy, with a Copy button.
+ */
+---
+
+<dialog class="ascd" id="ascd" aria-labelledby="ascd-title" aria-describedby="ascd-msg">
+  <form method="dialog" class="ascd-form">
+    <h2 id="ascd-title" class="ascd-title"></h2>
+    <p id="ascd-msg" class="ascd-msg"></p>
+    <div class="ascd-field" hidden>
+      <input class="ascd-input" type="text" autocomplete="off" spellcheck="false" />
+      <textarea class="ascd-area" rows="3" hidden></textarea>
+      <p class="ascd-hint" hidden></p>
+    </div>
+    <div class="ascd-actions">
+      <button type="button" class="ascd-btn ascd-cancel" value="cancel">Cancel</button>
+      <button type="submit" class="ascd-btn ascd-ok" value="ok">OK</button>
+    </div>
+  </form>
+</dialog>
+
+<style is:global>
+  .ascd { width: min(440px, calc(100vw - 32px)); padding: 0; border: 1px solid var(--border, #dfe4ea); border-radius: 14px; background: var(--surface, #fff); color: var(--text, #17212b); box-shadow: var(--shadow-pop, 0 24px 60px rgba(15, 25, 40, .22)); font: inherit; }
+  .ascd::backdrop { background: rgba(10, 18, 28, .45); backdrop-filter: blur(2px); }
+  .ascd[open] { animation: ascd-in .16s ease-out; }
+  @keyframes ascd-in { from { opacity: 0; transform: translateY(6px) scale(.98); } }
+  .ascd-form { display: grid; gap: 12px; padding: 22px 22px 18px; margin: 0; }
+  .ascd-title { margin: 0; font-size: 1.02rem; font-weight: 650; letter-spacing: -.01em; }
+  .ascd-title:empty { display: none; }
+  .ascd-msg { margin: 0; font-size: .9rem; line-height: 1.55; color: var(--text-muted, #5b6672); white-space: pre-line; overflow-wrap: anywhere; }
+  .ascd-field { display: grid; gap: 6px; }
+  .ascd-input, .ascd-area { width: 100%; box-sizing: border-box; font: inherit; font-size: .9rem; padding: 9px 11px; border: 1px solid var(--border-strong, #c9d1da); border-radius: 9px; background: var(--surface-sunken, #f6f8fa); color: inherit; resize: vertical; }
+  .ascd-input:focus, .ascd-area:focus { outline: 2px solid var(--accent, #5980a6); outline-offset: 1px; border-color: transparent; }
+  .ascd-hint { margin: 0; font-size: .76rem; color: var(--text-faint, #8a94a1); }
+  .ascd-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+  .ascd-btn { font: inherit; font-size: .86rem; font-weight: 560; padding: 8px 16px; border-radius: 9px; border: 1px solid var(--border, #dfe4ea); background: var(--surface, #fff); color: var(--text, #17212b); cursor: pointer; }
+  .ascd-btn:hover { background: var(--surface-sunken, #f3f5f7); }
+  .ascd-ok { background: var(--accent, #1d2d3d); border-color: var(--accent, #1d2d3d); color: var(--accent-text, #fff); }
+  .ascd-ok:hover { background: var(--accent-hover, var(--accent, #1d2d3d)); filter: brightness(1.06); }
+  .ascd-ok:disabled { opacity: .45; cursor: not-allowed; filter: none; }
+  .ascd.is-danger .ascd-ok { background: var(--red, #c4352b); border-color: var(--red, #c4352b); color: #fff; }
+  .ascd-cancel[hidden] { display: none; }
+</style>
+
+<script is:inline>
+  (() => {
+    if (window.ascConfirm) return;
+    const d = document.getElementById('ascd');
+    const $ = (s) => d.querySelector(s);
+    const title = $('.ascd-title'), msg = $('.ascd-msg'), field = $('.ascd-field'), input = $('.ascd-input'),
+      area = $('.ascd-area'), hint = $('.ascd-hint'), ok = $('.ascd-ok'), cancel = $('.ascd-cancel');
+    let settle = null;
+    let mode = 'confirm';
+
+    function open(kind, message, o = {}) {
+      if (settle) settle(kind === 'prompt' ? null : false); // a newer dialog replaces an open one
+      mode = kind;
+      return new Promise((resolve) => {
+        settle = (v) => { settle = null; if (d.open) d.close(); resolve(v); };
+        d.classList.toggle('is-danger', Boolean(o.danger));
+        title.textContent = o.title || '';
+        msg.textContent = message || '';
+        const asks = kind === 'prompt';
+        field.hidden = !asks;
+        const box = o.multiline ? area : input;
+        input.hidden = Boolean(o.multiline); area.hidden = !o.multiline;
+        box.value = o.value || '';
+        box.placeholder = o.placeholder || '';
+        box.readOnly = Boolean(o.readonly);
+        hint.hidden = !o.match && !o.hint;
+        hint.textContent = o.hint || (o.match ? `Type ${o.match} to continue.` : '');
+        cancel.hidden = kind === 'alert';
+        cancel.textContent = o.cancel || (o.readonly ? 'Close' : 'Cancel');
+        ok.textContent = o.ok || (o.readonly ? 'Copy' : kind === 'alert' ? 'OK' : asks ? 'Continue' : 'Confirm');
+        const check = () => {
+          const v = box.value.trim();
+          ok.disabled = asks && !o.readonly && ((o.match && v.toLowerCase() !== String(o.match).toLowerCase()) || (o.required && !v));
+        };
+        box.oninput = check; check();
+        d._opts = o; d._box = box;
+        d.showModal();
+        (asks ? box : (kind === 'alert' ? ok : cancel)).focus();
+        if (asks) box.select();
+      });
+    }
+
+    d.querySelector('form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!settle || ok.disabled) return;
+      const o = d._opts || {};
+      if (mode === 'prompt' && o.readonly) {
+        try { await navigator.clipboard.writeText(d._box.value); ok.textContent = 'Copied'; } catch { d._box.select(); document.execCommand?.('copy'); ok.textContent = 'Copied'; }
+        setTimeout(() => settle && settle(d._box.value), 500);
+        return;
+      }
+      settle(mode === 'prompt' ? d._box.value : mode === 'alert' ? undefined : true);
+    });
+    cancel.addEventListener('click', () => settle && settle(mode === 'prompt' ? null : false));
+    d.addEventListener('cancel', (e) => { e.preventDefault(); if (settle) settle(mode === 'prompt' ? null : mode === 'alert' ? undefined : false); });
+    d.addEventListener('click', (e) => { if (e.target === d && settle && mode !== 'alert') settle(mode === 'prompt' ? null : false); });
+
+    window.ascConfirm = (m, o) => open('confirm', m, o);
+    window.ascPrompt = (m, o) => open('prompt', m, o);
+    window.ascAlert = (m, o) => open('alert', m, o);
+  })();
+</script>

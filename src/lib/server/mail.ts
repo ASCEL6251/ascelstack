@@ -18,6 +18,7 @@ import { and, desc, eq, gte, inArray, sql } from 'drizzle-orm';
 import { env as workerEnv } from 'cloudflare:workers';
 import { db, mailAttachments, mailMessages, type MailAddress } from '../../db';
 import { json } from './http';
+import { brandedHtml } from './mail-layout';
 
 export const MAIL_DOMAIN = 'ascelstack.com';
 const DEFAULT_MAILBOX = `support@${MAIL_DOMAIN}`;
@@ -189,7 +190,7 @@ export async function sendMail(m: Outgoing): Promise<{ id: string; status: 'sent
   const messageId = `<${crypto.randomUUID()}@${MAIL_DOMAIN}>`;
   const refs = parent ? [...(parent.refs ?? []), ...(parent.messageId ? [parent.messageId] : [])].slice(-50) : [];
   const threadId = parent?.threadId ?? messageId;
-  const html = textToHtml(m.text);
+  const html = brandedHtml(m.text, m.subject);
   const text = m.text;
   const files = m.attachments ?? [];
 

@@ -458,7 +458,7 @@ try {
 
   // Delete Agreement handler
   async function handleDeleteAgreement() {
-    if (!confirm('Are you sure you want to permanently delete this agreement? This action cannot be undone.')) {
+    if (!(await ascConfirm('This permanently deletes the agreement, its signatures and history. It cannot be undone.', { title: 'Delete this agreement?', ok: 'Delete agreement', danger: true }))) {
       return;
     }
     try {

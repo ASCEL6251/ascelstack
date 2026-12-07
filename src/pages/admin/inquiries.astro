@@ -234,7 +234,7 @@ if (!session) return Astro.redirect('/admin/login');
 
   $('inq-delete').addEventListener('click', async () => {
     if (!state.current) return;
-    if (!confirm(`Delete enquiry ${state.current.reference} from ${state.current.name}? This cannot be undone.`)) return;
+    if (!(await ascConfirm(`The enquiry from ${state.current.name} will be deleted. This cannot be undone.`, { title: `Delete enquiry ${state.current.reference}?`, ok: 'Delete enquiry', danger: true }))) return;
     try {
       await send('DELETE', { id: state.current.id });
       toast('Enquiry deleted');

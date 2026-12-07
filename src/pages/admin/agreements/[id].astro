@@ -6,6 +6,7 @@ import { getAdminSession } from '../../../lib/admin-auth';
 import { db, agreements, agreementSignatures, agreementAuditLogs, users, businesses } from '../../../db';
 import { eq, desc } from 'drizzle-orm';
 import AgreementDocument from '../../../components/agreement/AgreementDocument.astro';
+import ClientMailButton from '../../../components/admin/ClientMailButton.astro';
 import { loadAgreementByToken } from '../../../lib/agreement-load';
 import { paymentSummary, PAYMENT_METHODS } from '../../../lib/agreement-payments';
 
@@ -285,7 +286,10 @@ const statusDisplay: Record<string, string> = {
               <span>{recipient ? recipient.email : agreement.clientEmail}</span>
               <em>{recipient ? 'Linked account. They see this agreement in their client portal.' : 'No linked account. They see it in their portal when they sign in with this email, or by the link.'}</em>
             </div>
-            {canSend && <button type="button" class="btn btn-primary btn-sm" id="btn-send-agreement">Send to client</button>}
+            <div class="agr-to-actions">
+              {canSend && <button type="button" class="btn btn-primary btn-sm" id="btn-send-agreement">Send to client</button>}
+              <ClientMailButton endpoint={`/api/admin/agreements/${agreement.id}/email`} label={canSend ? 'Email with PDF' : 'Email client'} title={`Email ${agreement.agreementNumber} to the client`} class={canSend ? 'btn btn-sm btn-ghost' : 'btn btn-sm btn-primary'} />
+            </div>
           </div>
 
           {fullySigned ? (
@@ -677,6 +681,8 @@ const statusDisplay: Record<string, string> = {
   .agr-to { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid var(--border-subtle); border-radius: var(--r); background: var(--surface-sunken); margin-bottom: 14px; flex-wrap: wrap; }
   .agr-to > div { display: grid; gap: 1px; min-width: 0; flex: 1 1 240px; }
   .agr-to small { font-size: .72rem; color: var(--text-faint); }
+  .agr-to .cm-open span, .agr-to .cm-dialog span, .agr-to .cm-dialog b, .agr-to .cm-dialog small { font-size: inherit; color: inherit; }
+  .agr-to > .agr-to-actions { display: flex; flex: 0 0 auto; gap: 8px; flex-wrap: wrap; align-items: center; }
   .agr-to b { font-size: .9rem; color: var(--text); }
   .agr-to a:hover b { color: var(--accent-text); }
   .agr-to span { font-size: .82rem; color: var(--text-muted); overflow-wrap: anywhere; }
@@ -733,7 +739,7 @@ const statusDisplay: Record<string, string> = {
         await navigator.clipboard.writeText(code);
         showToast(`Agreement Code "${code}" copied! Send this code to client to enter in their portal.`);
       } catch {
-        prompt('Copy client agreement code:', code);
+        ascPrompt('Copy this code and send it to the client to enter in their portal.', { title: 'Agreement code', value: code, readonly: true });
       }
     });
   });
@@ -747,7 +753,7 @@ const statusDisplay: Record<string, string> = {
         await navigator.clipboard.writeText(url);
         showToast('Secure signing link copied to clipboard!');
       } catch {
-        prompt('Copy client signing link:', url);
+        ascPrompt('Copy this secure link and send it to the client.', { title: 'Signing link', value: url, readonly: true });
       }
     });
   });
@@ -775,7 +781,7 @@ const statusDisplay: Record<string, string> = {
   // Send to the client: makes it visible in their portal
   document.getElementById('btn-send-agreement')?.addEventListener('click', async (e) => {
     const btn = e.currentTarget;
-    if (!confirm('Send this agreement to the client? They will be able to review and sign it in their portal.')) return;
+    if (!(await ascConfirm('They will be able to review and sign it in their client portal.', { title: 'Send this agreement to the client?', ok: 'Send to client' }))) return;
     btn.disabled = true;
     try {
       const res = await fetch(`/api/admin/agreements/${agreementId}/status`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'sent' }) });
@@ -806,7 +812,7 @@ const statusDisplay: Record<string, string> = {
     } catch (err) { showToast(err.message, 'error'); btn.disabled = false; }
   });
   document.querySelectorAll('[data-void]').forEach((b) => b.addEventListener('click', async () => {
-    const reason = prompt(`Remove the payment of ${b.dataset.amount}? Enter a reason (kept in the history):`);
+    const reason = await ascPrompt('Enter a reason. It is kept in the agreement history.', { title: `Remove the payment of ${b.dataset.amount}?`, placeholder: 'For example: entered twice by mistake', ok: 'Remove payment', danger: true, required: true });
     if (!reason || !reason.trim()) return;
     b.disabled = true;
     try { await payPost({ voidId: b.dataset.void, reason: reason.trim() }); showToast('Payment removed.'); setTimeout(() => window.location.reload(), 700); }
@@ -842,7 +848,7 @@ const statusDisplay: Record<string, string> = {
     btn.addEventListener('click', async () => {
       const v = chosen();
       const label = v === 'signed' ? 'reinstate this agreement as active' : `mark this agreement as ${v}`;
-      if (!confirm(`Do you want to ${label}? The client will see the new state.`)) return;
+      if (!(await ascConfirm('The client will see the new state.', { title: `Do you want to ${label}?`, ok: 'Confirm', danger: v !== 'signed' }))) return;
       btn.disabled = true;
       try {
         const res = await fetch(`/api/admin/agreements/${agreementId}/status`, {
@@ -878,7 +884,7 @@ const statusDisplay: Record<string, string> = {
       showToast(`Status updated to "${newStatus}"!`);
       setTimeout(() => window.location.reload(), 800);
     } catch (err) {
-      alert(`Error updating status: ${err.message}`);
+      showToast(`Could not update the status: ${err.message}`, 'error');
     }
   });
 
@@ -993,12 +999,12 @@ const statusDisplay: Record<string, string> = {
     if (sigMode === 'typed') {
       signatureData = document.getElementById('typedSignature')?.value.trim();
       if (!signatureData) {
-        alert('Please enter your signature name');
+        showToast('Type your name to sign.', 'error');
         return;
       }
     } else {
       if (!hasDrawn || !canvas) {
-        alert('Please draw your signature on the pad');
+        showToast('Draw your signature on the pad.', 'error');
         return;
       }
       signatureData = canvas.toDataURL('image/png');
@@ -1026,7 +1032,7 @@ const statusDisplay: Record<string, string> = {
       closeModal();
       setTimeout(() => window.location.reload(), 800);
     } catch (err) {
-      alert(`Signature Error: ${err.message}`);
+      showToast(`Could not sign: ${err.message}`, 'error');
       if (confirmBtn) confirmBtn.disabled = false;
     }
   });
@@ -1034,7 +1040,7 @@ const statusDisplay: Record<string, string> = {
   // Delete Agreement Handler
   document.getElementById('btn-delete-agreement')?.addEventListener('click', async () => {
     const code = document.getElementById('btn-delete-agreement')?.getAttribute('data-number') || '';
-    if (!confirm(`Are you sure you want to permanently delete agreement "${code}"? This action cannot be undone.`)) {
+    if (!(await ascConfirm('This permanently deletes the agreement, its signatures and history. It cannot be undone.', { title: `Delete agreement ${code}?`, ok: 'Delete agreement', danger: true }))) {
       return;
     }
     try {
@@ -1049,7 +1055,7 @@ const statusDisplay: Record<string, string> = {
         window.location.href = '/admin/agreements';
       }, 500);
     } catch (err) {
-      alert(`Delete Error: ${err.message}`);
+      showToast(`Could not delete: ${err.message}`, 'error');
     }
   });
 </script>
