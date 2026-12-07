@@ -248,6 +248,7 @@ export async function sendMail(m: Outgoing): Promise<{ id: string; status: 'sent
       }),
     });
     const data: any = await res.json().catch(() => ({}));
+    await rememberQuota(res, data);
     if (res.ok && data?.id) {
       status = 'sent';
       providerId = String(data.id);
@@ -260,6 +261,93 @@ export async function sendMail(m: Outgoing): Promise<{ id: string; status: 'sent
 
   await db.update(mailMessages).set({ status, providerId, error: error ?? null, updatedAt: new Date() }).where(eq(mailMessages.id, row.id));
   return { id: row.id, status, error };
+}
+
+/*
+ * Sending allowance on Resend's free plan: 100 emails a day (UTC day) and 3,000 a month. Every To, Cc and Bcc
+ * recipient counts as one email. MAIL_DAILY_LIMIT / MAIL_MONTHLY_LIMIT override the numbers after an upgrade.
+ *
+ * Resend reports the exact amount used in the x-resend-daily-quota and x-resend-monthly-quota headers of each
+ * send. We keep the latest reading in KV and add anything sent since; the Sent folder is the fallback count.
+ */
+const QUOTA_KEY = 'mail-quota:resend';
+type QuotaReading = { daily: number | null; monthly: number | null; at: number };
+const quotaStore = (): KVNamespace | null => {
+  const ns = (workerEnv as any)?.SESSION;
+  return ns && typeof ns.get === 'function' ? (ns as KVNamespace) : null;
+};
+const limitSetting = (name: string, fallback: number) => {
+  const n = Number(setting(name));
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : fallback;
+};
+export const mailLimits = () => ({ daily: limitSetting('MAIL_DAILY_LIMIT', 100), monthly: limitSetting('MAIL_MONTHLY_LIMIT', 3000) });
+
+async function rememberQuota(res: Response, data: any): Promise<void> {
+  const store = quotaStore();
+  if (!store) return;
+  const num = (v: string | null) => (v !== null && v.trim() !== '' && Number.isFinite(Number(v)) ? Number(v) : null);
+  let daily = num(res.headers.get('x-resend-daily-quota'));
+  let monthly = num(res.headers.get('x-resend-monthly-quota'));
+  const kind = String(data?.name ?? data?.type ?? '');
+  if (kind === 'daily_quota_exceeded') daily = mailLimits().daily;
+  if (kind === 'monthly_quota_exceeded') monthly = mailLimits().monthly;
+  if (daily === null && monthly === null) return;
+  try {
+    await store.put(QUOTA_KEY, JSON.stringify({ daily, monthly, at: Date.now() } satisfies QuotaReading), { expirationTtl: 40 * 86400 });
+  } catch {
+    console.warn('Mail quota reading not stored');
+  }
+}
+
+export type MailUsage = {
+  limits: { daily: number; monthly: number };
+  today: number;
+  month: number;
+  source: 'resend' | 'sent-folder';
+  resetsDailyAt: string;
+  checkedAt: string;
+};
+
+/** Emails used today (UTC) and this month, against the plan limits. */
+export async function mailUsage(): Promise<MailUsage> {
+  const now = new Date();
+  const dayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  let reading: QuotaReading | null = null;
+  try {
+    const raw = await quotaStore()?.get(QUOTA_KEY);
+    reading = raw ? (JSON.parse(raw) as QuotaReading) : null;
+  } catch {}
+  const since = reading ? new Date(reading.at) : now;
+  const recipients = sql<number>`coalesce(sum(jsonb_array_length(${mailMessages.toAddresses}) + jsonb_array_length(${mailMessages.ccAddresses})), 0)::int`;
+  const [row] = await db
+    .select({
+      today: sql<number>`coalesce(sum(jsonb_array_length(${mailMessages.toAddresses}) + jsonb_array_length(${mailMessages.ccAddresses})) filter (where ${mailMessages.receivedAt} >= ${dayStart.toISOString()}), 0)::int`,
+      month: recipients,
+      after: sql<number>`coalesce(sum(jsonb_array_length(${mailMessages.toAddresses}) + jsonb_array_length(${mailMessages.ccAddresses})) filter (where ${mailMessages.receivedAt} > ${since.toISOString()}), 0)::int`,
+    })
+    .from(mailMessages)
+    .where(and(eq(mailMessages.direction, 'out'), eq(mailMessages.status, 'sent'), gte(mailMessages.receivedAt, monthStart)));
+  const dbToday = Number(row?.today ?? 0);
+  const dbMonth = Number(row?.month ?? 0);
+  const after = Number(row?.after ?? 0);
+  let today = dbToday;
+  let month = dbMonth;
+  let source: MailUsage['source'] = 'sent-folder';
+  if (reading) {
+    const at = new Date(reading.at);
+    if (reading.daily !== null && at >= dayStart) { today = Math.max(today, reading.daily + after); source = 'resend'; }
+    if (reading.monthly !== null && at >= monthStart) { month = Math.max(month, reading.monthly + after); source = 'resend'; }
+  }
+  month = Math.max(month, today);
+  return {
+    limits: mailLimits(),
+    today,
+    month,
+    source,
+    resetsDailyAt: new Date(dayStart.getTime() + 86400000).toISOString(),
+    checkedAt: now.toISOString(),
+  };
 }
 
 /** Unread count per mailbox's inbox, for badges. */

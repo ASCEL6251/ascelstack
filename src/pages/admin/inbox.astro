@@ -13,161 +13,273 @@ const presetGroups = [...new Set(MAIL_PRESETS.map((p) => p.group))];
 ---
 
 <AdminLayout title="Inbox" activeNav="inbox" breadcrumbs={[{ label: 'Inbox' }]} session={session}>
-  <div class="mx" data-mailboxes={boxes.join(',')}>
-    <div class="o-page-head">
-      <div><h1>Inbox</h1><p class="o-sub">Mail for {boxes.join(', ')}. Replies go out from the same address.</p></div>
-      <div class="o-actions"><button type="button" class="o-btn o-btn-primary" id="mx-compose">Write a message</button></div>
-    </div>
+  <div class="mx gm" data-mailboxes={boxes.join(',')}>
+    <aside class="gm-rail" aria-label="Mail folders">
+      <button type="button" class="gm-compose" id="mx-compose">
+        <svg class="i" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>
+        <span>Compose</span>
+      </button>
+      <nav class="gm-folders" id="mx-folders" aria-label="Folders">
+        <button type="button" class="gm-folder is-active" data-folder="inbox"><svg class="i" viewBox="0 0 24 24"><path d="M3 13h5l1.5 3h5L16 13h5"/><path d="M5 5h14l2 8v6H3v-6z"/></svg><span>Inbox</span><em data-count="inbox"></em></button>
+        <button type="button" class="gm-folder" data-folder="sent"><svg class="i" viewBox="0 0 24 24"><path d="M21 3 10 14M21 3l-7 18-4-7-7-4z"/></svg><span>Sent</span><em data-count="sent"></em></button>
+        <button type="button" class="gm-folder" data-folder="archive"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10h14V9M10 13h4"/></svg><span>Archive</span><em data-count="archive"></em></button>
+        <button type="button" class="gm-folder" data-folder="spam"><svg class="i" viewBox="0 0 24 24"><path d="M8 3h8l5 5v8l-5 5H8l-5-5V8z"/><path d="M12 8v5M12 16.5v.5"/></svg><span>Spam</span><em data-count="spam"></em></button>
+        <button type="button" class="gm-folder" data-folder="trash"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg><span>Trash</span><em data-count="trash"></em></button>
+      </nav>
 
-    <div class="o-banner mx-setup" id="mx-setup" hidden></div>
+      <section class="mq" id="mq" aria-labelledby="mq-title" data-state="loading">
+        <h2 id="mq-title">Sending allowance</h2>
+        <div class="mq-meter" id="mq-day">
+          <div class="mq-row"><span>Today</span><b><span data-used>–</span> / <span data-limit>100</span></b></div>
+          <div class="mq-bar" role="progressbar" aria-label="Emails sent today" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
+          <small><span data-left>–</span> left · <span id="mq-reset">resets at midnight UTC</span></small>
+        </div>
+        <div class="mq-meter" id="mq-month">
+          <div class="mq-row"><span>This month</span><b><span data-used>–</span> / <span data-limit>3,000</span></b></div>
+          <div class="mq-bar" role="progressbar" aria-label="Emails sent this month" aria-valuemin="0" aria-valuemax="3000" aria-valuenow="0"><i></i></div>
+          <small><span data-left>–</span> left · resets on the 1st</small>
+        </div>
+        <p class="mq-note"><span id="mq-src">Resend free plan</span>. Each To, Cc and Bcc address counts as one email. Incoming mail is free.</p>
+      </section>
+      <p class="gm-box">{boxes.join(', ')}</p>
+    </aside>
 
-    <div class="mx-bar">
-      <div class="o-seg iq-tabs" id="mx-folders" role="tablist" aria-label="Folders">
-        <button type="button" class="inq-chip is-active" data-folder="inbox">Inbox<em data-count="inbox"></em></button>
-        <button type="button" class="inq-chip" data-folder="sent">Sent<em data-count="sent"></em></button>
-        <button type="button" class="inq-chip" data-folder="archive">Archive<em data-count="archive"></em></button>
-        <button type="button" class="inq-chip" data-folder="spam">Spam<em data-count="spam"></em></button>
-        <button type="button" class="inq-chip" data-folder="trash">Trash<em data-count="trash"></em></button>
-      </div>
-      <form class="o-toolbar mx-search" id="mx-search" role="search">
-        <label class="o-field" style="flex:1">
-          <svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-          <input type="search" name="q" maxlength="100" placeholder="Search sender, subject or text" aria-label="Search mail" />
-        </label>
+    <div class="gm-main" id="gm-main">
+      <form class="gm-search" id="mx-search" role="search">
+        <svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input type="search" name="q" maxlength="100" placeholder="Search mail" aria-label="Search mail" />
       </form>
-    </div>
 
-    <div class="inq-layout mx-layout">
-      <div class="o-card inq-list" id="mx-list" aria-live="polite"><div class="o-empty"><p>Loading…</p></div></div>
-      <div class="iq-scrim" id="mx-scrim" hidden></div>
-      <aside class="o-card mx-read" id="mx-read" hidden aria-label="Conversation">
-        <div class="mx-read-head">
-          <h2 id="mx-subject"></h2>
-          <button type="button" class="o-icon-btn" id="mx-close" aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button>
-        </div>
-        <div class="mx-tools" id="mx-tools">
-          <button type="button" class="o-btn o-btn-secondary o-btn-sm" data-act="reply">Reply</button>
-          <button type="button" class="o-btn o-btn-secondary o-btn-sm" data-act="replyAll">Reply all</button>
-          <button type="button" class="o-btn o-btn-secondary o-btn-sm" data-act="forward">Forward</button>
-          <span class="o-spacer"></span>
-          <button type="button" class="o-btn o-btn-ghost o-btn-sm" data-act="unread">Mark unread</button>
-          <button type="button" class="o-btn o-btn-ghost o-btn-sm" data-act="archive">Archive</button>
-          <button type="button" class="o-btn o-btn-ghost o-btn-sm" data-act="spam">Spam</button>
-          <button type="button" class="o-btn o-btn-ghost o-btn-sm" data-act="restore">Move to inbox</button>
-          <button type="button" class="o-btn o-btn-ghost o-btn-sm" data-act="trash">Delete</button>
-          <button type="button" class="o-btn o-btn-danger o-btn-sm" data-act="purge">Delete forever</button>
-        </div>
-        <div class="mx-thread" id="mx-thread"></div>
-      </aside>
-    </div>
+      <div class="o-banner mx-setup" id="mx-setup" hidden></div>
 
-    <div class="iq-pages" id="mx-pager" hidden>
-      <span class="o-spacer"></span>
-      <button type="button" class="o-btn o-btn-secondary o-btn-sm" id="mx-prev">Newer</button>
-      <button type="button" class="o-btn o-btn-secondary o-btn-sm" id="mx-next">Older</button>
+      <div class="gm-pane">
+        <div class="gm-listview">
+          <div class="gm-bar">
+            <button type="button" class="gm-ibtn" id="gm-refresh" aria-label="Refresh" title="Refresh"><svg class="i"><use href="#i-refresh"/></svg></button>
+            <span class="o-spacer"></span>
+            <div class="gm-pager" id="mx-pager" hidden>
+              <span id="gm-range"></span>
+              <button type="button" class="gm-ibtn" id="mx-prev" aria-label="Newer" title="Newer"><svg class="i" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
+              <button type="button" class="gm-ibtn" id="mx-next" aria-label="Older" title="Older"><svg class="i" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+            </div>
+          </div>
+          <div class="gm-list" id="mx-list" aria-live="polite"><div class="o-empty"><p>Loading…</p></div></div>
+        </div>
+
+        <div class="iq-scrim" id="mx-scrim" hidden></div>
+        <article class="gm-read" id="mx-read" hidden aria-label="Conversation">
+          <div class="gm-bar gm-tools" id="mx-tools">
+            <button type="button" class="gm-ibtn" id="mx-close" aria-label="Back to list" title="Back"><svg class="i" viewBox="0 0 24 24"><path d="M20 12H5M11 6l-6 6 6 6"/></svg></button>
+            <button type="button" class="gm-tbtn" data-act="archive" title="Archive"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10h14V9M10 13h4"/></svg><span>Archive</span></button>
+            <button type="button" class="gm-tbtn" data-act="spam" title="Report spam"><svg class="i" viewBox="0 0 24 24"><path d="M8 3h8l5 5v8l-5 5H8l-5-5V8z"/><path d="M12 8v5M12 16.5v.5"/></svg><span>Spam</span></button>
+            <button type="button" class="gm-tbtn" data-act="trash" title="Delete"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg><span>Delete</span></button>
+            <button type="button" class="gm-tbtn" data-act="unread" title="Mark as unread"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/></svg><span>Mark unread</span></button>
+            <button type="button" class="gm-tbtn" data-act="restore" title="Move to inbox"><svg class="i" viewBox="0 0 24 24"><path d="M3 13h5l1.5 3h5L16 13h5"/><path d="M5 5h14l2 8v6H3v-6z"/></svg><span>Move to inbox</span></button>
+            <button type="button" class="gm-tbtn gm-danger" data-act="purge" title="Delete forever"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M6 7l1 13h10l1-13M9 7V4h6v3M10 11l4 5M14 11l-4 5"/></svg><span>Delete forever</span></button>
+          </div>
+          <h2 class="gm-subject" id="mx-subject"></h2>
+          <div class="mx-thread" id="mx-thread"></div>
+          <div class="gm-replies" id="mx-replies">
+            <button type="button" class="gm-pill" data-act="reply"><svg class="i" viewBox="0 0 24 24"><path d="M10 9V5l-7 7 7 7v-4c5 0 8.5 1.5 11 5-1-5-4-10-11-11z"/></svg>Reply</button>
+            <button type="button" class="gm-pill" data-act="replyAll"><svg class="i" viewBox="0 0 24 24"><path d="M7 9V5l-6 7 6 7v-4M13 9V5l-7 7 7 7v-4c4 0 7 1.5 9 5-1-5-3.5-10-9-11z"/></svg>Reply all</button>
+            <button type="button" class="gm-pill" data-act="forward"><svg class="i" viewBox="0 0 24 24"><path d="M14 9V5l7 7-7 7v-4c-5 0-8.5 1.5-11 5 1-5 4-10 11-11z"/></svg>Forward</button>
+          </div>
+        </article>
+      </div>
     </div>
   </div>
 
-  <dialog class="o-dialog mx-compose" id="mx-dialog" aria-labelledby="mx-dialog-title">
-    <form method="dialog" id="mx-form" class="o-form">
-      <div class="mx-dialog-head"><h2 id="mx-dialog-title">New message</h2>
-        <button type="button" class="o-icon-btn" data-dialog-close aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button></div>
-      <div class="mx-presets">
-        <label>Template
-          <select id="mx-preset">
-            <option value="">Start from a template…</option>
-            {presetGroups.map((g) => (
-              <optgroup label={g}>{MAIL_PRESETS.filter((p) => p.group === g).map((p) => <option value={p.id}>{p.label}</option>)}</optgroup>
-            ))}
-          </select>
-        </label>
-        <button type="button" class="o-btn o-btn-secondary o-btn-sm" id="mx-preview-btn">Preview</button>
-      </div>
-      <label class="mx-from" hidden>From <select name="from">{boxes.map((b) => <option value={b}>{b}</option>)}</select></label>
-      <label>To <input name="to" type="text" inputmode="email" autocomplete="off" placeholder="name@company.com, another@company.com" required /></label>
+  <dialog class="gm-compose-win" id="mx-dialog" aria-labelledby="mx-dialog-title">
+    <form method="dialog" id="mx-form" class="gm-form">
+      <div class="gm-win-head"><h2 id="mx-dialog-title">New message</h2>
+        <button type="button" class="gm-win-x" data-dialog-close aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button></div>
+      <label class="mx-from gm-line" hidden><span>From</span><select name="from">{boxes.map((b) => <option value={b}>{b}</option>)}</select></label>
+      <div class="gm-line"><label for="mx-to">To</label><input id="mx-to" name="to" type="text" inputmode="email" autocomplete="off" placeholder="name@company.com" required /><button type="button" class="gm-cc" id="mx-copy-btn">Cc Bcc</button></div>
       <div class="mx-copies" id="mx-copies" hidden>
-        <label>Cc <input name="cc" type="text" inputmode="email" autocomplete="off" /></label>
-        <label>Bcc <input name="bcc" type="text" inputmode="email" autocomplete="off" /></label>
+        <div class="gm-line"><label for="mx-cc">Cc</label><input id="mx-cc" name="cc" type="text" inputmode="email" autocomplete="off" /></div>
+        <div class="gm-line"><label for="mx-bcc">Bcc</label><input id="mx-bcc" name="bcc" type="text" inputmode="email" autocomplete="off" /></div>
       </div>
-      <button type="button" class="o-link mx-copy-btn" id="mx-copy-btn">Add Cc or Bcc</button>
-      <label>Subject <input name="subject" type="text" maxlength="300" required /></label>
-      <label class="mx-message">Message <textarea name="text" rows="12" maxlength="100000" required></textarea></label>
-      <div class="mx-preview" id="mx-preview" hidden>
+      <div class="gm-line"><input name="subject" type="text" maxlength="300" placeholder="Subject" aria-label="Subject" required /></div>
+      <label class="mx-message gm-body"><span class="sr-only">Message</span><textarea name="text" rows="12" maxlength="100000" required></textarea></label>
+      <div class="mx-preview gm-body" id="mx-preview" hidden>
         <p class="mx-preview-note">How the client will see it. Words in [brackets] still need replacing.</p>
         <iframe id="mx-preview-frame" title="Email preview" sandbox="allow-popups allow-popups-to-escape-sandbox"></iframe>
       </div>
-      <div class="mx-files">
-        <label class="o-btn o-btn-secondary o-btn-sm mx-attach">Attach files<input type="file" id="mx-file" multiple hidden /></label>
-        <div class="mx-file-list" id="mx-file-list"></div>
-      </div>
+      <div class="mx-file-list" id="mx-file-list"></div>
       <p class="o-msg bad" id="mx-error" hidden></p>
-      <div class="o-dialog-actions">
-        <button type="button" class="o-btn o-btn-secondary" data-dialog-close>Discard</button>
-        <button type="submit" class="o-btn o-btn-primary" id="mx-send">Send</button>
+      <div class="gm-win-foot">
+        <button type="submit" class="gm-send" id="mx-send">Send</button>
+        <label class="gm-ibtn mx-attach" title="Attach files"><svg class="i" viewBox="0 0 24 24"><path d="m20 11-8.5 8.5a5 5 0 0 1-7-7L13 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L14 7"/></svg><span class="sr-only">Attach files</span><input type="file" id="mx-file" multiple hidden /></label>
+        <select id="mx-preset" class="gm-template" aria-label="Template">
+          <option value="">Templates</option>
+          {presetGroups.map((g) => (
+            <optgroup label={g}>{MAIL_PRESETS.filter((p) => p.group === g).map((p) => <option value={p.id}>{p.label}</option>)}</optgroup>
+          ))}
+        </select>
+        <button type="button" class="gm-link" id="mx-preview-btn">Preview</button>
+        <span class="o-spacer"></span>
+        <button type="button" class="gm-ibtn" data-dialog-close aria-label="Discard draft" title="Discard"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
       </div>
     </form>
   </dialog>
 </AdminLayout>
 
 <style is:global>
-  .mx-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 10px; }
-  .mx-bar .iq-tabs { margin: 0; }
-  .mx-search { flex: 1 1 260px; margin: 0; }
-  .mx-setup { margin-bottom: 12px; }
-  .mx-row { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 10px; align-items: center; width: 100%; text-align: left; padding: 10px var(--pad); border-top: 1px solid var(--border-subtle); }
-  .mx-row:first-child { border-top: 0; }
-  .mx-row:hover { background: var(--hover); }
-  .mx-row.is-active { background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
-  .mx-row.is-unread .mx-who, .mx-row.is-unread .mx-subj { font-weight: 640; color: var(--text); }
-  .mx-dot { width: 8px; height: 8px; border-radius: 50%; justify-self: center; }
-  .mx-row.is-unread .mx-dot { background: var(--accent); }
-  .mx-main { min-width: 0; display: grid; gap: 1px; }
-  .mx-who { font-size: .86rem; font-weight: 520; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .mx-line { font-size: .8rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .mx-subj { color: var(--text); font-weight: 500; }
-  .mx-side { display: grid; justify-items: end; gap: 3px; font-size: .74rem; color: var(--text-faint); white-space: nowrap; }
-  .mx-flag { font-size: .7rem; padding: 1px 6px; border-radius: 999px; background: var(--neutral-soft); color: var(--text-muted); }
-  .mx-flag.bad { background: var(--bad-soft, #fde8e8); color: var(--bad, #b42318); }
-  .mx-layout.has-detail { grid-template-columns: minmax(0, 1fr) minmax(360px, 1.25fr); }
-  .mx-read { position: sticky; top: 62px; padding: 14px var(--pad); display: grid; gap: 12px; max-height: calc(100vh - 80px); overflow-y: auto; align-content: start; }
-  .mx-read-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
-  .mx-read-head h2 { font-size: 1.05rem; margin: 2px 0; overflow-wrap: anywhere; }
-  .mx-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-  .mx-thread { display: grid; gap: 10px; }
-  .mx-msg { border: 1px solid var(--border-subtle); border-radius: var(--r-lg); overflow: hidden; background: var(--surface); }
-  .mx-msg-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; padding: 10px 12px; font-size: .82rem; }
-  .mx-msg-head b { font-weight: 600; overflow-wrap: anywhere; }
-  .mx-msg-head small { color: var(--text-faint); font-size: .74rem; }
-  .mx-msg-to { grid-column: 1 / -1; color: var(--text-muted); font-size: .76rem; overflow-wrap: anywhere; }
-  .mx-body { padding: 0 12px 12px; }
-  .mx-text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .86rem; line-height: 1.55; margin: 0; }
+  /* Gmail-style inbox: folders on the left, one-line rows, reading view replaces the list */
+  .gm { display: grid; grid-template-columns: 232px minmax(0, 1fr); gap: 16px; align-items: start; margin: -6px -8px 0; }
+  .gm-rail { position: sticky; top: 56px; display: grid; gap: 14px; align-content: start; }
+  .gm-compose { display: inline-flex; align-items: center; gap: 12px; justify-self: start; height: 52px; padding: 0 22px 0 18px; border-radius: 16px; background: var(--accent-soft); color: var(--text); font-size: .95rem; font-weight: 560; box-shadow: 0 1px 2px rgb(0 0 0 / .08); transition: box-shadow .15s; }
+  .gm-compose:hover { box-shadow: 0 2px 6px rgb(0 0 0 / .15); }
+  .gm-compose .i { width: 20px; height: 20px; }
+  .gm-folders { display: grid; gap: 1px; }
+  .gm-folder { display: flex; align-items: center; gap: 14px; height: 34px; padding: 0 14px 0 16px; border-radius: 0 17px 17px 0; margin-left: -8px; color: var(--text); font-size: .9rem; text-align: left; }
+  .gm-folder:hover { background: var(--hover); }
+  .gm-folder.is-active { background: var(--accent-soft); color: var(--accent-text); font-weight: 650; }
+  .gm-folder span { flex: 1; }
+  .gm-folder em { font-style: normal; font-size: .78rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .gm-box { font-size: .74rem; color: var(--text-faint); padding: 0 4px; overflow-wrap: anywhere; }
+
+  .mq { padding: 12px; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); display: grid; gap: 10px; }
+  .mq h2 { font-size: .8rem; font-weight: 600; color: var(--text-muted); }
+  .mq-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: .8rem; color: var(--text-muted); }
+  .mq-row b { font-size: .86rem; font-weight: 640; color: var(--text); font-variant-numeric: tabular-nums; }
+  .mq-bar { height: 5px; margin: 5px 0 4px; border-radius: 3px; background: var(--neutral-soft); overflow: hidden; }
+  .mq-bar i { display: block; height: 100%; width: 0; border-radius: 3px; background: var(--green); transition: width .4s ease; }
+  .mq-meter[data-level='warn'] .mq-bar i { background: var(--amber); }
+  .mq-meter[data-level='full'] .mq-bar i { background: var(--red); }
+  .mq-meter[data-level='full'] [data-left] { color: var(--red); font-weight: 600; }
+  .mq-meter small { font-size: .74rem; color: var(--text-faint); font-variant-numeric: tabular-nums; }
+  .mq-note { font-size: .72rem; line-height: 1.4; color: var(--text-faint); }
+  .mq[data-state='loading'] .mq-meter { opacity: .55; }
+
+  .gm-main { min-width: 0; display: grid; gap: 10px; }
+  .gm-search { display: flex; align-items: center; gap: 12px; height: 46px; padding: 0 18px; border-radius: 23px; background: var(--surface-sunken); border: 1px solid transparent; max-width: 720px; transition: background .15s, box-shadow .15s; }
+  .gm-search:focus-within { background: var(--surface); border-color: var(--border); box-shadow: 0 1px 4px rgb(0 0 0 / .12); }
+  .gm-search .i { width: 18px; height: 18px; color: var(--text-muted); }
+  .gm-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font-size: .95rem; color: var(--text); }
+  .mx-setup { margin: 0; }
+  .gm-pane { position: relative; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; min-height: 60vh; }
+  .gm-bar { display: flex; align-items: center; gap: 4px; min-height: 46px; padding: 4px 8px; border-bottom: 1px solid var(--border-subtle); }
+  .gm-ibtn { width: 36px; height: 36px; display: inline-grid; place-items: center; flex: none; border-radius: 50%; color: var(--text-muted); cursor: pointer; }
+  .gm-ibtn:hover { background: var(--hover); color: var(--text); }
+  .gm-ibtn:disabled { opacity: .35; pointer-events: none; }
+  .gm-ibtn .i { width: 18px; height: 18px; }
+  .gm-pager { display: flex; align-items: center; gap: 2px; font-size: .8rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+  .gm-pager[hidden] { display: none; }
+  .gm-pager span { margin-right: 6px; }
+
+  .gm-list .o-empty { padding: 48px 16px; }
+  .mx-row { display: grid; grid-template-columns: 200px minmax(0, 1fr) auto; gap: 14px; align-items: center; width: 100%; min-height: 42px; padding: 0 16px 0 20px; text-align: left; border-bottom: 1px solid var(--border-subtle); background: var(--surface-sunken); color: var(--text); font-size: .88rem; cursor: pointer; }
+  .mx-row.is-unread { background: var(--surface); }
+  .mx-row:hover { box-shadow: inset 1px 0 0 var(--border-strong), inset -1px 0 0 var(--border-strong), 0 1px 3px rgb(0 0 0 / .12); position: relative; z-index: 1; }
+  .mx-who { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mx-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-muted); }
+  .mx-subj { color: var(--text); }
+  .mx-row.is-unread .mx-who, .mx-row.is-unread .mx-subj, .mx-row.is-unread .mx-date { font-weight: 700; color: var(--text); }
+  .mx-side { display: flex; align-items: center; gap: 8px; white-space: nowrap; font-size: .78rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+  .mx-flag { font-size: .7rem; padding: 1px 7px; border-radius: 999px; background: var(--neutral-soft); color: var(--text-muted); font-weight: 500; }
+  .mx-flag.bad { background: var(--red-soft); color: var(--red); }
+  .mx-clip { width: 15px; height: 15px; color: var(--text-muted); }
+
+  .gm.is-reading .gm-listview { display: none; }
+  .gm-read { display: grid; align-content: start; }
+  .gm-read[hidden] { display: none; }
+  .gm-tbtn { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px; border-radius: 17px; font-size: .82rem; color: var(--text-muted); }
+  .gm-tbtn:hover { background: var(--hover); color: var(--text); }
+  .gm-tbtn[hidden] { display: none; }
+  .gm-tbtn .i { width: 17px; height: 17px; }
+  .gm-danger:hover { color: var(--red); background: var(--red-soft); }
+  .gm-subject { padding: 18px 20px 6px 24px; font-size: 1.35rem; font-weight: 500; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+  .mx-thread { display: grid; }
+  .mx-msg { padding: 12px 20px 16px 24px; border-bottom: 1px solid var(--border-subtle); }
+  .mx-msg:last-child { border-bottom: 0; }
+  .mx-msg-head { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 0 12px; align-items: center; margin-bottom: 12px; }
+  .mx-ava { grid-row: span 2; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: #fff; font-weight: 600; font-size: .95rem; }
+  .mx-msg-head b { font-size: .9rem; font-weight: 650; overflow-wrap: anywhere; }
+  .mx-msg-head b small { font-weight: 400; color: var(--text-muted); font-size: .8rem; }
+  .mx-msg-head > small { font-size: .78rem; color: var(--text-muted); white-space: nowrap; }
+  .mx-msg-to { grid-column: 2 / -1; color: var(--text-muted); font-size: .78rem; overflow-wrap: anywhere; }
+  .mx-body { padding-left: 52px; }
+  .mx-text { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: .9rem; line-height: 1.6; margin: 0; }
   .mx-frame { width: 100%; border: 0; display: block; min-height: 60px; background: #fff; border-radius: 6px; }
-  .mx-images { font-size: .76rem; color: var(--text-muted); display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
-  .mx-atts { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 12px 12px; }
-  .mx-att { display: inline-flex; gap: 6px; align-items: center; font-size: .76rem; padding: 4px 9px; border-radius: 6px; border: 1px solid var(--border-subtle); background: var(--surface-sunken); max-width: 100%; }
+  .mx-images { font-size: .78rem; color: var(--text-muted); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .mx-atts { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 0 0 52px; }
+  .mx-att { display: inline-flex; gap: 8px; align-items: center; font-size: .8rem; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); max-width: 100%; color: var(--text); }
+  .mx-att:hover { background: var(--hover); }
   .mx-att span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .mx-failed { margin: 0 12px 12px; font-size: .78rem; color: var(--bad, #b42318); }
-  .mx-compose { width: min(720px, calc(100vw - 24px)); }
-  .mx-presets { display: flex; gap: 10px; align-items: end; padding: 10px 12px; border: 1px solid var(--border-subtle); border-radius: 10px; background: var(--surface-sunken); }
-  .mx-presets label { flex: 1; margin: 0; }
-  .mx-preview { display: grid; gap: 6px; }
+  .mx-failed { margin: 10px 0 0 52px; font-size: .8rem; color: var(--red); }
+  .gm-replies { display: flex; flex-wrap: wrap; gap: 10px; padding: 16px 20px 24px 76px; }
+  .gm-replies [hidden] { display: none; }
+  .gm-pill { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 20px 0 16px; border: 1px solid var(--border-strong); border-radius: 19px; font-size: .88rem; font-weight: 520; color: var(--text-muted); }
+  .gm-pill:hover { background: var(--hover); color: var(--text); }
+  .gm-pill .i { width: 17px; height: 17px; }
+
+  /* Compose window, bottom right like Gmail */
+  .gm-compose-win { position: fixed; inset: auto 24px 0 auto; margin: 0; width: min(560px, calc(100vw - 24px)); max-height: min(86vh, 760px); padding: 0; border: 0; border-radius: 10px 10px 0 0; background: var(--surface); color: var(--text); box-shadow: 0 8px 10px 1px rgb(0 0 0 / .14), 0 3px 14px 2px rgb(0 0 0 / .12), 0 5px 5px -3px rgb(0 0 0 / .2); overflow: hidden; }
+  .gm-compose-win::backdrop { background: rgb(10 14 20 / .18); }
+  .gm-form { display: flex; flex-direction: column; max-height: min(86vh, 760px); }
+  .gm-win-head { display: flex; align-items: center; height: 40px; padding: 0 8px 0 16px; background: var(--sidebar); border-bottom: 1px solid var(--border-subtle); }
+  .gm-win-head h2 { flex: 1; font-size: .88rem; font-weight: 600; }
+  .gm-win-x { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; color: var(--text-muted); }
+  .gm-win-x:hover { background: var(--hover); }
+  .gm-line { display: flex; align-items: center; gap: 8px; min-height: 40px; margin: 0 16px; border-bottom: 1px solid var(--border-subtle); font-size: .88rem; }
+  .gm-line > label, .gm-line > span { color: var(--text-muted); }
+  .gm-line input, .gm-line select { flex: 1; min-width: 0; height: 38px; border: 0; outline: 0; background: transparent; color: var(--text); font-size: .9rem; }
+  .gm-cc { font-size: .82rem; color: var(--text-muted); } .gm-cc:hover { color: var(--text); text-decoration: underline; }
+  .gm-cc[hidden] { display: none; }
+  .gm-body { margin: 0; padding: 10px 16px; flex: 1; min-height: 0; display: grid; }
+  .gm-body textarea { width: 100%; min-height: 260px; border: 0; outline: 0; resize: none; background: transparent; color: var(--text); font: inherit; font-size: .92rem; line-height: 1.6; }
+  .mx-message[hidden], .mx-preview[hidden] { display: none; }
+  .mx-preview { gap: 6px; }
   .mx-preview-note { margin: 0; font-size: .78rem; color: var(--text-muted); }
-  .mx-preview iframe { width: 100%; height: min(60vh, 560px); border: 1px solid var(--border-subtle); border-radius: 10px; background: #eef2f6; }
-  .mx-dialog-head { display: flex; justify-content: space-between; align-items: center; }
-  .mx-dialog-head h2 { margin: 0; font-size: 1.05rem; }
-  .mx-copies { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .mx-copy-btn { justify-self: start; font-size: .8rem; background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; }
-  .mx-files { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .mx-preview iframe { width: 100%; height: min(52vh, 480px); border: 1px solid var(--border-subtle); border-radius: 8px; background: #eef2f6; }
+  .mx-file-list { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 16px; }
+  .mx-file-list:empty { display: none; }
+  .mx-file-list button { font: inherit; font-size: .78rem; border: 1px solid var(--border); background: var(--surface-sunken); border-radius: 6px; padding: 4px 9px; color: var(--text); }
+  #mx-error { margin: 6px 16px 0; }
+  .gm-win-foot { display: flex; align-items: center; gap: 6px; padding: 10px 12px 12px 16px; }
+  .gm-send { height: 36px; padding: 0 24px; border-radius: 18px; background: var(--accent); color: var(--on-accent); font-weight: 600; font-size: .88rem; }
+  .gm-send:hover { background: var(--accent-hover); box-shadow: 0 1px 3px rgb(0 0 0 / .2); }
+  .gm-send:disabled { opacity: .6; }
+  .gm-template { height: 32px; max-width: 150px; padding: 0 8px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); color: var(--text-muted); font-size: .8rem; }
+  .gm-link { font-size: .82rem; color: var(--accent-text); padding: 0 6px; } .gm-link:hover { text-decoration: underline; }
   .mx-attach { cursor: pointer; }
-  .mx-file-list { display: flex; flex-wrap: wrap; gap: 6px; }
-  .mx-file-list button { font: inherit; font-size: .76rem; border: 1px solid var(--border-subtle); background: var(--surface-sunken); border-radius: 6px; padding: 3px 8px; cursor: pointer; color: var(--text); }
-  @media (max-width: 1000px) {
-    .mx-layout.has-detail { grid-template-columns: minmax(0, 1fr); }
-    .mx-read { position: fixed; left: 0; right: 0; bottom: 0; top: auto; max-height: 90vh; z-index: 60; border-radius: 12px 12px 0 0; box-shadow: var(--shadow-pop); padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  /* Tablet: folders become a row of chips above the mail */
+  @media (max-width: 900px) {
+    .gm { grid-template-columns: minmax(0, 1fr); margin: 0; gap: 10px; }
+    .gm-rail { position: static; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+    .gm-folders { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+    .gm-folder { margin: 0; flex: none; height: 32px; padding: 0 12px; gap: 8px; border-radius: 16px; border: 1px solid var(--border); background: var(--surface); }
+    .gm-folder.is-active { border-color: transparent; }
+    .gm-folder .i { width: 15px; height: 15px; }
+    .mq { grid-template-columns: 1fr 1fr; gap: 8px 16px; padding: 10px 12px; }
+    .mq h2, .mq-note { grid-column: 1 / -1; }
+    .gm-box { display: none; }
+    .gm-compose { position: fixed; right: 16px; bottom: calc(72px + env(safe-area-inset-bottom)); z-index: 30; height: 52px; box-shadow: 0 3px 8px rgb(0 0 0 / .2); }
+    .gm-search { max-width: none; }
   }
-  @media (max-width: 560px) {
-    .mx-copies { grid-template-columns: 1fr; }
-    .mx-tools .o-btn-ghost { padding-inline: 7px; }
+  /* Phone: two-line rows like the Gmail app; reading view and compose take the full screen */
+  @media (max-width: 640px) {
+    .gm-compose span { display: none; }
+    .gm-compose { width: 52px; padding: 0; justify-content: center; border-radius: 16px; }
+    .mq { grid-template-columns: 1fr 1fr; gap: 6px 14px; padding: 9px 12px; }
+    .mq h2, .mq-note { display: none; }
+    .mq-bar { margin: 4px 0 3px; }
+    .mx-msg-head b small { display: none; }
+    .mx-msg-head { grid-template-columns: 36px minmax(0, 1fr) auto; }
+    .mx-ava { width: 36px; height: 36px; }
+    .mx-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'who side' 'line line'; gap: 2px 10px; padding: 10px 14px; min-height: 0; }
+    .mx-who { grid-area: who; } .mx-side { grid-area: side; } .mx-line { grid-area: line; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: .84rem; }
+    .gm-tbtn span { display: none; }
+    .gm-tbtn { width: 36px; padding: 0; justify-content: center; }
+    .gm-subject { padding: 14px 14px 4px; font-size: 1.15rem; }
+    .mx-msg { padding: 10px 14px 14px; }
+    .mx-body, .mx-atts { padding-left: 0; } .mx-failed { margin-left: 0; }
+    .gm-replies { padding: 12px 14px 20px; }
+    .gm-compose-win { inset: 0; width: 100vw; max-height: none; height: 100dvh; border-radius: 0; }
+    .gm-form { max-height: none; height: 100%; }
   }
 </style>
 
@@ -183,6 +295,7 @@ const presetGroups = [...new Set(MAIL_PRESETS.map((p) => p.group))];
   const toast = (m: string, t: 'success' | 'error' = 'success') => (window as any).showAdminToast?.(m, t);
   const root = document.querySelector<HTMLElement>('.mx')!;
   const MAILBOXES = (root.dataset.mailboxes || '').split(',').filter(Boolean);
+  const PAGE = 30; // matches the page size of /api/admin/mail
   const state = { folder: 'inbox', q: '', page: 1, hasMore: false, rows: [] as Row[], open: null as Thread | null, openId: '', version: '', canSend: true, files: [] as File[], replyTo: '' };
 
   function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string) {
@@ -252,20 +365,28 @@ const presetGroups = [...new Set(MAIL_PRESETS.map((p) => p.group))];
       const row = el('button', 'mx-row'); row.type = 'button'; row.dataset.id = r.id;
       if (!r.isRead && r.direction === 'in') row.classList.add('is-unread');
       if (state.openId === r.id) row.classList.add('is-active');
-      const main = el('div', 'mx-main');
+
       const name = r.direction === 'out' ? `To: ${r.toAddresses.map(who).join(', ')}` : who({ address: r.fromAddress, name: r.fromName });
-      const line = el('div', 'mx-line');
+      const line = el('span', 'mx-line');
       line.append(el('span', 'mx-subj', r.subject || '(no subject)'), document.createTextNode(r.snippet ? ` — ${r.snippet}` : ''));
-      main.append(el('div', 'mx-who', name), line);
+
       const side = el('div', 'mx-side');
-      side.append(el('span', '', when(r.receivedAt)));
       if (r.status === 'failed') side.append(el('span', 'mx-flag bad', 'Not sent'));
-      else if (r.hasAttachments) side.append(el('span', 'mx-flag', 'Attachment'));
-      row.append(el('span', 'mx-dot'), main, side);
+      else if (r.hasAttachments) {
+        const clip = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        clip.setAttribute('viewBox', '0 0 24 24'); clip.setAttribute('class', 'i mx-clip'); clip.setAttribute('aria-label', 'Has attachment');
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('d', 'm20 11-8.5 8.5a5 5 0 0 1-7-7L13 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L14 7');
+        clip.append(path); side.append(clip);
+      }
+      side.append(el('span', 'mx-date', when(r.receivedAt)));
+      row.append(el('span', 'mx-who', name), line, side);
       row.addEventListener('click', () => open(r.id));
       listEl.append(row);
     }
-    $('mx-pager').hidden = state.page <= 1 && !state.hasMore;
+    $('mx-pager').hidden = !state.rows.length;
+    const first = (state.page - 1) * PAGE + 1;
+    $('gm-range').textContent = state.rows.length ? `${first}–${first + state.rows.length - 1}` : '';
     ($('mx-prev') as HTMLButtonElement).disabled = state.page <= 1;
     ($('mx-next') as HTMLButtonElement).disabled = !state.hasMore;
   }
@@ -286,8 +407,11 @@ const presetGroups = [...new Set(MAIL_PRESETS.map((p) => p.group))];
   function renderMessage(m: Msg) {
     const box = el('article', 'mx-msg');
     const head = el('div', 'mx-msg-head');
-    const from = el('b', '', m.direction === 'out' ? `${m.fromName || m.fromAddress}${m.sentBy ? ` (sent by ${m.sentBy})` : ''}` : (m.fromName ? `${m.fromName} <${m.fromAddress}>` : m.fromAddress));
-    head.append(from, el('small', '', full(m.receivedAt)), el('div', 'mx-msg-to', `To: ${list(m.toAddresses)}${m.ccAddresses?.length ? `  ·  Cc: ${list(m.ccAddresses)}` : ''}`));
+    const display = m.fromName || m.fromAddress;
+    const from = el('b', '', display);
+    from.append(el('small', '', m.direction === 'out' ? (m.sentBy ? `  sent by ${m.sentBy}` : '') : (m.fromName ? `  <${m.fromAddress}>` : '')));
+    const ava = el('span', 'mx-ava', (display.trim()[0] || '?').toUpperCase());
+    head.append(ava, from, el('small', '', full(m.receivedAt)), el('div', 'mx-msg-to', `to ${list(m.toAddresses)}${m.ccAddresses?.length ? `, cc ${list(m.ccAddresses)}` : ''}`));
     box.append(head);
     const body = el('div', 'mx-body');
     if (m.bodyHtml) {
@@ -319,7 +443,7 @@ const presetGroups = [...new Set(MAIL_PRESETS.map((p) => p.group))];
     state.openId = id;
     document.querySelectorAll('.mx-row').forEach((n) => n.classList.toggle('is-active', (n as HTMLElement).dataset.id === id));
     const read = $('mx-read');
-    read.hidden = false; $('mx-scrim').hidden = false; read.parentElement!.classList.add('has-detail');
+    read.hidden = false; root.classList.add('is-reading'); window.scrollTo({ top: 0 });
     $('mx-thread').replaceChildren(el('p', 'o-faint', 'Opening…'));
     try {
       const t: Thread = await api(`/api/admin/mail/${id}`);
@@ -333,7 +457,7 @@ const presetGroups = [...new Set(MAIL_PRESETS.map((p) => p.group))];
         unread: f === 'inbox', archive: f === 'inbox', spam: f === 'inbox',
         restore: f === 'archive' || f === 'spam' || f === 'trash', trash: f !== 'trash', purge: f === 'trash' || f === 'spam',
       };
-      $('mx-tools').querySelectorAll<HTMLElement>('[data-act]').forEach((b) => { b.hidden = !show[b.dataset.act!]; });
+      $('mx-read').querySelectorAll<HTMLElement>('[data-act]').forEach((b) => { b.hidden = !show[b.dataset.act!]; });
       const row = state.rows.find((r) => r.id === id);
       if (row && !row.isRead) { row.isRead = true; render(); load(true); }
     } catch (e: any) { $('mx-thread').replaceChildren(el('p', 'o-msg bad', e.message)); }
@@ -341,8 +465,7 @@ const presetGroups = [...new Set(MAIL_PRESETS.map((p) => p.group))];
 
   function close() {
     state.open = null; state.openId = '';
-    $('mx-read').hidden = true; $('mx-scrim').hidden = true;
-    $('mx-read').parentElement!.classList.remove('has-detail');
+    $('mx-read').hidden = true; root.classList.remove('is-reading');
     document.querySelectorAll('.mx-row.is-active').forEach((n) => n.classList.remove('is-active'));
   }
 
@@ -419,6 +542,7 @@ const presetGroups = [...new Set(MAIL_PRESETS.map((p) => p.group))];
     $('mx-preview').hidden = !on;
     (form.querySelector('.mx-message') as HTMLElement).hidden = on;
     previewBtn.textContent = on ? 'Edit' : 'Preview';
+    if (on) presetSel.hidden = true; else presetSel.hidden = false;
   }
   presetSel.addEventListener('change', async () => {
     const p = MAIL_PRESETS.find((x) => x.id === presetSel.value);
@@ -455,6 +579,41 @@ const presetGroups = [...new Set(MAIL_PRESETS.map((p) => p.group))];
     r.readAsDataURL(file);
   });
 
+  // Sending allowance widget (Resend free plan). Text only.
+  const fmt = (n: number) => n.toLocaleString('en-IN');
+  function meter(id: string, used: number, limit: number) {
+    const m = $(id);
+    const pct = limit ? Math.min(100, (used / limit) * 100) : 0;
+    m.dataset.level = used >= limit ? 'full' : pct >= 80 ? 'warn' : 'ok';
+    m.querySelector('[data-used]')!.textContent = fmt(used);
+    m.querySelector('[data-limit]')!.textContent = fmt(limit);
+    m.querySelector('[data-left]')!.textContent = `${fmt(Math.max(0, limit - used))}`;
+    const bar = m.querySelector<HTMLElement>('.mq-bar')!;
+    bar.setAttribute('aria-valuenow', String(used)); bar.setAttribute('aria-valuemax', String(limit));
+    bar.querySelector<HTMLElement>('i')!.style.width = `${pct}%`;
+  }
+  let resetAt = 0;
+  function showReset() {
+    if (!resetAt) return;
+    const mins = Math.max(0, Math.round((resetAt - Date.now()) / 60000));
+    $('mq-reset').textContent = `resets in ${mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins}m`}`;
+  }
+  async function loadUsage() {
+    try {
+      const res = await fetch('/api/admin/mail/usage', { cache: 'no-store', credentials: 'same-origin' });
+      if (!res.ok) return;
+      const u = await res.json();
+      meter('mq-day', u.today, u.limits.daily);
+      meter('mq-month', u.month, u.limits.monthly);
+      $('mq-src').textContent = u.source === 'resend' ? 'Resend free plan · live from Resend' : 'Resend free plan · counted from Sent';
+      resetAt = u.resetsDailyAt ? Date.parse(u.resetsDailyAt) : 0; showReset();
+      $('mq').dataset.state = 'ready';
+    } catch {}
+  }
+  loadUsage();
+  setInterval(() => { if (document.visibilityState === 'visible') loadUsage(); }, 60000);
+  setInterval(showReset, 30000);
+
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const err = $('mx-error'); err.hidden = true;
@@ -470,6 +629,7 @@ const presetGroups = [...new Set(MAIL_PRESETS.map((p) => p.group))];
         ...(state.replyTo ? { replyToMessageId: state.replyTo } : {}), attachments,
       }) });
       dialog.close(); toast('Message sent');
+      loadUsage();
       state.version = ''; await load();
       if (state.openId) open(state.openId);
     } catch (e: any) { err.textContent = e.message; err.hidden = false; }
@@ -490,13 +650,15 @@ const presetGroups = [...new Set(MAIL_PRESETS.map((p) => p.group))];
 
   // ---- Wiring ----
   $('mx-compose').addEventListener('click', () => compose('new'));
-  $('mx-tools').addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-act]'); if (b) act(b.dataset.act!); });
+  $('mx-read').addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-act]'); if (b) act(b.dataset.act!); });
+  $('gm-refresh').addEventListener('click', () => { state.version = ''; load(); loadUsage(); });
   $('mx-close').addEventListener('click', close);
   $('mx-scrim').addEventListener('click', close);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !dialog.open) close(); });
   $('mx-folders').addEventListener('click', (e) => {
     const chip = (e.target as HTMLElement).closest<HTMLElement>('[data-folder]'); if (!chip) return;
     document.querySelectorAll('#mx-folders [data-folder]').forEach((c) => c.classList.toggle('is-active', c === chip));
+    ($('mx-search').querySelector('input') as HTMLInputElement).placeholder = `Search ${chip.querySelector('span')?.textContent?.toLowerCase() || 'mail'}`;
     state.folder = chip.dataset.folder!; state.page = 1; state.version = ''; close(); load();
   });
   let timer: number | undefined;

@@ -801,6 +801,8 @@ const avatar = /^https:\/\//.test(initial.user.avatar) ? initial.user.avatar : '
 
   // Sign out -----------------------------------------------------------------------------------
   root.querySelectorAll('[data-signout]').forEach((b) => b.addEventListener('click', async () => {
+    const ask = (window as any).ascConfirm;
+    if (ask && !(await ask('You will need to sign in again to see your requests, quotes and agreements.', { title: 'Sign out of AscelStack?', ok: 'Sign out', cancel: 'Stay signed in', danger: true }))) return;
     const out = async () => { await $clerkStore.get()?.signOut(); location.href = '/'; };
     if ($isLoadedStore.get()) out(); else { const stop = $isLoadedStore.subscribe((v) => { if (v) { stop(); out(); } }); }
   }));

@@ -49,7 +49,7 @@
   .ascd-ok:hover { background: var(--accent-hover, var(--accent, #1d2d3d)); filter: brightness(1.06); }
   .ascd-ok:disabled { opacity: .45; cursor: not-allowed; filter: none; }
   .ascd.is-danger .ascd-ok { background: var(--red, #c4352b); border-color: var(--red, #c4352b); color: #fff; }
-  .ascd-cancel[hidden] { display: none; }
+  .ascd-cancel[hidden], .ascd [hidden] { display: none !important; }
 </style>
 
 <script is:inline>
