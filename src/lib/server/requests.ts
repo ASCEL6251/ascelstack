@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { and, desc, eq, inArray, or, sql } from 'drizzle-orm';
+import { paymentSummaries } from '../agreement-payments';
 import { db, businesses, quotations, serviceRequests, services, servicePricing, quotationHistory, agreements, activityLogs } from '../../db';
 import { CLIENT_VISIBLE_STATUSES } from '../agreement-load';
 import { dbRowToPricing, GST_RATE, quote, type BizSize } from '../pricing';
@@ -180,7 +181,7 @@ export async function respondToQuotation(auth: AuthenticatedContext, id: string,
 
 /** Agreements the team has sent to this customer (never drafts), newest first. */
 export async function listCustomerAgreements(auth: AuthenticatedContext) {
-  return db.select({
+  const rows = await db.select({
     id: agreements.id, number: agreements.agreementNumber, token: agreements.secureToken, title: agreements.title,
     project: agreements.projectName, status: agreements.status, currency: agreements.currency, total: agreements.totalAmount,
     quotationId: agreements.quotationId, clientSignedAt: agreements.clientSignedAt, signedAt: agreements.signedAt,
@@ -190,6 +191,13 @@ export async function listCustomerAgreements(auth: AuthenticatedContext) {
     or(eq(agreements.userId, auth.user.id), sql`lower(${agreements.clientEmail}) = lower(${auth.user.email})`,
       auth.business ? eq(agreements.businessId, auth.business.id) : undefined),
   )).orderBy(desc(agreements.createdAt)).limit(50);
+  // Payment state for signed agreements (amounts only; internal notes stay with the team)
+  const signed = Object.fromEntries(rows.filter((r) => r.status === 'signed' || r.signedAt).map((r) => [r.id, Number(r.total) || 0]));
+  const sums = await paymentSummaries(signed).catch(() => ({} as Awaited<ReturnType<typeof paymentSummaries>>));
+  return rows.map((r) => {
+    const p = sums[r.id];
+    return { ...r, payment: p ? { state: p.state, received: p.received, outstanding: p.outstanding } : null };
+  });
 }
 
 /** The customer's own recent activity, for the dashboard timeline. */

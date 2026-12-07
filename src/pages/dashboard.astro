@@ -269,7 +269,8 @@ const avatar = /^https:\/\//.test(initial.user.avatar) ? initial.user.avatar : '
   type Req = { id: string; number: string; title: string; description: string | null; status: string; paymentStatus: string; progress: number;
     estimate: string | null; finalAmount: string | null; tax: string | null; currency: string; lines: any[] | null; notes: string | null; createdAt: string; updatedAt: string };
   type Agr = { id: string; number: string; token: string; title: string; project: string | null; status: string; currency: string; total: string;
-    quotationId: string | null; clientSignedAt: string | null; signedAt: string | null; createdAt: string; updatedAt: string };
+    quotationId: string | null; clientSignedAt: string | null; signedAt: string | null; createdAt: string; updatedAt: string;
+    payment?: { state: 'unpaid' | 'partial' | 'paid'; received: number; outstanding: number } | null };
   type Act = { type: string; text: string; at: string };
 
   const root = document.body;
@@ -581,6 +582,10 @@ const avatar = /^https:\/\//.test(initial.user.avatar) ? initial.user.avatar : '
       h('div', { class: 'o-card-h' }, h('h2', {}, a.project || a.title, h('small', { text: `${a.number} · ${when(a.createdAt)}` })), h('span', { class: `o-pill ${agrTone(a)}`, text: AGR_LABEL[a.status] ?? 'Sent' })),
       h('div', { class: 'o-card-b' }, h('div', { class: 'o-foot', style: 'margin-top:0' },
         h('div', { class: 'o-amount' }, h('small', { text: 'Agreement value' }), h('b', { text: formatMoney(Number(a.total) || 0, (a.currency as any) || getCurrency()) })),
+        a.payment && ['signed', 'expired', 'cancelled'].includes(a.status) ? h('div', { class: 'o-amount' },
+          h('small', { text: a.payment.state === 'paid' ? 'Payment' : 'Paid so far' }),
+          h('b', { class: a.payment.state === 'paid' ? 'paid' : '', text: a.payment.state === 'paid' ? 'Paid in full' : formatMoney(a.payment.received, (a.currency as any) || getCurrency()) }),
+          a.payment.state !== 'paid' ? h('small', { text: `${formatMoney(a.payment.outstanding, (a.currency as any) || getCurrency())} outstanding` }) : null) : null,
         h('span', { class: 'o-spacer' }),
         h('a', { class: 'o-btn o-btn-secondary o-btn-sm', href: `/agreements/${encodeURIComponent(a.token)}/print`, target: '_blank', rel: 'noopener', text: 'Download PDF' }),
         h('a', { class: `o-btn ${toSign(a) ? 'o-btn-primary' : 'o-btn-secondary'} o-btn-sm`, href: `/agreements/${encodeURIComponent(a.token)}`, text: toSign(a) ? 'Review & sign' : 'View' })))))));

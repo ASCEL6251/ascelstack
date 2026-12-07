@@ -197,7 +197,7 @@ try {
             <!-- Optional: Link Existing Client & Quick Fill -->
             <div style="display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap;">
               <select id="select-registered-client" class="field-select" style="min-width: 220px;">
-                <option value="">-- Quick Load Client Profile --</option>
+                <option value="">Assign to a client account (optional)</option>
                 {(registeredUsers || []).map((u) => (
                   <option value={u.id} data-name={u.fullName || ''} data-email={u.email}>
                     {u.fullName || u.email} ({u.email})

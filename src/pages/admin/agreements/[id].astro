@@ -7,6 +7,7 @@ import { db, agreements, agreementSignatures, agreementAuditLogs, users, busines
 import { eq, desc } from 'drizzle-orm';
 import AgreementDocument from '../../../components/agreement/AgreementDocument.astro';
 import { loadAgreementByToken } from '../../../lib/agreement-load';
+import { paymentSummary, PAYMENT_METHODS } from '../../../lib/agreement-payments';
 
 // Strict Server-Side Session Check
 const session = await getAdminSession(Astro);
@@ -92,6 +93,41 @@ const milestones = (agreement.milestones as any[]) || [];
 
 const docData = await loadAgreementByToken(agreement.secureToken);
 
+// A fully signed agreement can still be ended (expired / cancelled), e.g. when payment is overdue
+const fullySigned = Boolean(agreement.clientSignedAt && agreement.providerSignedAt) || agreement.status === 'signed';
+const isEnded = ['expired', 'cancelled'].includes(agreement.status);
+const endLog = isEnded ? auditLogs.find((l) => (l.details as any)?.newStatus === agreement.status) : null;
+const endReason: string = (endLog?.details as any)?.note || '';
+const endDate = endLog ? new Date(endLog.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+
+// Who receives it: the linked client account (they see it in their portal), else the email on the agreement
+let recipient: { id: string; name: string | null; email: string } | null = null;
+if (agreement.userId) {
+  try {
+    const [u] = await db.select({ id: users.id, name: users.fullName, email: users.email }).from(users).where(eq(users.id, agreement.userId)).limit(1);
+    recipient = u ?? null;
+  } catch {}
+}
+const canSend = ['draft', 'pending_review'].includes(agreement.status);
+const pay = fullySigned ? await paymentSummary(agreement.id, Number(agreement.totalAmount) || 0).catch(() => null) : null;
+const fmtDay = (d: any) => d ? new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+const FLOW = [
+  { label: 'Created', at: agreement.createdAt, done: true },
+  { label: 'Sent', at: agreement.sentAt, done: Boolean(agreement.sentAt) || !['draft', 'pending_review'].includes(agreement.status) },
+  { label: 'Viewed', at: agreement.viewedAt, done: Boolean(agreement.viewedAt || agreement.clientSignedAt) },
+  { label: 'Client signed', at: agreement.clientSignedAt, done: Boolean(agreement.clientSignedAt) },
+  { label: 'You signed', at: agreement.providerSignedAt, done: Boolean(agreement.providerSignedAt) },
+  { label: pay?.state === 'partial' ? 'Part paid' : 'Paid', at: pay?.payments.at(-1)?.paidOn, done: pay?.state === 'paid', part: pay?.state === 'partial' },
+];
+const flowNow = FLOW.findIndex((f) => !f.done);
+const nextStep = isEnded ? '' :
+  canSend ? 'Send it to the client so they can review and sign it in their portal.' :
+  !agreement.clientSignedAt ? 'Waiting for the client to sign. This page updates on its own when they do.' :
+  !agreement.providerSignedAt ? 'The client has signed. Countersign below to put the agreement in force.' :
+  pay && pay.state !== 'paid' ? 'Signed by both parties. Record payments below as they come in.' :
+  'Signed and paid in full.';
+const money = (n: number) => formatCurrency(n, agreement.currency);
+
 const clientSigningUrl = `${Astro.url.origin}/agreements/${agreement.secureToken}`;
 const printPdfUrl = `${Astro.url.origin}/agreements/${agreement.secureToken}/print`;
 
@@ -102,7 +138,7 @@ const statusDisplay: Record<string, string> = {
   viewed: 'Viewed by Client',
   pending_signature: 'Pending Signature',
   partially_signed: 'Partially Signed',
-  signed: 'Signed & Immutable',
+  signed: 'Signed',
   rejected: 'Rejected',
   expired: 'Expired',
   cancelled: 'Cancelled',
@@ -231,36 +267,110 @@ const statusDisplay: Record<string, string> = {
             </span>
           </div>
 
-          <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center;">
-            <select id="quick-status-select" class="field-select" style="min-width: 220px;" disabled={agreement.status === 'signed'}>
-              <option value="draft" selected={agreement.status === 'draft'}>Draft (Internal Only)</option>
-              <option value="pending_review" selected={agreement.status === 'pending_review'}>Pending Review</option>
-              <option value="sent" selected={agreement.status === 'sent'}>Sent to Client</option>
-              <option value="viewed" selected={agreement.status === 'viewed'}>Viewed by Client</option>
-              <option value="pending_signature" selected={agreement.status === 'pending_signature'}>Pending Signature</option>
-              <option value="partially_signed" selected={agreement.status === 'partially_signed'}>Partially Signed</option>
-              <option value="signed" selected={agreement.status === 'signed'} disabled>Signed & Immutable</option>
-              <option value="rejected" selected={agreement.status === 'rejected'}>Rejected</option>
-              <option value="expired" selected={agreement.status === 'expired'}>Expired</option>
-              <option value="cancelled" selected={agreement.status === 'cancelled'}>Cancelled</option>
-            </select>
+          <ol class="agr-flow" aria-label="Agreement progress">
+            {FLOW.map((f, i) => (
+              <li class={f.done ? 'done' : f.part ? 'part' : i === flowNow ? 'now' : ''}>
+                <i aria-hidden="true"></i><b>{f.label}</b>{f.at && (f.done || f.part) && <small>{fmtDay(f.at)}</small>}
+              </li>
+            ))}
+          </ol>
+          {nextStep && <p class="agr-next">{nextStep}</p>}
 
-            <button
-              type="button"
-              class="btn btn-sm btn-primary"
-              id="btn-update-status"
-              data-id={agreement.id}
-              disabled={agreement.status === 'signed'}
-            >
-              Update status
-            </button>
+          <div class="agr-to">
+            <div>
+              <small>Client</small>
+              {recipient ? (
+                <a href={`/admin/users/${recipient.id}`}><b>{recipient.name || recipient.email}</b></a>
+              ) : <b>{agreement.clientName}</b>}
+              <span>{recipient ? recipient.email : agreement.clientEmail}</span>
+              <em>{recipient ? 'Linked account. They see this agreement in their client portal.' : 'No linked account. They see it in their portal when they sign in with this email, or by the link.'}</em>
+            </div>
+            {canSend && <button type="button" class="btn btn-primary btn-sm" id="btn-send-agreement">Send to client</button>}
           </div>
-          {agreement.isImmutable && (
-            <p style="margin: 8px 0 0; font-size: .8rem; color: var(--green);">
-              Signed by both parties and locked against changes.
-            </p>
+
+          {fullySigned ? (
+            <div class="agr-life" id="agr-life" data-current={agreement.status}>
+              {isEnded && (
+                <div class={`agr-ended ${agreement.status}`}>
+                  <b>{agreement.status === 'expired' ? 'Expired' : 'Cancelled'}{endDate ? ` on ${endDate}` : ''}</b>
+                  {endReason && <p>{endReason}</p>}
+                  <small>The client sees this agreement as {agreement.status === 'expired' ? 'expired' : 'cancelled'}. Signatures and terms stay on record.</small>
+                </div>
+              )}
+              <fieldset class="agr-choice">
+                <legend>Agreement state</legend>
+                <label><input type="radio" name="agr-state" value="signed" checked={agreement.status === 'signed'} /><span><b>Active</b><small>Signed and in force</small></span></label>
+                <label><input type="radio" name="agr-state" value="expired" checked={agreement.status === 'expired'} /><span><b>Expired</b><small>Term or payment window has lapsed</small></span></label>
+                <label><input type="radio" name="agr-state" value="cancelled" checked={agreement.status === 'cancelled'} /><span><b>Cancelled</b><small>Ended early, for example non-payment</small></span></label>
+              </fieldset>
+              <label class="agr-reason" id="agr-reason-wrap" hidden>
+                <span>Reason</span>
+                <textarea id="agr-reason" rows="3" maxlength="500" placeholder="For example: second instalment of ₹3,000 not paid by the due date in clause 4.">{endReason}</textarea>
+                <small>Saved to the agreement's history.</small>
+              </label>
+              <div class="agr-life-actions">
+                <button type="button" class="btn btn-sm btn-primary" id="btn-save-state" data-id={agreement.id} disabled>Save state</button>
+              </div>
+            </div>
+          ) : (
+            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center;">
+              <select id="quick-status-select" class="field-select" style="min-width: 220px; flex: 1 1 220px;">
+                <option value="draft" selected={agreement.status === 'draft'}>Draft (internal only)</option>
+                <option value="pending_review" selected={agreement.status === 'pending_review'}>Pending review</option>
+                <option value="sent" selected={agreement.status === 'sent'}>Sent to client</option>
+                <option value="viewed" selected={agreement.status === 'viewed'}>Viewed by client</option>
+                <option value="pending_signature" selected={agreement.status === 'pending_signature'}>Pending signature</option>
+                <option value="partially_signed" selected={agreement.status === 'partially_signed'}>Partially signed</option>
+                <option value="rejected" selected={agreement.status === 'rejected'}>Rejected</option>
+                <option value="expired" selected={agreement.status === 'expired'}>Expired</option>
+                <option value="cancelled" selected={agreement.status === 'cancelled'}>Cancelled</option>
+              </select>
+              <button type="button" class="btn btn-sm btn-primary" id="btn-update-status" data-id={agreement.id}>Update status</button>
+            </div>
           )}
         </div>
+
+        {pay && (
+          <div class="card-panel agr-pay" id="agr-pay" style="margin-bottom: 1.5rem;" data-outstanding={pay.outstanding}>
+            <div class="panel-header" style="margin-bottom: 0.75rem;">
+              <div>
+                <h3 class="display h3">Payments</h3>
+                <p class="panel-subtitle">Record money received against this agreement. The client sees the payment state in their portal.</p>
+              </div>
+              <span class={`o-pill ${pay.state === 'paid' ? 'good' : pay.state === 'partial' ? 'warn' : 'neutral'}`}>{pay.state === 'paid' ? 'Paid in full' : pay.state === 'partial' ? 'Part paid' : 'Not paid yet'}</span>
+            </div>
+            <div class="agr-pay-sum">
+              <div><small>Agreement value</small><b>{money(pay.total)}</b></div>
+              <div><small>Received</small><b class="good">{money(pay.received)}</b></div>
+              <div><small>Outstanding</small><b class={pay.outstanding > 0 ? 'warn' : ''}>{money(pay.outstanding)}</b></div>
+            </div>
+            <span class="o-bar-mini agr-pay-bar"><i style={`width:${pay.total > 0 ? Math.min(100, (pay.received / pay.total) * 100) : 0}%`}></i></span>
+
+            {pay.payments.length > 0 && (
+              <ul class="agr-pay-list">
+                {pay.payments.slice().reverse().map((p) => (
+                  <li>
+                    <div><b>{money(p.amount)}</b><small>{p.method}{p.reference ? ` · ${p.reference}` : ''} · {fmtDay(p.paidOn)}</small>{p.note && <small>{p.note}</small>}</div>
+                    <button type="button" class="o-icon-btn agr-pay-void" data-void={p.id} data-amount={money(p.amount)} title="Remove this payment" aria-label={`Remove payment of ${money(p.amount)}`}>
+                      <svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {pay.outstanding > 0 && (
+              <form class="agr-pay-form" id="agr-pay-form">
+                <label><span>Amount ({agreement.currency})</span><input type="number" name="amount" min="1" step="0.01" max={pay.outstanding} value={pay.outstanding} required /></label>
+                <label><span>Received on</span><input type="date" name="paidOn" value={new Date().toISOString().slice(0, 10)} max={new Date().toISOString().slice(0, 10)} required /></label>
+                <label><span>Method</span><select name="method" required>{PAYMENT_METHODS.map((m) => <option value={m}>{m}</option>)}</select></label>
+                <label><span>Reference <em>optional</em></span><input type="text" name="reference" maxlength="120" placeholder="UTR or transaction ID" /></label>
+                <label class="wide"><span>Note <em>optional</em></span><input type="text" name="note" maxlength="500" placeholder="For example: advance as per clause 4" /></label>
+                <div class="wide agr-pay-actions"><button type="submit" class="btn btn-primary btn-sm">Record payment</button></div>
+              </form>
+            )}
+          </div>
+        )}
 
         <!-- Rendered Document View: identical to what the client signs and the PDF -->
         <div class="card-panel admin-doc-panel">
@@ -527,6 +637,77 @@ const statusDisplay: Record<string, string> = {
     margin-bottom: 1rem;
   }
   .admin-doc-scroll { max-height: 78vh; overflow: auto; border-radius: 6px; }
+
+  .agr-life { display: grid; gap: 12px; }
+  .agr-ended { padding: 10px 12px; border-radius: var(--r); border: 1px solid var(--border); background: var(--surface-sunken); }
+  .agr-ended.cancelled { background: var(--red-soft); border-color: color-mix(in srgb, var(--red) 25%, transparent); }
+  .agr-ended.expired { background: var(--amber-soft); border-color: color-mix(in srgb, var(--amber) 25%, transparent); }
+  .agr-ended b { display: block; font-size: .88rem; color: var(--text); }
+  .agr-ended p { margin: 4px 0; font-size: .86rem; color: var(--text); overflow-wrap: anywhere; }
+  .agr-ended small { color: var(--text-muted); font-size: .78rem; }
+  .agr-choice { border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .agr-choice legend { font-size: .8rem; font-weight: 560; margin-bottom: 6px; padding: 0; }
+  .agr-choice label { display: flex; gap: 9px; align-items: flex-start; padding: 9px 11px; border: 1px solid var(--border); border-radius: var(--r); background: var(--surface); cursor: pointer; min-width: 0; }
+  .agr-choice label:has(input:checked) { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .agr-choice input { margin-top: 3px; accent-color: var(--accent); flex: none; }
+  .agr-choice b { display: block; font-size: .86rem; font-weight: 560; color: var(--text); }
+  .agr-choice small { display: block; font-size: .76rem; color: var(--text-muted); }
+  .agr-reason { display: grid; gap: 5px; }
+  .agr-reason[hidden] { display: none; }
+  .agr-reason span { font-size: .8rem; font-weight: 560; }
+  .agr-reason textarea { width: 100%; min-height: 72px; padding: 7px 10px; border: 1px solid var(--border); border-radius: var(--r); background: var(--surface); color: var(--text); font: inherit; font-size: .88rem; resize: vertical; }
+  .agr-reason textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .agr-reason small { color: var(--text-faint); font-size: .76rem; }
+  .agr-life-actions { display: flex; justify-content: flex-end; }
+  @media (max-width: 640px) { .agr-choice { grid-template-columns: minmax(0, 1fr); } .agr-life-actions .btn { width: 100%; justify-content: center; } }
+
+  .agr-flow { list-style: none; margin: 0 0 10px; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; }
+  .agr-flow li { position: relative; display: grid; justify-items: center; text-align: center; gap: 2px; padding-top: 2px; min-width: 0; }
+  .agr-flow li::before { content: ''; position: absolute; top: 8px; left: -50%; width: 100%; height: 2px; background: var(--border); z-index: 0; }
+  .agr-flow li:first-child::before { display: none; }
+  .agr-flow li.done::before, .agr-flow li.part::before { background: var(--accent); }
+  .agr-flow i { position: relative; z-index: 1; width: 14px; height: 14px; border-radius: 50%; background: var(--surface); border: 2px solid var(--border-strong); }
+  .agr-flow li.done i { background: var(--accent); border-color: var(--accent); }
+  .agr-flow li.part i { background: var(--amber); border-color: var(--amber); }
+  .agr-flow li.now i { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .agr-flow b { font-size: .76rem; font-weight: 560; color: var(--text-muted); margin-top: 4px; }
+  .agr-flow li.done b, .agr-flow li.now b, .agr-flow li.part b { color: var(--text); }
+  .agr-flow small { font-size: .7rem; color: var(--text-faint); }
+  .agr-next { margin: 0 0 12px; font-size: .84rem; color: var(--text-muted); }
+  .agr-to { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid var(--border-subtle); border-radius: var(--r); background: var(--surface-sunken); margin-bottom: 14px; flex-wrap: wrap; }
+  .agr-to > div { display: grid; gap: 1px; min-width: 0; flex: 1 1 240px; }
+  .agr-to small { font-size: .72rem; color: var(--text-faint); }
+  .agr-to b { font-size: .9rem; color: var(--text); }
+  .agr-to a:hover b { color: var(--accent-text); }
+  .agr-to span { font-size: .82rem; color: var(--text-muted); overflow-wrap: anywhere; }
+  .agr-to em { font-style: normal; font-size: .76rem; color: var(--text-faint); }
+  .agr-pay-sum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 8px; }
+  .agr-pay-sum small { display: block; font-size: .74rem; color: var(--text-muted); }
+  .agr-pay-sum b { font-size: 1.1rem; font-weight: 620; font-variant-numeric: tabular-nums; color: var(--text); }
+  .agr-pay-sum b.good { color: var(--green); } .agr-pay-sum b.warn { color: var(--amber); }
+  .agr-pay-bar { display: block; width: 100%; height: 5px; margin-bottom: 12px; }
+  .agr-pay-list { list-style: none; margin: 0 0 12px; padding: 0; border: 1px solid var(--border-subtle); border-radius: var(--r); }
+  .agr-pay-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border-top: 1px solid var(--border-subtle); }
+  .agr-pay-list li:first-child { border-top: 0; }
+  .agr-pay-list li > div { min-width: 0; }
+  .agr-pay-list b { font-size: .9rem; font-variant-numeric: tabular-nums; }
+  .agr-pay-list small { display: block; font-size: .76rem; color: var(--text-muted); overflow-wrap: anywhere; }
+  .agr-pay-void { color: var(--text-muted); flex: none; } .agr-pay-void:hover { color: var(--red); background: var(--red-soft); }
+  .agr-pay-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; padding-top: 12px; border-top: 1px solid var(--border-subtle); }
+  .agr-pay-form label { display: grid; gap: 4px; min-width: 0; }
+  .agr-pay-form .wide { grid-column: 1 / -1; }
+  .agr-pay-form span { font-size: .8rem; font-weight: 560; }
+  .agr-pay-form em { font-style: normal; font-weight: 400; color: var(--text-faint); }
+  .agr-pay-form input, .agr-pay-form select { width: 100%; min-height: 32px; padding: 5px 10px; border: 1px solid var(--border); border-radius: var(--r); background: var(--surface); color: var(--text); font: inherit; font-size: .88rem; }
+  .agr-pay-form input:focus, .agr-pay-form select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .agr-pay-actions { display: flex; justify-content: flex-end; }
+  @media (max-width: 640px) {
+    .agr-flow { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 12px; }
+    .agr-flow li:nth-child(4)::before { display: none; }
+    .agr-pay-form { grid-template-columns: minmax(0, 1fr); }
+    .agr-pay-sum b { font-size: .98rem; }
+    .agr-pay-actions .btn, .agr-to .btn { width: 100%; justify-content: center; }
+  }
 </style>
 
 <script is:inline define:vars={{ agreementId: agreement.id }}>
@@ -535,7 +716,7 @@ const statusDisplay: Record<string, string> = {
     if (!hub) return;
     const toast = document.createElement('div');
     toast.className = `toast-item toast-${type}`;
-    toast.innerHTML = `<span>${message}</span>`;
+    const span = document.createElement('span'); span.textContent = message; toast.appendChild(span);
     hub.appendChild(toast);
     setTimeout(() => {
       toast.classList.add('fade-out');
@@ -591,6 +772,95 @@ const statusDisplay: Record<string, string> = {
   });
 
   // Update Status Handler
+  // Send to the client: makes it visible in their portal
+  document.getElementById('btn-send-agreement')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    if (!confirm('Send this agreement to the client? They will be able to review and sign it in their portal.')) return;
+    btn.disabled = true;
+    try {
+      const res = await fetch(`/api/admin/agreements/${agreementId}/status`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'sent' }) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Could not send the agreement.');
+      showToast('Sent. The client can now sign it in their portal.');
+      setTimeout(() => window.location.reload(), 700);
+    } catch (err) { showToast(err.message, 'error'); btn.disabled = false; }
+  });
+
+  // Payments
+  const payPost = async (body) => {
+    const res = await fetch(`/api/admin/agreements/${agreementId}/payments`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Could not save the payment.');
+    return data;
+  };
+  document.getElementById('agr-pay-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const f = new FormData(form);
+    const btn = form.querySelector('button[type="submit"]');
+    btn.disabled = true;
+    try {
+      const data = await payPost({ amount: Number(f.get('amount')), paidOn: f.get('paidOn'), method: f.get('method'), reference: f.get('reference'), note: f.get('note') });
+      showToast(data.summary?.state === 'paid' ? 'Payment recorded. Paid in full.' : 'Payment recorded.');
+      setTimeout(() => window.location.reload(), 700);
+    } catch (err) { showToast(err.message, 'error'); btn.disabled = false; }
+  });
+  document.querySelectorAll('[data-void]').forEach((b) => b.addEventListener('click', async () => {
+    const reason = prompt(`Remove the payment of ${b.dataset.amount}? Enter a reason (kept in the history):`);
+    if (!reason || !reason.trim()) return;
+    b.disabled = true;
+    try { await payPost({ voidId: b.dataset.void, reason: reason.trim() }); showToast('Payment removed.'); setTimeout(() => window.location.reload(), 700); }
+    catch (err) { showToast(err.message, 'error'); b.disabled = false; }
+  }));
+
+  // Live: when the client views or signs (or a teammate changes something), refresh this page
+  addEventListener('asc:db-sync', () => {
+    const el = document.activeElement;
+    const typing = el && ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName);
+    if (!typing && !document.querySelector('.modal-backdrop:not([hidden]), dialog[open]')) window.location.reload();
+  });
+
+  // Signed agreements: Active / Expired / Cancelled with a reason
+  (() => {
+    const life = document.getElementById('agr-life');
+    if (!life) return;
+    const current = life.dataset.current;
+    const btn = document.getElementById('btn-save-state');
+    const wrap = document.getElementById('agr-reason-wrap');
+    const reason = document.getElementById('agr-reason');
+    const chosen = () => life.querySelector('input[name="agr-state"]:checked')?.value;
+    const sync = () => {
+      const v = chosen();
+      wrap.hidden = v === 'signed';
+      const needsReason = v !== 'signed' && !reason.value.trim();
+      btn.disabled = !v || needsReason || (v === current && (v === 'signed' || reason.value.trim() === reason.defaultValue.trim()));
+      btn.textContent = v === 'signed' && current !== 'signed' ? 'Reinstate as active' : v === 'expired' ? 'Mark as expired' : v === 'cancelled' ? 'Mark as cancelled' : 'Save state';
+    };
+    life.addEventListener('change', sync);
+    reason.addEventListener('input', sync);
+    sync();
+    btn.addEventListener('click', async () => {
+      const v = chosen();
+      const label = v === 'signed' ? 'reinstate this agreement as active' : `mark this agreement as ${v}`;
+      if (!confirm(`Do you want to ${label}? The client will see the new state.`)) return;
+      btn.disabled = true;
+      try {
+        const res = await fetch(`/api/admin/agreements/${agreementId}/status`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: v, note: v === 'signed' ? 'Reinstated as active' : reason.value.trim() }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not update the agreement.');
+        showToast(v === 'signed' ? 'Agreement reinstated.' : `Agreement marked as ${v}.`);
+        setTimeout(() => window.location.reload(), 700);
+      } catch (err) {
+        showToast(err.message, 'error');
+        btn.disabled = false;
+      }
+    });
+  })();
+
   document.getElementById('btn-update-status')?.addEventListener('click', async () => {
     const statusSelect = document.getElementById('quick-status-select');
     const newStatus = statusSelect?.value;

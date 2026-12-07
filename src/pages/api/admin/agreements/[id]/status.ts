@@ -48,7 +48,8 @@ export const PUT: APIRoute = async (context) => {
     }
 
     const body = await context.request.json().catch(() => ({}));
-    const { status, note } = body;
+    const { status } = body;
+    const note = typeof body.note === 'string' ? body.note.trim().slice(0, 500) : '';
 
     if (!status || !VALID_STATUSES.includes(status)) {
       return new Response(
@@ -57,12 +58,30 @@ export const PUT: APIRoute = async (context) => {
       );
     }
 
-    // Don't allow changing from fully signed to draft
-    if (agreement.status === 'signed' && status !== 'signed' && status !== 'cancelled') {
+    // Once both parties have signed, the document stays locked. The agreement can only be
+    // ended (expired or cancelled, for example when payment is not made on time) or reinstated.
+    const fullySigned = Boolean(agreement.clientSignedAt && agreement.providerSignedAt) || agreement.status === 'signed';
+    const ENDED = ['expired', 'cancelled'];
+    if (fullySigned && !['signed', ...ENDED].includes(status)) {
       return new Response(
-        JSON.stringify({ error: 'Cannot revert a signed agreement back to draft or pending state.' }),
+        JSON.stringify({ error: 'A signed agreement can only be marked expired or cancelled, or reinstated as signed.' }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
+    }
+    if (!fullySigned && status === 'signed') {
+      return new Response(
+        JSON.stringify({ error: 'An agreement becomes signed only when both parties sign it.' }),
+        { status: 400, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+    if (fullySigned && ENDED.includes(status) && !note) {
+      return new Response(
+        JSON.stringify({ error: 'Add a reason before ending a signed agreement.' }),
+        { status: 400, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+    if (status === agreement.status) {
+      return new Response(JSON.stringify({ success: true, agreement }), { status: 200, headers: { 'Content-Type': 'application/json' } });
     }
 
     const updatePayload: Record<string, any> = {
