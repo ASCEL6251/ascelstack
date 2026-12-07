@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { fail, readJson } from '../../../../lib/server/http';
+import { fail, json, readJson } from '../../../../lib/server/http';
 import { mailActor } from '../../../../lib/server/mail-auth';
 import { brandedHtml } from '../../../../lib/server/mail-layout';
 
@@ -12,7 +12,9 @@ export const POST: APIRoute = async (context) => {
   const body = (await readJson(context.request, 200_000)) as Record<string, unknown> | undefined;
   const text = String(body?.text ?? '').slice(0, 100_000);
   const subject = String(body?.subject ?? '').slice(0, 300);
-  return new Response(brandedHtml(text || ' ', subject), {
+  const html = brandedHtml(text || ' ', subject);
+  if ((context.request.headers.get('accept') ?? '').includes('application/json')) return json({ html });
+  return new Response(html, {
     headers: {
       'Content-Type': 'text/html; charset=utf-8',
       'Cache-Control': 'no-store',
