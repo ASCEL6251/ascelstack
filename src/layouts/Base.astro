@@ -12,12 +12,15 @@ interface Props {
   description?: string;
   /** Nav starts transparent over a light hero. */
   navTone?: 'light' | 'dark';
+  /** 'brand' keeps the original landing-page look; 'panel' (default) uses the client-panel type system inside <main>. */
+  look?: 'brand' | 'panel';
 }
 
 const {
   title,
   description = 'Ascelstack builds, grows and runs businesses: software, web and apps, marketing and brand, operations, AI automation and compliance — under one roof.',
   navTone = 'light',
+  look = 'panel',
 } = Astro.props;
 
 const fullTitle = title ? `${title} · Ascelstack` : 'Ascelstack — Build, grow and run your business on one stack';
@@ -53,11 +56,11 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Bacasime+Antique&family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Bacasime+Antique&family=Inter:wght@400..700&family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
       rel="stylesheet"
     />
   </head>
-  <body>
+  <body class={look === 'panel' ? 'ui-panel' : undefined}>
     <Nav tone={navTone} />
     <main id="main">
       <slot />

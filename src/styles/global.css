@@ -283,3 +283,136 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
     font-size: 16px !important;
   }
 }
+
+/* ==========================================================================
+   Panel look for inner public pages (everything except the landing page).
+   Mirrors the client panel type system in one.css: Inter, tight headings,
+   neutral greys, 6–8px radii, quiet borders. Scoped to <main> on pages whose
+   <body> has .ui-panel, so the landing page, nav and footer keep their design.
+   ========================================================================== */
+.ui-panel #main {
+  --font-ui: 'Inter', 'Inter Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --font-display: var(--font-ui);
+  --font-body: var(--font-ui);
+  --font-mono: var(--font-ui);
+  --font-code: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
+
+  --text: #15171c;
+  --text-muted: #5b616d;
+  --text-faint: #8e95a1;
+  --accent: #4a7099;
+  --accent-hover: #3e5f84;
+  --accent-soft: #eaf1f8;
+  --line: #e4e5e8;
+  --line-strong: #d3d5da;
+  --paper: #f7f7f8;
+  --paper-raised: #ffffff;
+  --paper-sunk: #f0f1f3;
+
+  --fs-eyebrow: 0.72rem;
+  --fs-small: 0.875rem;
+  --fs-body: 1rem;
+  --fs-lead: clamp(1.02rem, 0.95rem + 0.3vw, 1.15rem);
+  --fs-h3: clamp(1.1rem, 1rem + 0.4vw, 1.3rem);
+  --fs-h2: clamp(1.6rem, 1.25rem + 1.6vw, 2.4rem);
+  --fs-h1: clamp(2rem, 1.4rem + 2.8vw, 3.5rem);
+
+  --radius-s: 6px;
+  --radius: 10px;
+  --radius-l: 14px;
+
+  background: var(--paper);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: var(--fs-body);
+  line-height: 1.6;
+  font-feature-settings: 'cv11', 'ss01';
+  letter-spacing: -0.005em;
+}
+.ui-panel #main .on-ink {
+  --text-muted: var(--text-on-ink-muted);
+  --line: var(--line-on-ink);
+}
+
+/* Headings: semibold, tight tracking, no serif italics */
+.ui-panel #main .display {
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  line-height: 1.12;
+}
+.ui-panel #main .display.h1 { letter-spacing: -0.03em; line-height: 1.06; }
+.ui-panel #main .display em,
+.ui-panel #main h1 em,
+.ui-panel #main h2 em { font-style: normal; color: var(--accent); }
+.ui-panel #main .on-ink .display em,
+.ui-panel #main .on-ink h2 em { color: var(--tint); }
+.ui-panel #main :is(h1, h2, h3, h4) { font-weight: 650; letter-spacing: -0.02em; }
+.ui-panel #main :is(h3, h4) { font-weight: 600; letter-spacing: -0.01em; }
+.ui-panel #main .lead { line-height: 1.6; max-width: 56ch; }
+
+/* Eyebrows and small labels: panel style (Inter, uppercase, semibold) */
+.ui-panel #main .eyebrow {
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  gap: 0.5rem;
+}
+.ui-panel #main .on-ink .eyebrow { color: var(--tint); }
+.ui-panel #main .eyebrow::before { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.ui-panel #main .mono {
+  font-size: 0.75rem;
+  font-weight: 560;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.ui-panel #main :is(code, kbd, pre, samp) { font-family: var(--font-code); }
+
+/* Buttons: panel buttons, a touch larger for marketing pages */
+.ui-panel #main .btn {
+  gap: 0.5rem;
+  min-height: 42px;
+  padding: 0.6rem 1.05rem;
+  border-radius: 8px;
+  font-size: 0.92rem;
+  font-weight: 560;
+  line-height: 1.2;
+  --bg: var(--accent);
+  --fg: #fff;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.ui-panel #main .btn:hover { --bg: var(--accent-hover); }
+.ui-panel #main .btn-ghost {
+  --bg: var(--paper-raised);
+  --fg: var(--text);
+  border-color: var(--line);
+  box-shadow: 0 1px 0 rgb(0 0 0 / 0.03);
+}
+.ui-panel #main .btn-ghost:hover { --bg: #f0f0f2; border-color: var(--line-strong); }
+.ui-panel #main .on-ink .btn { --bg: var(--paper-raised); --fg: var(--ink); }
+.ui-panel #main .on-ink .btn:hover { --bg: var(--tint); }
+.ui-panel #main .on-ink .btn-ghost { --bg: transparent; --fg: var(--paper); border-color: var(--line-on-ink); box-shadow: none; }
+
+/* Form fields: white surface, quiet border, soft focus ring */
+.ui-panel #main .ff > .mono { text-transform: none; font-size: 0.82rem; letter-spacing: 0; color: var(--text-muted); }
+.ui-panel #main .ff :is(input, select, textarea) {
+  min-height: 42px;
+  padding: 0.6rem 0.8rem;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 0.95rem;
+}
+.ui-panel #main .ff :is(input, select, textarea):hover { border-color: var(--line-strong); }
+.ui-panel #main .ff :is(input, select, textarea):focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.ui-panel #main .proto-note strong { font-family: var(--font-ui); }
+
+/* Section rhythm: a little calmer than the landing page */
+.ui-panel #main .section { padding-block: clamp(3.5rem, 2.5rem + 5vw, 7rem); }
+
+/* Responsive guards for inner pages */
+.ui-panel #main { overflow-x: clip; }
+.ui-panel #main :is(img, video, iframe, table) { max-width: 100%; }
+.ui-panel #main :is(p, li, dd, td, a) { overflow-wrap: anywhere; }
