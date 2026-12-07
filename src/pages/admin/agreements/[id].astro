@@ -124,23 +124,18 @@ const statusDisplay: Record<string, string> = {
     <div class="dash-welcome-card" style="margin-bottom: 2rem;">
       <div class="welcome-copy">
         <div style="display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.5rem; flex-wrap: wrap;">
-          <span class="mono" style="font-size: 1.15rem; font-weight: 700; color: var(--accent);">
+          <span class="o-mono" style="font-size: .84rem; color: var(--text-muted);">
             {agreement.agreementNumber}
           </span>
           <span class={`status-tag status-${agreement.status}`}>
             {statusDisplay[agreement.status] || agreement.status}
           </span>
-          <span class="mono text-muted text-xs">Version {agreement.version}</span>
-          {agreement.isImmutable && (
-            <span class="mono" style="background: rgba(4, 120, 87, 0.1); color: #047857; padding: 2px 8px; border-radius: 4px; font-size: 0.7rem; font-weight: 700;">
-              LOCKED (IMMUTABLE)
-            </span>
-          )}
+          <span class="text-muted" style="font-size: .8rem;">Version {agreement.version}{agreement.isImmutable ? ' · locked' : ''}</span>
         </div>
 
         <h1 class="display welcome-title">{agreement.projectName}</h1>
         <p class="welcome-desc">
-          Contracted to <strong>{agreement.clientName}</strong> ({agreement.clientCompany || 'Client Organization'}). Commercial Valuation: <strong class="mono">{formatCurrency(agreement.totalAmount, agreement.currency)}</strong>.
+          Contracted to <strong>{agreement.clientName}</strong> ({agreement.clientCompany || 'Client Organization'}). Value <strong>{formatCurrency(agreement.totalAmount, agreement.currency)}</strong>.
         </p>
       </div>
 
@@ -157,7 +152,7 @@ const statusDisplay: Record<string, string> = {
             <polyline points="16 18 22 12 16 6"></polyline>
             <polyline points="8 6 2 12 8 18"></polyline>
           </svg>
-          <span>Copy Code: <strong style="color: var(--accent);">{agreement.agreementNumber}</strong></span>
+          <span>Copy code</span>
         </button>
 
         <!-- Secure link button -->
@@ -172,7 +167,7 @@ const statusDisplay: Record<string, string> = {
             <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
             <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
           </svg>
-          <span>Copy Client Link</span>
+          <span>Copy client link</span>
         </button>
 
         <!-- PDF Print / Download Button -->
@@ -182,7 +177,7 @@ const statusDisplay: Record<string, string> = {
             <polyline points="7 10 12 15 17 10"></polyline>
             <line x1="12" y1="15" x2="12" y2="3"></line>
           </svg>
-          <span>Download PDF / Print</span>
+          <span>Download PDF</span>
         </a>
 
         {!providerSig && agreement.status !== 'cancelled' && (
@@ -199,7 +194,7 @@ const statusDisplay: Record<string, string> = {
             <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
             <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
           </svg>
-          <span>Edit Agreement</span>
+          <span>Edit</span>
         </a>
 
         <button
@@ -215,7 +210,7 @@ const statusDisplay: Record<string, string> = {
             <polyline points="3 6 5 6 21 6"></polyline>
             <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
           </svg>
-          <span>Delete Agreement</span>
+          <span>Delete</span>
         </button>
       </div>
     </div>
@@ -229,7 +224,7 @@ const statusDisplay: Record<string, string> = {
           <div class="panel-header" style="margin-bottom: 0.75rem;">
             <div>
               <span class="eyebrow">Status Control</span>
-              <h3 class="display h3">Contract Lifecycle State</h3>
+              <h3 class="display h3">Status</h3>
             </div>
             <span class={`status-tag status-${agreement.status}`}>
               {statusDisplay[agreement.status] || agreement.status}
@@ -257,12 +252,12 @@ const statusDisplay: Record<string, string> = {
               data-id={agreement.id}
               disabled={agreement.status === 'signed'}
             >
-              Update Status
+              Update status
             </button>
           </div>
           {agreement.isImmutable && (
-            <p class="mono text-muted text-xs" style="margin-top: 0.5rem; color: #047857;">
-              ✓ Agreement has been electronically signed by both parties and is permanently locked against modification.
+            <p style="margin: 8px 0 0; font-size: .8rem; color: var(--green);">
+              Signed by both parties and locked against changes.
             </p>
           )}
         </div>
@@ -450,7 +445,7 @@ const statusDisplay: Record<string, string> = {
   <!-- MODAL: PROVIDER SIGNATURE MODAL -->
   <!-- ============================================================== -->
   <div class="modal-backdrop" id="provider-sign-modal" style="display: none; position: fixed; inset: 0; background: rgba(10, 18, 28, 0.7); z-index: 100; align-items: center; justify-content: center; padding: 1.5rem;">
-    <div class="card-panel" style="max-width: 520px; width: 100%; background: #ffffff; padding: 2rem; border-radius: var(--radius); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);">
+    <div class="card-panel" style="max-width: 520px; width: 100%; padding: 2rem; border-radius: var(--radius); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);">
       <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1.25rem;">
         <div>
           <span class="eyebrow">Service Provider Signatory</span>
@@ -500,7 +495,7 @@ const statusDisplay: Record<string, string> = {
         </div>
 
         <div class="field" style="margin-top: 1rem;">
-          <label style="display: flex; align-items: flex-start; gap: 0.6rem; font-size: 0.82rem; cursor: pointer; color: #475569;">
+          <label style="display: flex; align-items: flex-start; gap: 0.6rem; font-size: 0.82rem; cursor: pointer; color: var(--text-muted);">
             <input type="checkbox" id="providerConsent" required checked style="width: 16px; height: 16px; margin-top: 2px;" />
             <span>I confirm that I am an authorized corporate signatory of {agreement.providerName} and legally execute this Professional Service Agreement under Section 10A of the Information Technology Act, 2000.</span>
           </label>

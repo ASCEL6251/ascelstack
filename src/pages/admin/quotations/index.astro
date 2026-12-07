@@ -4,522 +4,223 @@ export const prerender = false;
 import AdminLayout from '../../../layouts/AdminLayout.astro';
 import { getAdminSession } from '../../../lib/admin-auth';
 import { db, quotations, users, businesses } from '../../../db';
-import { sql, desc, asc, ilike, or, eq, and } from 'drizzle-orm';
+import { sql, desc, asc, ilike, or, eq, and, inArray } from 'drizzle-orm';
 
-// Strict Server-Side Session Check
 const session = await getAdminSession(Astro);
-if (!session) {
-  return Astro.redirect('/admin/login');
-}
+if (!session) return Astro.redirect('/admin/login');
+
+// Stages group the detailed statuses the way the team works through them
+const STAGES: Record<string, { label: string; statuses: string[] }> = {
+  new: { label: 'New', statuses: ['New Inquiry'] },
+  review: { label: 'In review', statuses: ['Under Review', 'Processing', 'Estimation in Progress', 'Quotation Prepared', 'On Hold'] },
+  quoted: { label: 'With client', statuses: ['Quotation Sent', 'Awaiting Customer Approval'] },
+  delivery: { label: 'In delivery', statuses: ['Approved', 'In Progress'] },
+  done: { label: 'Completed', statuses: ['Completed'] },
+  closed: { label: 'Closed', statuses: ['Rejected', 'Cancelled'] },
+};
+const PAYMENTS = ['Not Required', 'Payment Pending', 'Payment Processing', 'Partially Paid', 'Payment Completed', 'Payment Failed', 'Payment Refunded'];
+const SORTS: Record<string, string> = { new: 'Newest first', old: 'Oldest first', amount: 'Highest value', progress: 'Most progress', title: 'Title A–Z' };
 
 const url = Astro.url;
-const search = url.searchParams.get('q')?.trim() || '';
-const statusFilter = url.searchParams.get('status')?.trim() || '';
-const paymentFilter = url.searchParams.get('payment')?.trim() || '';
-const sortBy = url.searchParams.get('sortBy') || 'createdAt';
-const sortOrder = url.searchParams.get('sortOrder') || 'desc';
-const page = Math.max(1, parseInt(url.searchParams.get('page') || '1', 10));
-const limit = 15;
-const offset = (page - 1) * limit;
+const search = (url.searchParams.get('q') || '').trim().slice(0, 120);
+const stage = STAGES[url.searchParams.get('stage') || ''] ? (url.searchParams.get('stage') as string) : 'all';
+const payment = PAYMENTS.includes(url.searchParams.get('payment') || '') ? (url.searchParams.get('payment') as string) : '';
+const sort = SORTS[url.searchParams.get('sort') || ''] ? (url.searchParams.get('sort') as string) : 'new';
+const page = Math.max(1, parseInt(url.searchParams.get('page') || '1', 10) || 1);
+const limit = 20;
 
 const conditions = [];
-
 if (search) {
-  conditions.push(
-    or(
-      ilike(quotations.quotationNumber, `%${search}%`),
-      ilike(quotations.projectTitle, `%${search}%`),
-      ilike(users.fullName, `%${search}%`),
-      ilike(users.email, `%${search}%`),
-      sql`${quotations.id}::text ILIKE ${'%' + search + '%'}`
-    )
-  );
+  const like = `%${search.replace(/[%_\\]/g, (c) => '\\' + c)}%`;
+  conditions.push(or(ilike(quotations.quotationNumber, like), ilike(quotations.projectTitle, like), ilike(users.fullName, like), ilike(users.email, like), ilike(businesses.businessName, like)));
 }
+if (stage !== 'all') conditions.push(inArray(quotations.quotationStatus, STAGES[stage].statuses));
+if (payment) conditions.push(eq(quotations.paymentStatus, payment));
+const where = conditions.length ? and(...conditions) : undefined;
+const order = sort === 'old' ? asc(quotations.createdAt) : sort === 'amount' ? desc(quotations.finalQuotationAmount)
+  : sort === 'progress' ? desc(quotations.projectProgress) : sort === 'title' ? asc(quotations.projectTitle) : desc(quotations.createdAt);
 
-if (statusFilter && statusFilter !== 'all') {
-  conditions.push(eq(quotations.quotationStatus, statusFilter));
+let counts: Record<string, number> = {};
+let totalCount = 0;
+let list: any[] = [];
+try {
+  const [byStatus, matching, rows] = await Promise.all([
+    db.select({ status: quotations.quotationStatus, n: sql<number>`count(*)::int` }).from(quotations).groupBy(quotations.quotationStatus),
+    db.select({ n: sql<number>`count(*)::int` }).from(quotations).innerJoin(users, eq(quotations.userId, users.id)).leftJoin(businesses, eq(quotations.businessId, businesses.id)).where(where),
+    db.select({
+      id: quotations.id, number: quotations.quotationNumber, title: quotations.projectTitle, status: quotations.quotationStatus,
+      payment: quotations.paymentStatus, progress: quotations.projectProgress, currency: quotations.currency,
+      estimate: quotations.initialEstimatedCost, final: quotations.finalQuotationAmount, createdAt: quotations.createdAt,
+      userId: users.id, name: users.fullName, email: users.email, business: businesses.businessName,
+    }).from(quotations).innerJoin(users, eq(quotations.userId, users.id)).leftJoin(businesses, eq(quotations.businessId, businesses.id))
+      .where(where).orderBy(order).limit(limit).offset((page - 1) * limit),
+  ]);
+  for (const r of byStatus) counts[r.status] = Number(r.n);
+  totalCount = Number(matching[0]?.n ?? 0);
+  list = rows;
+} catch {
+  console.error('[admin/quotations] could not load requests');
 }
+const stageCount = (k: string) => STAGES[k].statuses.reduce((a, s) => a + (counts[s] ?? 0), 0);
+const total = Object.values(counts).reduce((a, b) => a + b, 0);
+const totalPages = Math.max(1, Math.ceil(totalCount / limit));
 
-if (paymentFilter && paymentFilter !== 'all') {
-  conditions.push(eq(quotations.paymentStatus, paymentFilter));
-}
-
-const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
-
-// Total matching count
-const [{ totalCount }] = await db
-  .select({ totalCount: sql<number>`count(*)::int` })
-  .from(quotations)
-  .innerJoin(users, eq(quotations.userId, users.id))
-  .where(whereClause);
-
-const quotationList = await db
-  .select({
-    id: quotations.id,
-    quotationNumber: quotations.quotationNumber,
-    projectTitle: quotations.projectTitle,
-    quotationStatus: quotations.quotationStatus,
-    paymentStatus: quotations.paymentStatus,
-    paymentVerified: quotations.paymentVerified,
-    projectProgress: quotations.projectProgress,
-    currency: quotations.currency,
-    initialEstimatedCost: quotations.initialEstimatedCost,
-    finalQuotationAmount: quotations.finalQuotationAmount,
-    createdAt: quotations.createdAt,
-    updatedAt: quotations.updatedAt,
-    customer: {
-      id: users.id,
-      fullName: users.fullName,
-      email: users.email,
-    },
-    business: {
-      id: businesses.id,
-      businessName: businesses.businessName,
-    },
-  })
-  .from(quotations)
-  .innerJoin(users, eq(quotations.userId, users.id))
-  .leftJoin(businesses, eq(quotations.businessId, businesses.id))
-  .where(whereClause)
-  .orderBy(
-    sortOrder === 'asc'
-      ? sortBy === 'progress'
-        ? asc(quotations.projectProgress)
-        : sortBy === 'amount'
-        ? asc(quotations.finalQuotationAmount)
-        : sortBy === 'title'
-        ? asc(quotations.projectTitle)
-        : asc(quotations.createdAt)
-      : sortBy === 'progress'
-      ? desc(quotations.projectProgress)
-      : sortBy === 'amount'
-      ? desc(quotations.finalQuotationAmount)
-      : sortBy === 'title'
-      ? desc(quotations.projectTitle)
-      : desc(quotations.createdAt)
-  )
-  .limit(limit)
-  .offset(offset);
-
-const totalPages = Math.ceil(totalCount / limit) || 1;
-
-const QUOTATION_STATUS_OPTIONS = [
-  'All Statuses',
-  'New Inquiry',
-  'Under Review',
-  'Processing',
-  'Estimation in Progress',
-  'Quotation Prepared',
-  'Quotation Sent',
-  'Awaiting Customer Approval',
-  'Approved',
-  'Rejected',
-  'On Hold',
-  'Completed',
-  'Cancelled',
-];
-
-const PAYMENT_STATUS_OPTIONS = [
-  'All Payments',
-  'Not Required',
-  'Payment Pending',
-  'Payment Processing',
-  'Partially Paid',
-  'Payment Completed',
-  'Payment Failed',
-  'Payment Refunded',
-];
+const tone = (s: string) => /Cancel|Reject/.test(s) ? 'bad' : /Completed|Approved|In Progress/.test(s) ? 'good' : /Quotation Sent|Awaiting|Hold/.test(s) ? 'warn' : 'info';
+const payTone = (s: string) => s === 'Payment Completed' ? 'good' : /Partially|Processing/.test(s) ? 'warn' : /Failed/.test(s) ? 'bad' : 'neutral';
+const payLabel: Record<string, string> = { 'Not Required': 'No payment yet', 'Payment Pending': 'Payment due', 'Payment Processing': 'Processing', 'Partially Paid': 'Part paid', 'Payment Completed': 'Paid', 'Payment Failed': 'Payment failed', 'Payment Refunded': 'Refunded' };
+const money = (v: unknown, cur = 'INR') => { const n = Number(v) || 0; return cur === 'USD' ? `$${n.toLocaleString('en-US')}` : `₹${n.toLocaleString('en-IN')}`; };
+const date = (d: Date | string) => new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+const qs = (over: Record<string, string | number | undefined>) => {
+  const p = new URLSearchParams();
+  const v: Record<string, any> = { stage: stage === 'all' ? undefined : stage, payment: payment || undefined, sort: sort === 'new' ? undefined : sort, q: search || undefined, ...over };
+  for (const [k, x] of Object.entries(v)) if (x !== undefined && x !== '' && x !== 'all' && !(k === 'page' && x === 1) && !(k === 'sort' && x === 'new')) p.set(k, String(x));
+  const s = p.toString(); return `/admin/quotations${s ? '?' + s : ''}`;
+};
 ---
 
-<AdminLayout title="Quotation Management" activeNav="quotations" breadcrumbs={[{ label: 'Quotations' }]} session={session}>
-  <div class="card-panel">
-    <!-- Header -->
-    <div class="panel-header-flex">
-      <div>
-        <span class="eyebrow">Core Administration</span>
-        <h1 class="display h3">Quotation & Scope Management</h1>
-        <p class="panel-subtitle" id="quotes-count-subtitle">
-          Showing <span id="quotes-shown-count">{quotationList.length}</span> of <span id="quotes-total-count">{totalCount}</span> project inquiries and estimation scopes from customer portal
-        </p>
-      </div>
-
-      <div class="panel-header-actions">
-        <span class="badge-pill mono" id="quotes-badge-count">Total: {totalCount} Quotations</span>
-      </div>
+<AdminLayout title="Requests & quotes" activeNav="quotations" breadcrumbs={[{ label: 'Requests & quotes' }]} session={session}>
+  <div class="ql">
+    <div class="o-page-head">
+      <div><h1>Requests &amp; quotes</h1><p class="o-sub">Every request from the client portal. Open one to price it, send the quotation and track delivery.</p></div>
     </div>
 
-    <!-- Toolbar: Search & Dynamic Filters -->
-    <form method="GET" class="admin-toolbar" id="quote-search-form">
-      <div class="toolbar-search-box">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-        </svg>
-        <input
-          type="text"
-          name="q"
-          value={search}
-          placeholder="Search by project title, quotation number, customer name, email..."
-          class="toolbar-search-input"
-        />
-        {search && (
-          <a href="/admin/quotations" class="clear-search-btn" title="Clear search">✕</a>
-        )}
-      </div>
+    <nav class="o-seg ql-stages" aria-label="Stage">
+      <a href={qs({ stage: 'all', page: 1 })} aria-pressed={String(stage === 'all')}>All<em>{total}</em></a>
+      {Object.entries(STAGES).map(([k, s]) => <a href={qs({ stage: k, page: 1 })} aria-pressed={String(stage === k)}>{s.label}<em>{stageCount(k)}</em></a>)}
+    </nav>
 
-      <!-- Quotation Status Filter -->
-      <select name="status" class="toolbar-select" onchange="this.form.submit()">
-        {QUOTATION_STATUS_OPTIONS.map((opt) => {
-          const val = opt === 'All Statuses' ? '' : opt;
-          return (
-            <option value={val} selected={statusFilter === val}>
-              {opt}
-            </option>
-          );
-        })}
+    <form method="get" class="o-toolbar ql-toolbar" role="search">
+      {stage !== 'all' && <input type="hidden" name="stage" value={stage} />}
+      <label class="o-field ql-search">
+        <svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input type="search" name="q" value={search} placeholder="Search title, number, client or business" aria-label="Search requests" />
+      </label>
+      <select name="payment" class="o-select" aria-label="Payment" onchange="this.form.submit()">
+        <option value="">Any payment</option>
+        {PAYMENTS.map((p) => <option value={p} selected={payment === p}>{payLabel[p]}</option>)}
       </select>
-
-      <!-- Payment Status Filter -->
-      <select name="payment" class="toolbar-select" onchange="this.form.submit()">
-        {PAYMENT_STATUS_OPTIONS.map((opt) => {
-          const val = opt === 'All Payments' ? '' : opt;
-          return (
-            <option value={val} selected={paymentFilter === val}>
-              {opt}
-            </option>
-          );
-        })}
+      <select name="sort" class="o-select" aria-label="Sort" onchange="this.form.submit()">
+        {Object.entries(SORTS).map(([k, l]) => <option value={k} selected={sort === k}>{l}</option>)}
       </select>
-
-      <!-- Sort Options -->
-      <select name="sortBy" class="toolbar-select" onchange="this.form.submit()">
-        <option value="createdAt" selected={sortBy === 'createdAt'}>Submission Date</option>
-        <option value="amount" selected={sortBy === 'amount'}>Quotation Amount</option>
-        <option value="progress" selected={sortBy === 'progress'}>Project Progress</option>
-        <option value="title" selected={sortBy === 'title'}>Project Title</option>
-      </select>
-
-      <select name="sortOrder" class="toolbar-select" onchange="this.form.submit()">
-        <option value="desc" selected={sortOrder === 'desc'}>Descending</option>
-        <option value="asc" selected={sortOrder === 'asc'}>Ascending</option>
-      </select>
+      {(search || payment || stage !== 'all' || sort !== 'new') && <a class="o-btn o-btn-ghost o-btn-sm" href="/admin/quotations">Reset</a>}
     </form>
 
-    <!-- Quotations Table -->
-    <div class="requests-table-wrap">
-      {quotationList.length === 0 ? (
-        <div class="empty-state">
-          <h3 class="display empty-title">No quotations matched your filters</h3>
-          <p class="empty-desc">Try resetting your search query or status filter.</p>
-          <a href="/admin/quotations" class="btn btn-ghost btn-sm">Reset Filters</a>
+    <section class="o-card">
+      {list.length === 0 ? (
+        <div class="o-empty">
+          <b>{search || payment || stage !== 'all' ? 'No requests match' : 'No requests yet'}</b>
+          <p>{search || payment || stage !== 'all' ? 'Try another stage or clear the filters.' : 'Requests clients send from their dashboard appear here.'}</p>
+          {(search || payment || stage !== 'all') && <a class="o-btn o-btn-secondary o-btn-sm" href="/admin/quotations">Clear filters</a>}
         </div>
       ) : (
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>Quotation Ref & Title</th>
-              <th>Customer</th>
-              <th>Quotation Status</th>
-              <th>Payment Status</th>
-              <th>Estimated Cost</th>
-              <th>Final Amount</th>
-              <th>Progress</th>
-              <th>Submitted</th>
-              <th>Action</th>
-            </tr>
-          </thead>
-          <tbody id="quotations-tbody">
-            {quotationList.map((q) => (
-              <tr class="table-row-hover">
-                <td>
-                  <strong class="table-proj-title">{q.projectTitle}</strong>
-                  <div class="table-sub-row">
-                    <span class="mono table-code">{q.quotationNumber}</span>
-                    {q.business && (
-                      <span class="text-xs text-muted">· {q.business.businessName}</span>
-                    )}
+        <>
+          <div class="ql-head" aria-hidden="true"><span>Request</span><span>Client</span><span>Status</span><span>Value</span><span>Progress</span><span></span></div>
+          <ul class="ql-list">
+            {list.map((q) => {
+              const final = Number(q.final) > 0;
+              return (
+                <li class="ql-row" data-row>
+                  <a class="ql-main" href={`/admin/quotations/${q.id}`}>
+                    <b>{q.title || 'Untitled request'}</b>
+                    <small class="o-mono">{q.number} · {date(q.createdAt)}</small>
+                  </a>
+                  <div class="ql-client">
+                    <a href={`/admin/users/${q.userId}`}><b>{q.name || q.email}</b></a>
+                    <small>{q.business ? `${q.business} · ` : ''}{q.email}</small>
                   </div>
-                </td>
-                <td>
-                  <div class="cust-cell">
-                    <a href={`/admin/users/${q.customer.id}`} class="cust-name-link" title="Open customer account">
-                      {q.customer.fullName || 'Ascelstack Customer'}
-                    </a>
-                    <span class="mono cust-email">{q.customer.email}</span>
+                  <div class="ql-status">
+                    <span class={`o-pill ${tone(q.status)}`}>{q.status}</span>
+                    <span class={`ql-pay ${payTone(q.payment)}`}>{payLabel[q.payment] ?? q.payment}</span>
                   </div>
-                </td>
-                <td>
-                  <span class={`status-tag status-${q.quotationStatus.toLowerCase().replace(/\s+/g, '-')}`}>
-                    {q.quotationStatus}
-                  </span>
-                </td>
-                <td>
-                  <span class={`payment-pill payment-${q.paymentStatus.toLowerCase().replace(/\s+/g, '-')}`}>
-                    {q.paymentStatus}
-                  </span>
-                </td>
-                <td class="mono text-muted">
-                  {q.currency} {parseFloat(String(q.initialEstimatedCost)).toLocaleString()}
-                </td>
-                <td class="mono font-semibold text-ink">
-                  {q.currency} {parseFloat(String(q.finalQuotationAmount)).toLocaleString()}
-                </td>
-                <td>
-                  <div class="progress-cell">
-                    <div class="mini-progress-bar">
-                      <div class="mini-progress-fill" style={`width: ${q.projectProgress}%;`}></div>
-                    </div>
-                    <span class="mono text-xs">{q.projectProgress}%</span>
+                  <div class="ql-value">
+                    <b>{money(final ? q.final : q.estimate, q.currency)}</b>
+                    <small>{final ? 'Final quotation' : 'Estimate'}</small>
                   </div>
-                </td>
-                <td class="mono text-muted text-xs">
-                  {new Date(q.createdAt).toLocaleDateString('en-IN', {
-                    month: 'short',
-                    day: 'numeric',
-                    year: 'numeric',
-                  })}
-                </td>
-                <td>
-                  <div style="display: flex; align-items: center; gap: 0.35rem;">
-                    <a href={`/admin/quotations/${q.id}`} class="btn-table-action" title="View & Edit Quotation">
-                      Manage →
-                    </a>
-                    <button
-                      type="button"
-                      class="btn-table-action"
-                      data-action="delete-quotation"
-                      data-id={q.id}
-                      data-ref={q.quotationNumber}
-                      style="color: #ef4444; border-color: rgba(239, 68, 68, 0.3);"
-                      title="Delete Quotation"
-                    >
-                      Delete
+                  <div class="ql-progress" title={`${q.progress}% complete`}>
+                    <span class="o-bar-mini"><i style={`width:${Math.min(100, Number(q.progress) || 0)}%`}></i></span>
+                    <small>{q.progress}%</small>
+                  </div>
+                  <div class="ql-actions">
+                    <a class="o-btn o-btn-secondary o-btn-sm" href={`/admin/quotations/${q.id}`}>Open</a>
+                    <button class="o-icon-btn ql-del" type="button" data-delete={q.id} data-number={q.number} title="Delete request" aria-label={`Delete ${q.number}`}>
+                      <svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>
                     </button>
                   </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+                </li>
+              );
+            })}
+          </ul>
+          <div class="ql-pages">
+            <span class="o-faint">{totalCount} request{totalCount === 1 ? '' : 's'}{totalPages > 1 ? ` · page ${page} of ${totalPages}` : ''}</span>
+            <span class="o-spacer"></span>
+            {page > 1 && <a class="o-btn o-btn-secondary o-btn-sm" href={qs({ page: page - 1 })}>Previous</a>}
+            {page < totalPages && <a class="o-btn o-btn-secondary o-btn-sm" href={qs({ page: page + 1 })}>Next</a>}
+          </div>
+        </>
       )}
-    </div>
-
-    <!-- Pagination -->
-    {totalPages > 1 && (
-      <div class="pagination-bar">
-        <span class="mono text-xs text-muted">
-          Page {page} of {totalPages}
-        </span>
-        <div class="pagination-buttons">
-          {page > 1 && (
-            <a
-              href={`/admin/quotations?page=${page - 1}&q=${encodeURIComponent(search)}&status=${encodeURIComponent(statusFilter)}&payment=${encodeURIComponent(paymentFilter)}&sortBy=${sortBy}&sortOrder=${sortOrder}`}
-              class="btn-page"
-            >
-              ← Previous
-            </a>
-          )}
-          {page < totalPages && (
-            <a
-              href={`/admin/quotations?page=${page + 1}&q=${encodeURIComponent(search)}&status=${encodeURIComponent(statusFilter)}&payment=${encodeURIComponent(paymentFilter)}&sortBy=${sortBy}&sortOrder=${sortOrder}`}
-              class="btn-page"
-            >
-              Next →
-            </a>
-          )}
-        </div>
-      </div>
-    )}
+    </section>
   </div>
-
-  <style is:global>
-    .table-sub-row {
-      display: flex;
-      align-items: center;
-      gap: 0.35rem;
-    }
-    .cust-name-link {
-      font-size: 0.88rem;
-      font-weight: 600;
-      color: var(--ink);
-      text-decoration: none;
-    }
-    .cust-name-link:hover {
-      color: var(--accent);
-      text-decoration: underline;
-    }
-    .font-semibold {
-      font-weight: 600;
-    }
-    .text-ink {
-      color: var(--ink);
-    }
-
-    @media (max-width: 768px) {
-      .admin-toolbar {
-        flex-direction: column;
-        align-items: stretch;
-      }
-      .toolbar-search-box {
-        width: 100%;
-        min-width: 0;
-      }
-      .toolbar-select {
-        width: 100%;
-      }
-      .panel-header-flex {
-        flex-direction: column;
-        align-items: flex-start;
-      }
-      .pagination-bar {
-        flex-direction: column;
-        gap: 0.75rem;
-      }
-    }
-  </style>
-
-  <script>
-    let isFetching = false;
-    async function refreshQuotations(silent = true) {
-      if (isFetching) return;
-      isFetching = true;
-      try {
-        const searchParams = new URLSearchParams(window.location.search);
-        const res = await fetch(`/api/admin/quotations?${searchParams.toString()}`, {
-          headers: { 'Cache-Control': 'no-cache' },
-          cache: 'no-store',
-        });
-        if (!res.ok) return;
-        const data = await res.json();
-        const tbody = document.getElementById('quotations-tbody');
-        const shownSpan = document.getElementById('quotes-shown-count');
-        const totalSpan = document.getElementById('quotes-total-count');
-        const badgeSpan = document.getElementById('quotes-badge-count');
-
-        if (shownSpan && data.quotations) shownSpan.textContent = String(data.quotations.length);
-        if (totalSpan && data.pagination) totalSpan.textContent = String(data.pagination.totalCount);
-        if (badgeSpan && data.pagination) badgeSpan.textContent = `Total: ${data.pagination.totalCount} Quotations`;
-
-        if (tbody && data.quotations) {
-          tbody.innerHTML = data.quotations.map((q: any) => {
-            const statusClass = (q.quotationStatus || '').toLowerCase().replace(/\s+/g, '-');
-            const paymentClass = (q.paymentStatus || '').toLowerCase().replace(/\s+/g, '-');
-            const initialFormatted = parseFloat(String(q.initialEstimatedCost || 0)).toLocaleString();
-            const finalFormatted = parseFloat(String(q.finalQuotationAmount || 0)).toLocaleString();
-            const createdDate = new Date(q.createdAt).toLocaleDateString('en-IN', {
-              month: 'short',
-              day: 'numeric',
-              year: 'numeric',
-            });
-            const businessName = q.business ? `<span class="text-xs text-muted">· ${escapeHtml(q.business.businessName)}</span>` : '';
-
-            return `
-              <tr class="table-row-hover">
-                <td>
-                  <strong class="table-proj-title">${escapeHtml(q.projectTitle)}</strong>
-                  <div class="table-sub-row">
-                    <span class="mono table-code">${escapeHtml(q.quotationNumber)}</span>
-                    ${businessName}
-                  </div>
-                </td>
-                <td>
-                  <div class="cust-cell">
-                    <a href="/admin/users/${q.customer.id}" class="cust-name-link" title="Open customer account">
-                      ${escapeHtml(q.customer.fullName || 'Ascelstack Customer')}
-                    </a>
-                    <span class="mono cust-email">${escapeHtml(q.customer.email)}</span>
-                  </div>
-                </td>
-                <td>
-                  <span class="status-tag status-${statusClass}">
-                    ${escapeHtml(q.quotationStatus)}
-                  </span>
-                </td>
-                <td>
-                  <span class="payment-pill payment-${paymentClass}">
-                    ${escapeHtml(q.paymentStatus)}
-                  </span>
-                </td>
-                <td class="mono text-muted">
-                  ${escapeHtml(q.currency)} ${initialFormatted}
-                </td>
-                <td class="mono font-semibold text-ink">
-                  ${escapeHtml(q.currency)} ${finalFormatted}
-                </td>
-                <td>
-                  <div class="progress-cell">
-                    <div class="mini-progress-bar">
-                      <div class="mini-progress-fill" style="width: ${q.projectProgress}%;"></div>
-                    </div>
-                    <span class="mono text-xs">${q.projectProgress}%</span>
-                  </div>
-                </td>
-                <td class="mono text-muted text-xs">
-                  ${createdDate}
-                </td>
-                <td>
-                  <div style="display: flex; align-items: center; gap: 0.35rem;">
-                    <a href="/admin/quotations/${q.id}" class="btn-table-action" title="View & Edit Quotation">
-                      Manage →
-                    </a>
-                    <button
-                      type="button"
-                      class="btn-table-action"
-                      data-action="delete-quotation"
-                      data-id="${q.id}"
-                      data-ref="${escapeHtml(q.quotationNumber)}"
-                      style="color: #ef4444; border-color: rgba(239, 68, 68, 0.3);"
-                      title="Delete Quotation"
-                    >
-                      Delete
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            `;
-          }).join('');
-        }
-
-        if (!silent) {
-          (window as any).showAdminToast?.('Quotations synchronized with database', 'info');
-        }
-      } catch (e) {
-        // silent
-      } finally {
-        isFetching = false;
-      }
-    }
-
-    /** Escapes text for HTML content and quoted attributes (quotes included). */
-    function escapeHtml(str: unknown) {
-      if (str === null || str === undefined) return '';
-      return String(str).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
-    }
-
-    // Delegated delete listener
-    document.addEventListener('click', async (e) => {
-      const btn = (e.target as HTMLElement).closest('[data-action="delete-quotation"]');
-      if (!btn) return;
-      const id = btn.getAttribute('data-id');
-      const ref = btn.getAttribute('data-ref') || 'this quotation';
-      if (!id) return;
-      if (!confirm(`Are you sure you want to permanently delete quotation "${ref}"? This action cannot be undone.`)) {
-        return;
-      }
-      try {
-        const res = await fetch(`/api/admin/quotations/${id}`, {
-          method: 'DELETE',
-          headers: { 'Content-Type': 'application/json' },
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Failed to delete quotation');
-        (window as any).showAdminToast?.(`Quotation "${ref}" deleted successfully!`, 'success');
-        btn.closest('tr')?.remove();
-      } catch (err: any) {
-        (window as any).showAdminToast?.(err.message || 'Failed to delete quotation', 'error');
-      }
-    });
-
-    window.addEventListener('asc:db-sync', () => refreshQuotations(true));
-    window.addEventListener('pageshow', () => refreshQuotations(true));
-  </script>
 </AdminLayout>
+
+<script>
+  const toast = (m: string, t: 'success' | 'error' = 'success') => (window as any).showAdminToast?.(m, t);
+  document.querySelectorAll<HTMLButtonElement>('[data-delete]').forEach((btn) => btn.addEventListener('click', async () => {
+    const number = btn.dataset.number;
+    if (!confirm(`Delete request ${number}? This cannot be undone.`)) return;
+    btn.disabled = true;
+    try {
+      const res = await fetch(`/api/admin/quotations/${btn.dataset.delete}`, { method: 'DELETE' });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || 'Could not delete this request.');
+      btn.closest('[data-row]')?.remove();
+      toast(`Request ${number} deleted.`);
+    } catch (e: any) { toast(e.message, 'error'); btn.disabled = false; }
+  }));
+  // Live: refresh when a client sends, approves or declines something
+  addEventListener('asc:db-sync', () => { if (document.activeElement?.tagName !== 'INPUT' && document.activeElement?.tagName !== 'SELECT') location.reload(); });
+</script>
+
+<style is:global>
+  .ql .o-page-head { margin-bottom: 12px; }
+  .ql-stages { flex-wrap: wrap; height: auto; margin-bottom: 10px; }
+  .ql-stages a, .ol-tabs a { height: 24px; padding: 0 9px; border-radius: 4px; font-size: .82rem; color: var(--text-muted); display: inline-flex; align-items: center; gap: 6px; }
+  .ql-stages a[aria-pressed='true'], .ol-tabs a[aria-pressed='true'] { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgb(0 0 0 / .08); font-weight: 560; }
+  .ql-stages em, .ol-tabs em { font-style: normal; color: var(--text-faint); font-size: .76rem; }
+  .ql-toolbar { flex-wrap: wrap; }
+  .ql-search { flex: 1 1 260px; }
+  .ql-toolbar .o-select { width: auto; height: 30px; }
+
+  .ql-head, .ql-row { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1.3fr) minmax(0, 1.1fr) minmax(0, .8fr) minmax(0, .7fr) auto; gap: 16px; align-items: center; padding: 0 var(--pad); }
+  .ql-head { height: 34px; background: var(--surface-sunken); border-bottom: 1px solid var(--border); color: var(--text-faint); font-size: .76rem; font-weight: 560; border-radius: var(--r-lg) var(--r-lg) 0 0; }
+  .ql-list { list-style: none; margin: 0; padding: 0; }
+  .ql-row { padding-block: 11px; border-top: 1px solid var(--border-subtle); }
+  .ql-row:first-child { border-top: 0; }
+  .ql-row:hover { background: var(--hover); }
+  .ql-row > * { min-width: 0; }
+  .ql-row b { display: block; font-weight: 560; font-size: .88rem; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ql-row small { display: block; color: var(--text-faint); font-size: .75rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ql-main, .ql-client a { color: inherit; }
+  .ql-main:hover b, .ql-client a:hover b { color: var(--accent-text); }
+  .ql-status { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+  .ql-pay { font-size: .75rem; color: var(--text-faint); }
+  .ql-pay.good { color: var(--green); } .ql-pay.warn { color: var(--amber); } .ql-pay.bad { color: var(--red); }
+  .ql-value b { font-variant-numeric: tabular-nums; }
+  .ql-progress { display: flex; align-items: center; gap: 8px; }
+  .ql-progress .o-bar-mini { flex: 1; max-width: 70px; }
+  .ql-actions { display: flex; gap: 4px; justify-content: flex-end; align-items: center; }
+  .ql-del { color: var(--text-muted); } .ql-del:hover { color: var(--red); background: var(--red-soft); }
+  .ql-pages { display: flex; align-items: center; gap: 8px; padding: 10px var(--pad); border-top: 1px solid var(--border-subtle); font-size: .82rem; }
+
+  @media (max-width: 1180px) {
+    .ql-head { display: none; }
+    .ql-row { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto; grid-template-areas: "main client value" "status progress actions"; row-gap: 10px; padding-block: 13px; }
+    .ql-main { grid-area: main; } .ql-client { grid-area: client; } .ql-value { grid-area: value; text-align: right; }
+    .ql-status { grid-area: status; flex-direction: row; align-items: center; gap: 10px; } .ql-progress { grid-area: progress; } .ql-actions { grid-area: actions; }
+  }
+  @media (max-width: 640px) {
+    .ql-toolbar .o-select { flex: 1 1 40%; }
+    .ql-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "main value" "client client" "status status" "progress actions"; row-gap: 8px; padding-block: 14px; }
+    .ql-status { flex-wrap: wrap; }
+    .ql-pages { flex-wrap: wrap; }
+  }
+</style>

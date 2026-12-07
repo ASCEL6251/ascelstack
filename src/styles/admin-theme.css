@@ -141,3 +141,79 @@
   .admin-body .data-table td, .admin-body .data-table th { white-space: normal; overflow-wrap: anywhere; }
   .admin-body .data-table .table-code, .admin-body .data-table .badge-pill { white-space: nowrap; overflow-wrap: normal; }
 }
+
+/* ===== Detail and form pages (requests, clients, agreements): One look ===== */
+/* Header cards: flat surface, no gradient, sentence-case titles */
+.admin-body .dash-welcome-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); padding: 18px var(--pad); gap: 16px; box-shadow: none; flex-wrap: wrap; }
+.admin-body .welcome-title { font-size: 1.55rem; margin: 2px 0 4px; }
+.admin-body .welcome-title em, .admin-body .dash-content h1 em, .admin-body .dash-content h2 em { font-style: normal; color: inherit; }
+.admin-body .welcome-desc { font-size: .88rem; }
+.admin-body .welcome-actions { flex-direction: row; flex-wrap: wrap; }
+
+/* Panels: tighter padding, quiet headers; decorative eyebrow labels removed */
+.admin-body .card-panel { padding: 18px var(--pad); }
+.admin-body .panel-header { margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--border-subtle); align-items: center; flex-wrap: wrap; }
+.admin-body .panel-header .eyebrow, .admin-body .dash-welcome-card .eyebrow, .admin-body .panel-header-flex .eyebrow { display: none; }
+.admin-body .dash-content .card-panel h2.display, .admin-body .dash-content .card-panel h3.display, .admin-body .dash-content .card-panel .h3 { font-size: 1rem; font-weight: 600; margin: 0; }
+.admin-body .panel-subtitle { font-size: .84rem; margin-top: 3px; }
+
+/* Status and payment tags: same pill as the lists */
+.admin-body .status-tag, .admin-body .payment-pill {
+  display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 999px; border: 0;
+  font-family: var(--font); font-size: .74rem; font-weight: 560; letter-spacing: 0; text-transform: none;
+  background: var(--neutral-soft); color: var(--text-muted);
+}
+.admin-body :is(.status-new-inquiry, .status-estimation-in-progress, .status-sent, .status-viewed, .payment-payment-processing) { background: var(--blue-soft); color: var(--blue); }
+.admin-body :is(.status-under-review, .status-processing, .status-quotation-prepared, .status-pending_review) { background: var(--accent-soft); color: var(--accent-text); }
+.admin-body :is(.status-quotation-sent, .status-awaiting-customer-approval, .status-pending_signature, .status-partially_signed, .status-on-hold, .payment-payment-pending, .payment-partially-paid) { background: var(--amber-soft); color: var(--amber); }
+.admin-body :is(.status-approved, .status-in-progress, .status-completed, .status-signed, .payment-payment-completed) { background: var(--green-soft); color: var(--green); }
+.admin-body :is(.status-revision-requested, .status-rejected, .status-cancelled, .status-expired, .payment-payment-failed) { background: var(--red-soft); color: var(--red); }
+.admin-body .status-tag.status-draft, .admin-body .payment-payment-refunded, .admin-body .payment-not-required { background: var(--neutral-soft); color: var(--text-muted); }
+
+/* Form fields: theme surfaces in both modes, sentence-case labels */
+.admin-body .form-row { gap: 12px 14px; margin-bottom: 0; }
+.admin-body .field { gap: 5px; margin-bottom: 12px; }
+.admin-body .field > .mono, .admin-body .field span.mono, .admin-body .field > label:not(:has(input[type="checkbox"])) {
+  font-family: var(--font); font-size: .8rem; font-weight: 560; letter-spacing: 0; text-transform: none; color: var(--text);
+}
+.admin-body :is(.field input:not([type="checkbox"]):not([type="radio"]), .field select, .field textarea, .field-select, .deliverable-row input, .milestone-row input, .admin-textarea, .admin-select) {
+  min-height: 32px; padding: 6px 10px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--r);
+  font: inherit; font-size: .88rem; line-height: 1.4; box-shadow: none;
+}
+.admin-body :is(.field input, .field select, .field textarea, .field-select, .deliverable-row input, .milestone-row input, .admin-textarea, .admin-select):focus { outline: none; background: var(--surface); border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.admin-body :is(.field input.input-disabled, .input-disabled, .field input:read-only, .field textarea:read-only) { background: var(--surface-sunken); color: var(--text-muted); border-color: var(--border-subtle); }
+.admin-body .field-hint { color: var(--text-faint); font-size: .76rem; }
+.admin-body .form-footer { border-top: 1px solid var(--border-subtle); padding-top: 14px; margin-top: 6px; gap: 8px; flex-wrap: wrap; }
+
+/* Tabs and steps: segmented control */
+.admin-body .tab-pill { min-height: 28px; height: auto; padding: 4px 11px; line-height: 1.25; border-radius: var(--r); background: var(--surface); border: 1px solid var(--border); color: var(--text-muted); font-size: .82rem; font-weight: 520; box-shadow: none; }
+.admin-body .tab-pill:hover { color: var(--text); border-color: var(--border-strong); }
+.admin-body .tab-pill.is-on { background: var(--surface-sunken); color: var(--text); border-color: var(--border-strong); font-weight: 600; box-shadow: none; }
+.admin-body .stepper-nav { gap: 6px; padding: 0 0 12px; margin-bottom: 14px; border-bottom: 1px solid var(--border-subtle); }
+.admin-body .step-item { height: 30px; padding: 0 10px; gap: 8px; border-radius: var(--r); background: var(--surface); border: 1px solid var(--border); color: var(--text-muted); font-size: .82rem; font-weight: 520; box-shadow: none; }
+.admin-body .step-item:hover { color: var(--text); border-color: var(--border-strong); }
+.admin-body .step-item.is-active { background: var(--accent-soft); color: var(--accent-text); border-color: color-mix(in srgb, var(--accent) 40%, transparent); box-shadow: none; }
+.admin-body .step-item .step-num { width: 18px; height: 18px; border-radius: 50%; display: inline-grid; place-items: center; background: var(--surface-sunken); color: var(--text-muted); font: 600 .7rem/1 var(--font); }
+.admin-body .step-item.is-active .step-num { background: var(--accent); color: var(--on-accent); }
+
+/* Small tags and text helpers used in detail pages */
+.admin-body .badge-pill { background: var(--neutral-soft); color: var(--text-muted); border: 0; font-size: .74rem; height: 20px; padding: 0 8px; display: inline-flex; align-items: center; }
+.admin-body .back-link { color: var(--text-muted); font-size: .84rem; display: inline-flex; align-items: center; gap: 6px; }
+.admin-body .back-link:hover { color: var(--text); }
+.admin-body .text-success { color: var(--green); } .admin-body .text-warn { color: var(--amber); } .admin-body .text-danger { color: var(--red); }
+.admin-body .text-accent, .admin-body .text-link { color: var(--accent-text); }
+.admin-body .text-muted { color: var(--text-muted); }
+.admin-body #btn-delete-quotation { color: var(--red); }
+.admin-body #btn-delete-quotation:hover { background: var(--red-soft); border-color: color-mix(in srgb, var(--red) 35%, transparent); }
+
+/* Signature boxes and clause cards follow the theme; the signing canvas itself stays white for ink contrast */
+.admin-body .sig-box, .admin-body .clause-card, .admin-body .clause-card-body { background: var(--surface); border-color: var(--border); color: var(--text); }
+.admin-body .milestone-row, .admin-body .deliverable-row { background: transparent; }
+
+/* Phones: stack header cards and keep every action reachable */
+@media (max-width: 640px) {
+  .admin-body .dash-welcome-card { flex-direction: column; align-items: stretch; }
+  .admin-body .welcome-actions > * { flex: 1 1 auto; justify-content: center; }
+  .admin-body .card-panel { padding: 14px; }
+  .admin-body .stepper-nav .step-item { flex: 1 1 calc(50% - 6px); }
+}

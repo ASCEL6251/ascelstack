@@ -9,42 +9,39 @@ if (!session) return Astro.redirect('/admin/login');
 ---
 
 <AdminLayout title="Enquiries" activeNav="inquiries" breadcrumbs={[{ label: 'Enquiries' }]} session={session}>
-  <div class="card-panel">
-    <div class="panel-header-flex">
-      <div>
-        <span class="eyebrow">Inbox</span>
-        <h1 class="display h3">Enquiries</h1>
-        <p class="panel-subtitle">Messages sent from the contact form. Each one is also added to the workspace leads.</p>
-      </div>
-      <div class="panel-header-actions"><span class="badge-pill mono" id="inq-total">—</span></div>
+  <div class="iq">
+    <div class="o-page-head">
+      <div><h1>Enquiries</h1><p class="o-sub">Messages from the website contact form. Each one is also added to the workspace leads.</p></div>
+      <div class="o-actions"><span class="o-faint" id="inq-total"></span></div>
     </div>
 
-    <div class="inq-chips" id="inq-chips" role="tablist" aria-label="Filter by status">
-      <button type="button" class="inq-chip is-active" data-status="">All <b data-count="">0</b></button>
-      <button type="button" class="inq-chip" data-status="new">New <b data-count="new">0</b></button>
-      <button type="button" class="inq-chip" data-status="contacted">Contacted <b data-count="contacted">0</b></button>
-      <button type="button" class="inq-chip" data-status="qualified">Qualified <b data-count="qualified">0</b></button>
-      <button type="button" class="inq-chip" data-status="closed">Closed <b data-count="closed">0</b></button>
-      <button type="button" class="inq-chip" data-status="spam">Spam <b data-count="spam">0</b></button>
+    <div class="o-seg ol-tabs iq-tabs" id="inq-chips" role="tablist" aria-label="Filter by status">
+      <button type="button" class="inq-chip is-active" data-status="">All<em data-count="">0</em></button>
+      <button type="button" class="inq-chip" data-status="new">New<em data-count="new">0</em></button>
+      <button type="button" class="inq-chip" data-status="contacted">Contacted<em data-count="contacted">0</em></button>
+      <button type="button" class="inq-chip" data-status="qualified">Qualified<em data-count="qualified">0</em></button>
+      <button type="button" class="inq-chip" data-status="closed">Closed<em data-count="closed">0</em></button>
+      <button type="button" class="inq-chip" data-status="spam">Spam<em data-count="spam">0</em></button>
     </div>
 
-    <form class="admin-toolbar" id="inq-search" role="search">
-      <div class="toolbar-search-box">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-        <input type="search" name="q" maxlength="100" placeholder="Search name, email, company, reference or message…" class="toolbar-search-input" aria-label="Search enquiries" />
-      </div>
+    <form class="o-toolbar" id="inq-search" role="search">
+      <label class="o-field" style="flex:1">
+        <svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input type="search" name="q" maxlength="100" placeholder="Search name, email, company, reference or message" aria-label="Search enquiries" />
+      </label>
     </form>
 
     <div class="inq-layout">
-      <div class="inq-list" id="inq-list" aria-live="polite"><div class="empty-state"><p class="empty-desc">Loading…</p></div></div>
-      <aside class="inq-detail" id="inq-detail" hidden>
+      <div class="o-card inq-list" id="inq-list" aria-live="polite"><div class="o-empty"><p>Loading…</p></div></div>
+      <div class="iq-scrim" id="inq-scrim" hidden></div>
+      <aside class="o-card inq-detail" id="inq-detail" hidden aria-label="Enquiry">
         <div class="inq-detail-head">
-          <div>
-            <span class="mono text-xs text-muted" data-f="reference"></span>
-            <h2 class="display h4" data-f="name"></h2>
-            <a class="mono inq-mail" data-f="email"></a>
+          <div style="min-width:0">
+            <small class="o-mono o-faint" data-f="reference"></small>
+            <h2 data-f="name"></h2>
+            <a class="inq-mail" data-f="email"></a>
           </div>
-          <button type="button" class="btn-table-action" id="inq-close" aria-label="Close">✕</button>
+          <button type="button" class="o-icon-btn" id="inq-close" aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button>
         </div>
         <dl class="inq-meta">
           <div><dt>Phone</dt><dd data-f="phone"></dd></div>
@@ -56,73 +53,73 @@ if (!session) return Astro.redirect('/admin/login');
         </dl>
         <div class="inq-areas" data-f="areas"></div>
         <p class="inq-message" data-f="message"></p>
-        <label class="inq-label">Status
-          <select class="toolbar-select" id="inq-status">
-            <option value="new">New</option><option value="contacted">Contacted</option><option value="qualified">Qualified</option>
-            <option value="closed">Closed</option><option value="spam">Spam</option>
-          </select>
-        </label>
-        <label class="inq-label">Internal notes
-          <textarea id="inq-notes" rows="4" maxlength="4000" placeholder="Only visible to administrators"></textarea>
-        </label>
+        <div class="o-form">
+          <label>Status
+            <select id="inq-status">
+              <option value="new">New</option><option value="contacted">Contacted</option><option value="qualified">Qualified</option>
+              <option value="closed">Closed</option><option value="spam">Spam</option>
+            </select>
+          </label>
+          <label>Internal notes
+            <textarea id="inq-notes" rows="4" maxlength="4000" placeholder="Only visible to the team"></textarea>
+          </label>
+        </div>
         <div class="inq-actions">
-          <button type="button" class="btn btn-primary btn-sm" id="inq-save">Save</button>
-          <a class="btn btn-ghost btn-sm" id="inq-reply">Reply by email</a>
-          <button type="button" class="btn-table-action inq-danger" id="inq-delete">Delete</button>
+          <button type="button" class="o-btn o-btn-primary o-btn-sm" id="inq-save">Save</button>
+          <a class="o-btn o-btn-secondary o-btn-sm" id="inq-reply">Reply by email</a>
+          <button type="button" class="o-btn o-btn-danger o-btn-sm inq-danger" id="inq-delete">Delete</button>
         </div>
       </aside>
     </div>
 
-    <div class="pagination-bar" id="inq-pager" hidden>
-      <span class="mono text-xs text-muted" id="inq-page-label"></span>
-      <div class="pagination-buttons">
-        <button type="button" class="btn-page" id="inq-prev">← Previous</button>
-        <button type="button" class="btn-page" id="inq-next">Next →</button>
-      </div>
+    <div class="iq-pages" id="inq-pager" hidden>
+      <span class="o-faint" id="inq-page-label"></span>
+      <span class="o-spacer"></span>
+      <button type="button" class="o-btn o-btn-secondary o-btn-sm" id="inq-prev">Previous</button>
+      <button type="button" class="o-btn o-btn-secondary o-btn-sm" id="inq-next">Next</button>
     </div>
   </div>
 </AdminLayout>
 
-<style>
-  .inq-chips { display: flex; flex-wrap: wrap; gap: 0.45rem; margin: 0 0 1rem; }
-  .inq-chip { border: 1px solid var(--line, #e5e7eb); background: var(--paper, #fff); border-radius: 999px; padding: 0.35rem 0.8rem; font: inherit; font-size: 0.82rem; cursor: pointer; color: var(--text-muted); display: inline-flex; gap: 0.4rem; align-items: center; transition: all .15s; }
-  .inq-chip b { font-family: var(--font-mono); font-weight: 600; font-size: 0.72rem; background: var(--paper-sunk, #f3f4f6); border-radius: 999px; padding: 0.05rem 0.45rem; color: var(--text); }
-  .inq-chip:hover { border-color: var(--ink); color: var(--ink); }
-  .inq-chip.is-active { background: var(--ink); border-color: var(--ink); color: var(--paper); }
-  .inq-chip.is-active b { background: rgba(255,255,255,.18); color: var(--paper); }
-  .inq-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
-  .inq-layout.has-detail { grid-template-columns: minmax(0, 1fr) minmax(300px, 420px); }
-  .inq-list { display: grid; gap: 0.5rem; align-content: start; }
-  .inq-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.85rem; align-items: center; text-align: left; width: 100%; padding: 0.85rem 1rem; border: 1px solid var(--line, #e5e7eb); border-radius: 12px; background: var(--paper, #fff); cursor: pointer; font: inherit; color: inherit; transition: border-color .15s, box-shadow .15s; }
-  .inq-row:hover, .inq-row.is-active { border-color: var(--ink); box-shadow: 0 4px 18px -10px rgba(29,45,61,.35); }
-  .inq-avatar { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--paper-sunk, #eef2f6); color: var(--ink); font-weight: 600; font-size: 0.85rem; }
-  .inq-row-main { min-width: 0; display: grid; gap: 0.15rem; }
-  .inq-row-top { display: flex; gap: 0.5rem; align-items: baseline; flex-wrap: wrap; }
-  .inq-row-top strong { font-size: 0.92rem; }
-  .inq-snippet { color: var(--text-muted); font-size: 0.82rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .inq-row-side { display: grid; gap: 0.3rem; justify-items: end; }
-  .inq-detail { position: sticky; top: 1rem; align-self: start; border: 1px solid var(--line, #e5e7eb); border-radius: 14px; padding: 1.15rem; background: var(--paper, #fff); display: grid; gap: 0.9rem; max-height: calc(100vh - 2rem); overflow: auto; }
-  .inq-detail-head { display: flex; justify-content: space-between; gap: 1rem; align-items: start; }
-  .inq-detail-head h2 { margin: 0.2rem 0; }
-  .inq-mail { font-size: 0.8rem; color: var(--ink); word-break: break-all; }
-  .inq-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem 1rem; margin: 0; }
-  .inq-meta dt { font-size: 0.68rem; text-transform: uppercase; letter-spacing: .08em; color: var(--text-muted); font-family: var(--font-mono); }
-  .inq-meta dd { margin: 0.1rem 0 0; font-size: 0.86rem; word-break: break-word; }
-  .inq-areas { display: flex; flex-wrap: wrap; gap: 0.35rem; }
-  .inq-areas span { font-size: 0.72rem; padding: 0.15rem 0.55rem; border-radius: 999px; background: var(--paper-sunk, #f3f4f6); }
-  .inq-message { white-space: pre-wrap; margin: 0; padding: 0.85rem; border-radius: 10px; background: var(--paper-sunk, #f7f8fa); font-size: 0.88rem; line-height: 1.55; }
-  .inq-label { display: grid; gap: 0.35rem; font-size: 0.78rem; color: var(--text-muted); }
-  .inq-label textarea { font: inherit; font-size: 0.88rem; padding: 0.6rem 0.7rem; border-radius: 10px; border: 1px solid var(--line, #e5e7eb); resize: vertical; color: var(--text); background: var(--paper, #fff); }
-  .inq-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
-  .inq-danger { color: #ef4444; border-color: rgba(239, 68, 68, 0.3); margin-left: auto; }
-  .status-new { background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; }
-  .status-contacted { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
-  .status-qualified { background: #dcfce7; color: #15803d; border: 1px solid #86efac; }
-  .status-closed { background: #f3f4f6; color: #4b5563; border: 1px solid #e5e7eb; }
-  .status-spam { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+<style is:global>
+  .iq-tabs { flex-wrap: wrap; height: auto; margin-bottom: 10px; }
+  .iq-tabs .inq-chip { height: 24px; padding: 0 9px; border-radius: 4px; font-size: .82rem; color: var(--text-muted); display: inline-flex; align-items: center; gap: 6px; }
+  .iq-tabs .inq-chip.is-active { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgb(0 0 0 / .08); font-weight: 560; }
+  .iq-tabs em { font-style: normal; color: var(--text-faint); font-size: .76rem; }
+  .inq-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; }
+  .inq-layout.has-detail { grid-template-columns: minmax(0, 1fr) minmax(320px, 400px); }
+  .inq-list { overflow: hidden; }
+  .inq-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%; text-align: left; padding: 11px var(--pad); border-top: 1px solid var(--border-subtle); }
+  .inq-row:first-child { border-top: 0; }
+  .inq-row:hover { background: var(--hover); }
+  .inq-row.is-active { background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
+  .inq-avatar { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--neutral-soft); color: var(--text-muted); font-weight: 600; font-size: .74rem; }
+  .inq-row-main { min-width: 0; display: grid; gap: 2px; }
+  .inq-row-top { display: flex; gap: 8px; align-items: baseline; min-width: 0; }
+  .inq-row-top strong { font-weight: 560; font-size: .88rem; white-space: nowrap; }
+  .inq-row-top span { font-size: .76rem; color: var(--text-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .inq-snippet { color: var(--text-muted); font-size: .8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .inq-row-side { display: grid; gap: 4px; justify-items: end; font-size: .75rem; color: var(--text-faint); }
+  .inq-detail { position: sticky; top: 62px; padding: 14px var(--pad); display: grid; gap: 12px; max-height: calc(100vh - 80px); overflow-y: auto; }
+  .inq-detail-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+  .inq-detail-head h2 { font-size: 1.05rem; margin: 2px 0; }
+  .inq-mail { font-size: .82rem; word-break: break-all; }
+  .inq-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; margin: 0; }
+  .inq-meta dt { font-size: .74rem; color: var(--text-faint); }
+  .inq-meta dd { margin: 1px 0 0; font-size: .86rem; word-break: break-word; }
+  .inq-areas { display: flex; flex-wrap: wrap; gap: 5px; }
+  .inq-areas:empty { display: none; }
+  .inq-areas span { font-size: .74rem; padding: 2px 8px; border-radius: 999px; background: var(--neutral-soft); color: var(--text-muted); }
+  .inq-message { white-space: pre-wrap; margin: 0; padding: 10px 12px; border-radius: var(--r-lg); background: var(--surface-sunken); border: 1px solid var(--border-subtle); font-size: .86rem; line-height: 1.55; }
+  .inq-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .inq-danger { margin-left: auto; }
+  .iq-pages { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: .82rem; }
+  .iq-scrim { position: fixed; inset: 0; z-index: 59; background: rgb(10 12 16 / .38); }
+  @media (min-width: 1001px) { .iq-scrim { display: none; } }
   @media (max-width: 1000px) {
     .inq-layout.has-detail { grid-template-columns: minmax(0, 1fr); }
-    .inq-detail { position: fixed; inset: auto 0 0 0; top: 12vh; max-height: none; border-radius: 18px 18px 0 0; z-index: 60; box-shadow: 0 -20px 60px -20px rgba(0,0,0,.35); }
+    .inq-detail { position: fixed; left: 0; right: 0; bottom: 0; top: auto; max-height: 86vh; z-index: 60; border-radius: 12px 12px 0 0; box-shadow: var(--shadow-pop);
+      padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
   }
   @media (max-width: 560px) {
     .inq-row { grid-template-columns: minmax(0, 1fr) auto; }
@@ -140,6 +137,7 @@ if (!session) return Astro.redirect('/admin/login');
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const toast = (m: string, t: 'success' | 'error' = 'success') => (window as any).showAdminToast?.(m, t);
   const state = { q: '', status: '', page: 1, pages: 1, rows: [] as Inquiry[], current: null as Inquiry | null };
+  const TONE: Record<string, string> = { new: 'info', contacted: 'warn', qualified: 'good', closed: 'neutral', spam: 'bad' };
   const fmt = (d: string) => new Date(d).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
   function el(tag: string, cls?: string, text?: string) {
@@ -156,14 +154,14 @@ if (!session) return Astro.redirect('/admin/login');
     const data = await res.json().catch(() => null);
     const list = $('inq-list');
     list.replaceChildren();
-    if (!res.ok || !data) { list.append(el('div', 'empty-state', 'Could not load enquiries.')); return; }
+    if (!res.ok || !data) { list.append(el('div', 'o-empty', 'Could not load enquiries.')); return; }
     state.rows = data.inquiries; state.pages = data.pages;
     const all = Object.values(data.counts as Record<string, number>).reduce((a, b) => a + b, 0);
     document.querySelectorAll<HTMLElement>('[data-count]').forEach((b) => { b.textContent = String(b.dataset.count ? data.counts[b.dataset.count] ?? 0 : all); });
-    $('inq-total').textContent = `${data.total} shown`;
+    $('inq-total').textContent = `${data.total} enquir${data.total === 1 ? 'y' : 'ies'}`;
     if (!state.rows.length) {
-      const empty = el('div', 'empty-state');
-      empty.append(el('h3', 'display empty-title', 'No enquiries here'), el('p', 'empty-desc', 'New messages from the contact form appear here instantly.'));
+      const empty = el('div', 'o-empty');
+      empty.append(el('b', '', 'No enquiries here'), el('p', '', 'New messages from the contact form appear here.'));
       list.append(empty);
     }
     for (const r of state.rows) {
@@ -174,10 +172,10 @@ if (!session) return Astro.redirect('/admin/login');
       const initials = r.name.split(/\s+/).map((p) => p[0]).join('').slice(0, 2).toUpperCase();
       const main = el('div', 'inq-row-main');
       const top = el('div', 'inq-row-top');
-      top.append(el('strong', '', r.name), el('span', 'mono text-xs text-muted', r.company || r.email));
+      top.append(el('strong', '', r.name), el('span', '', r.company || r.email));
       main.append(top, el('span', 'inq-snippet', r.message));
       const side = el('div', 'inq-row-side');
-      side.append(el('span', `status-tag status-${r.status}`, r.status), el('span', 'mono text-xs text-muted', new Date(r.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })));
+      side.append(el('span', `o-pill ${TONE[r.status] ?? 'neutral'}`, r.status[0].toUpperCase() + r.status.slice(1)), el('span', '', new Date(r.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })));
       row.append(el('span', 'inq-avatar', initials), main, side);
       row.addEventListener('click', () => open(r));
       list.append(row);
@@ -202,6 +200,7 @@ if (!session) return Astro.redirect('/admin/login');
     ($('inq-status') as HTMLSelectElement).value = r.status;
     ($('inq-notes') as HTMLTextAreaElement).value = r.adminNotes || '';
     d.hidden = false;
+    $('inq-scrim').hidden = false;
     d.parentElement!.classList.add('has-detail');
     document.querySelectorAll('.inq-row').forEach((n) => n.classList.toggle('is-active', (n as HTMLElement).dataset.id === r.id));
   }
@@ -209,6 +208,7 @@ if (!session) return Astro.redirect('/admin/login');
   function close() {
     state.current = null;
     $('inq-detail').hidden = true;
+    $('inq-scrim').hidden = true;
     $('inq-detail').parentElement!.classList.remove('has-detail');
     document.querySelectorAll('.inq-row.is-active').forEach((n) => n.classList.remove('is-active'));
   }
@@ -244,6 +244,7 @@ if (!session) return Astro.redirect('/admin/login');
   });
 
   $('inq-close').addEventListener('click', close);
+  $('inq-scrim').addEventListener('click', close);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
   $('inq-chips').addEventListener('click', (e) => {
     const chip = (e.target as HTMLElement).closest<HTMLElement>('.inq-chip');

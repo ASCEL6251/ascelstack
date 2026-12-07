@@ -9,24 +9,19 @@ if (!session) return Astro.redirect('/admin/login');
 ---
 
 <AdminLayout title="Workspace" activeNav="workspace" breadcrumbs={[{ label: 'Workspace' }]} session={session}>
-  <section class="ws-kpis" id="ws-kpis" aria-label="Workspace summary">
-    <div class="ws-kpi"><span>Open leads</span><b data-k="open_leads">—</b><small><i data-k="web_leads_30d">—</i> from the website in 30 days</small></div>
-    <div class="ws-kpi"><span>Customers</span><b data-k="customers">—</b><small><i data-k="open_quotations">—</i> open quotations</small></div>
-    <div class="ws-kpi"><span>Invoiced</span><b data-k="invoiced_paise" data-money>—</b><small><i data-k="received_paise" data-money>—</i> received</small></div>
-    <div class="ws-kpi"><span>Active projects</span><b data-k="active_projects">—</b><small><i data-k="open_tasks">—</i> open tasks</small></div>
-  </section>
-
-  <div class="card-panel">
-    <div class="panel-header-flex">
-      <div>
-        <span class="eyebrow">Live from the AscelStack One app</span>
-        <h1 class="display h3">Workspace</h1>
-        <p class="panel-subtitle">The same records your team works on in the desktop app. Read-only here; edits happen in the app.</p>
-      </div>
-      <div class="panel-header-actions"><span class="badge-pill mono" id="ws-total">—</span></div>
+  <div class="ws">
+    <div class="o-page-head">
+      <div><h1>Workspace</h1><p class="o-sub">The same records your team works on in the AscelStack One app. Read-only here; edits happen in the app.</p></div>
     </div>
 
-    <nav class="ws-tabs" id="ws-tabs" aria-label="Workspace records">
+    <section class="o-kpis ws-kpis" style="--n:4" id="ws-kpis" aria-label="Workspace summary">
+      <div class="o-kpi"><span class="o-kpi-l">Open leads</span><b class="o-kpi-v" data-k="open_leads">—</b><span class="o-kpi-d"><i data-k="web_leads_30d">—</i> from the website in 30 days</span></div>
+      <div class="o-kpi"><span class="o-kpi-l">Customers</span><b class="o-kpi-v" data-k="customers">—</b><span class="o-kpi-d"><i data-k="open_quotations">—</i> open quotations</span></div>
+      <div class="o-kpi"><span class="o-kpi-l">Invoiced</span><b class="o-kpi-v" data-k="invoiced_paise" data-money>—</b><span class="o-kpi-d"><i data-k="received_paise" data-money>—</i> received</span></div>
+      <div class="o-kpi"><span class="o-kpi-l">Active projects</span><b class="o-kpi-v" data-k="active_projects">—</b><span class="o-kpi-d"><i data-k="open_tasks">—</i> open tasks</span></div>
+    </section>
+
+    <nav class="o-seg ws-tabs" id="ws-tabs" aria-label="Workspace records">
       <button type="button" data-view="leads" class="is-active">Leads</button>
       <button type="button" data-view="customers">Customers</button>
       <button type="button" data-view="quotations">Quotations</button>
@@ -36,47 +31,63 @@ if (!session) return Astro.redirect('/admin/login');
       <button type="button" data-view="expenses">Expenses</button>
     </nav>
 
-    <form class="admin-toolbar" id="ws-search" role="search">
-      <div class="toolbar-search-box">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-        <input type="search" name="q" maxlength="100" placeholder="Search…" class="toolbar-search-input" aria-label="Search records" />
-      </div>
+    <form class="o-toolbar ws-toolbar" id="ws-search" role="search">
+      <label class="o-field ws-q">
+        <svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input type="search" name="q" maxlength="100" placeholder="Search these records" aria-label="Search records" />
+      </label>
+      <span class="o-faint ws-total" id="ws-total"></span>
     </form>
 
-    <div class="requests-table-wrap" id="ws-table" aria-live="polite"><div class="empty-state"><p class="empty-desc">Loading…</p></div></div>
-
-    <div class="pagination-bar" id="ws-pager" hidden>
-      <span class="mono text-xs text-muted" id="ws-page-label"></span>
-      <div class="pagination-buttons">
-        <button type="button" class="btn-page" id="ws-prev">← Previous</button>
-        <button type="button" class="btn-page" id="ws-next">Next →</button>
+    <section class="o-card">
+      <div class="ws-table" id="ws-table" aria-live="polite"><div class="o-empty"><p>Loading…</p></div></div>
+      <div class="ws-pager" id="ws-pager" hidden>
+        <span class="o-faint" id="ws-page-label"></span>
+        <span class="o-spacer"></span>
+        <button type="button" class="o-btn o-btn-secondary o-btn-sm" id="ws-prev">Previous</button>
+        <button type="button" class="o-btn o-btn-secondary o-btn-sm" id="ws-next">Next</button>
       </div>
-    </div>
+    </section>
   </div>
 </AdminLayout>
 
-<style>
-  .ws-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.85rem; margin-bottom: 1.1rem; }
-  .ws-kpi { position: relative; overflow: hidden; display: grid; gap: 0.3rem; padding: 1.05rem 1.15rem; border-radius: 16px; border: 1px solid var(--line, #e5e7eb);
-    background: linear-gradient(160deg, var(--paper, #fff), var(--paper-sunk, #f6f7f9)); }
-  .ws-kpi::after { content: ''; position: absolute; right: -30px; top: -30px; width: 90px; height: 90px; border-radius: 50%; background: radial-gradient(circle, rgba(89,128,166,.18), transparent 70%); }
-  .ws-kpi span { font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: .1em; text-transform: uppercase; color: var(--text-muted); }
-  .ws-kpi b { font-family: var(--font-display); font-weight: 400; font-size: 1.9rem; line-height: 1.1; color: var(--ink); }
-  .ws-kpi small { color: var(--text-muted); font-size: 0.78rem; }
-  .ws-kpi i { font-style: normal; font-weight: 600; color: var(--text); }
-  .ws-tabs { display: flex; gap: 0.25rem; overflow-x: auto; padding: 0.25rem; margin-bottom: 1rem; border-radius: 12px; background: var(--paper-sunk, #f3f4f6); scrollbar-width: none; }
-  .ws-tabs button { flex: none; border: 0; background: transparent; font: inherit; font-size: 0.85rem; padding: 0.5rem 0.95rem; border-radius: 9px; cursor: pointer; color: var(--text-muted); }
-  .ws-tabs button:hover { color: var(--ink); }
-  .ws-tabs button.is-active { background: var(--paper, #fff); color: var(--ink); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
-  .ws-pill { display: inline-block; padding: 0.15rem 0.6rem; border-radius: 999px; font-size: 0.72rem; font-weight: 600; background: var(--paper-sunk, #f3f4f6); color: var(--text); white-space: nowrap; }
-  .ws-pill.good { background: #dcfce7; color: #15803d; } .ws-pill.warn { background: #fef3c7; color: #92400e; }
-  .ws-pill.bad { background: #fee2e2; color: #991b1b; } .ws-pill.info { background: #e0f2fe; color: #0369a1; }
-  .ws-bar { display: inline-block; width: 70px; height: 6px; border-radius: 999px; background: var(--paper-sunk, #eef0f3); overflow: hidden; vertical-align: middle; margin-right: 0.4rem; }
-  .ws-bar i { display: block; height: 100%; background: var(--ink); }
-  @media (max-width: 900px) { .ws-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  @media (max-width: 420px) { .ws-kpi b { font-size: 1.5rem; } }
+<style is:global>
+  .ws .o-page-head { margin-bottom: 12px; }
+  .ws-kpis i { font-style: normal; font-weight: 600; color: var(--text); }
+  .admin-body .ws-tabs { flex-wrap: wrap; height: auto; margin-bottom: 10px; }
+  .ws-tabs button { height: 24px; padding: 0 10px; border: 0; border-radius: 4px; background: transparent; font: inherit; font-size: .82rem; color: var(--text-muted); cursor: pointer; }
+  .ws-tabs button:hover { color: var(--text); }
+  .ws-tabs button.is-active { background: var(--surface); color: var(--text); font-weight: 560; box-shadow: 0 1px 2px rgb(0 0 0 / .08); }
+  .ws-q { flex: 1 1 260px; }
+  .ws-total { font-size: .82rem; }
+  .ws-table table { width: 100%; border-collapse: collapse; table-layout: auto; }
+  .ws-table th { text-align: left; height: 34px; padding: 0 12px; background: var(--surface-sunken); border-bottom: 1px solid var(--border); color: var(--text-faint); font-size: .76rem; font-weight: 560; white-space: nowrap; }
+  .ws-table th:first-child, .ws-table td:first-child { padding-left: var(--pad); }
+  .ws-table th:last-child, .ws-table td:last-child { padding-right: var(--pad); }
+  .ws-table thead tr:first-child th:first-child { border-top-left-radius: var(--r-lg); }
+  .ws-table thead tr:first-child th:last-child { border-top-right-radius: var(--r-lg); }
+  .ws-table td { padding: 10px 12px; border-top: 1px solid var(--border-subtle); font-size: .86rem; color: var(--text); overflow-wrap: anywhere; vertical-align: middle; }
+  .ws-table tbody tr:first-child td { border-top: 0; }
+  .ws-table tbody tr:hover td { background: var(--hover); }
+  .ws-table td.ws-num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ws-table td.ws-dim { color: var(--text-muted); white-space: nowrap; font-size: .8rem; }
+  .ws-table td.ws-mono { font-family: var(--mono); font-size: .78rem; }
+  .ws-table td:first-child { font-weight: 540; }
+  .ws-bar { display: inline-block; width: 64px; height: 5px; border-radius: 999px; background: var(--surface-sunken); overflow: hidden; vertical-align: middle; margin-right: 8px; }
+  .ws-bar i { display: block; height: 100%; background: var(--accent); }
+  .ws-pager { display: flex; align-items: center; gap: 8px; padding: 10px var(--pad); border-top: 1px solid var(--border-subtle); font-size: .82rem; }
+  .ws-pager[hidden] { display: none; }
+  @media (max-width: 900px) {
+    .ws-table thead { display: none; }
+    .ws-table table, .ws-table tbody, .ws-table tr, .ws-table td { display: block; width: auto; }
+    .ws-table tr { padding: 12px var(--pad); border-top: 1px solid var(--border-subtle); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 14px; }
+    .ws-table tbody tr:first-child { border-top: 0; }
+    .ws-table td, .ws-table td:first-child, .ws-table td:last-child { padding: 0; border: 0; white-space: normal; }
+    .ws-table td:first-child { grid-column: 1 / -1; font-size: .92rem; }
+    .ws-table td:not(:first-child)::before { content: attr(data-label); display: block; color: var(--text-faint); font-size: .72rem; font-weight: 500; margin-bottom: 1px; }
+    .ws-table tbody tr:hover td { background: none; }
+  }
 </style>
-
 <script>
   type Col = { key: string; label: string; kind?: 'money' | 'date' | 'pill' | 'progress' | 'list' | 'mono' };
   const COLS: Record<string, Col[]> = {
@@ -117,15 +128,15 @@ if (!session) return Astro.redirect('/admin/login');
     const td = el('td');
     td.dataset.label = col.label;
     const v = row[col.key];
-    if (col.kind === 'money') { td.className = 'mono'; td.textContent = money(v); }
-    else if (col.kind === 'date') { td.className = 'mono text-xs text-muted'; td.textContent = date(v); }
-    else if (col.kind === 'pill') td.append(el('span', `ws-pill ${TONE[v] ?? ''}`, v ?? '—'));
+    if (col.kind === 'money') { td.className = 'ws-num'; td.textContent = money(v); }
+    else if (col.kind === 'date') { td.className = 'ws-dim'; td.textContent = date(v); }
+    else if (col.kind === 'pill') td.append(el('span', `o-pill ${TONE[v] ?? 'neutral'}`, v ?? '—'));
     else if (col.kind === 'list') td.textContent = Array.isArray(v) && v.length ? v.join(', ') : '—';
     else if (col.kind === 'progress') {
       const pct = row.tasks ? Math.round((row.done / row.tasks) * 100) : 0;
       const bar = el('span', 'ws-bar'); const fill = el('i'); fill.style.width = `${pct}%`; bar.append(fill);
-      td.append(bar, el('span', 'mono text-xs', `${row.done}/${row.tasks}`));
-    } else { if (col.kind === 'mono') td.className = 'mono text-xs'; td.textContent = v == null || v === '' ? '—' : String(v); }
+      td.append(bar, el('span', 'ws-num', `${row.done}/${row.tasks}`));
+    } else { if (col.kind === 'mono') td.className = 'ws-mono'; td.textContent = v == null || v === '' ? '—' : String(v); }
     return td;
   }
 
@@ -136,25 +147,25 @@ if (!session) return Astro.redirect('/admin/login');
     const data = await res.json().catch(() => null);
     const wrap = $('ws-table');
     wrap.replaceChildren();
-    if (!res.ok || !data) { wrap.append(el('div', 'empty-state', 'Could not load workspace data.')); return; }
+    if (!res.ok || !data) { { const e = el('div', 'o-empty'); e.append(el('b', '', 'Could not load the workspace'), el('p', '', 'Check the connection and try again in a moment.')); wrap.append(e); } return; }
     document.querySelectorAll<HTMLElement>('[data-k]').forEach((n) => {
       const v = data.summary[n.dataset.k!];
       n.textContent = v == null ? '—' : 'money' in n.dataset ? money(v) : Number(v).toLocaleString('en-IN');
     });
     state.pages = data.pages;
-    $('ws-total').textContent = `${data.total} records`;
+    $('ws-total').textContent = `${Number(data.total).toLocaleString('en-IN')} record${data.total === 1 ? '' : 's'}`;
     if (!data.rows.length) {
-      const empty = el('div', 'empty-state');
-      empty.append(el('h3', 'display empty-title', 'Nothing here yet'), el('p', 'empty-desc', state.q ? 'No records match your search.' : 'Records created in the app will appear here.'));
+      const empty = el('div', 'o-empty');
+      empty.append(el('b', '', 'Nothing here yet'), el('p', '', state.q ? 'No records match your search.' : 'Records created in the app will appear here.'));
       wrap.append(empty);
     } else {
       const cols = COLS[state.view];
-      const table = el('table', 'data-table');
+      const table = el('table');
       const head = el('thead'); const hr = el('tr');
       cols.forEach((c) => hr.append(el('th', '', c.label)));
       head.append(hr);
       const body = el('tbody');
-      for (const r of data.rows) { const tr = el('tr', 'table-row-hover'); cols.forEach((c) => tr.append(cell(c, r))); body.append(tr); }
+      for (const r of data.rows) { const tr = el('tr'); cols.forEach((c) => tr.append(cell(c, r))); body.append(tr); }
       table.append(head, body);
       wrap.append(table);
     }

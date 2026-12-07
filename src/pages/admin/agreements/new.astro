@@ -105,171 +105,11 @@ try {
   session={session}
 >
   <style>
-    /* Scoped styling to guarantee pixel-perfect match with the main UI */
-    .form-row {
-      display: grid !important;
-      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-      gap: 1.25rem !important;
-      margin-bottom: 1.25rem !important;
-      align-items: start !important;
-    }
-    .form-row-3 {
-      display: grid !important;
-      grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-      gap: 1.25rem !important;
-      margin-bottom: 1.25rem !important;
-      align-items: start !important;
-    }
-    @media (max-width: 768px) {
-      .form-row, .form-row-3 {
-        grid-template-columns: 1fr !important;
-        gap: 1rem !important;
-      }
-    }
-    .field {
-      display: flex !important;
-      flex-direction: column !important;
-      gap: 0.45rem !important;
-      margin-bottom: 1.25rem !important;
-      min-width: 0 !important;
-      width: 100% !important;
-      box-sizing: border-box !important;
-    }
-    .field > .mono, .field span.mono {
-      font-family: var(--font-mono, monospace) !important;
-      font-size: 0.72rem !important;
-      font-weight: 600 !important;
-      color: var(--text-muted, #5d5d60) !important;
-      text-transform: uppercase !important;
-      letter-spacing: 0.06em !important;
-      display: block !important;
-      margin-bottom: 0.15rem !important;
-    }
-    .field input, .field select, .field textarea, .field-select, .deliverable-row input, .milestone-row input {
-      width: 100% !important;
-      padding: 0.75rem 1rem !important;
-      background: #ffffff !important;
-      color: var(--ink, #1d2d3d) !important;
-      border: 1px solid var(--line, rgba(29, 45, 61, 0.18)) !important;
-      border-radius: var(--radius-s, 6px) !important;
-      font-family: var(--font-body, inherit) !important;
-      font-size: 0.92rem !important;
-      line-height: 1.5 !important;
-      box-sizing: border-box !important;
-      transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease !important;
-    }
-    .field textarea {
-      resize: vertical !important;
-      min-height: 80px !important;
-    }
-    .field input:focus, .field select:focus, .field textarea:focus, .field-select:focus,
-    .deliverable-row input:focus, .milestone-row input:focus {
-      outline: none !important;
-      border-color: var(--accent, #5980a6) !important;
-      box-shadow: 0 0 0 3px rgba(89, 128, 166, 0.2) !important;
-      background: #ffffff !important;
-    }
-    .field input.input-disabled, .field input:read-only, .field textarea:read-only {
-      background: var(--paper-sunk, #e8e8ea) !important;
-      color: var(--text-muted, #5d5d60) !important;
-      border-color: rgba(29, 45, 61, 0.12) !important;
-      cursor: not-allowed !important;
-    }
-    .field input.is-invalid, .field select.is-invalid, .field textarea.is-invalid {
-      border-color: #ef4444 !important;
-      box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.2) !important;
-    }
-    .tab-pill {
-      display: inline-flex !important;
-      align-items: center !important;
-      gap: 0.5rem !important;
-      padding: 0.6rem 1.15rem !important;
-      border-radius: var(--radius-s, 6px) !important;
-      background: var(--paper-raised, #fafafb) !important;
-      border: 1px solid var(--line, rgba(29, 45, 61, 0.14)) !important;
-      color: var(--text-muted, #5d5d60) !important;
-      font-size: 0.86rem !important;
-      font-weight: 500 !important;
-      cursor: pointer !important;
-      transition: all 0.2s ease !important;
-    }
-    .tab-pill:hover {
-      border-color: var(--accent, #5980a6) !important;
-      color: var(--ink, #1d2d3d) !important;
-    }
-    .tab-pill.is-on {
-      background: var(--ink, #1d2d3d) !important;
-      color: #ffffff !important;
-      border-color: var(--ink, #1d2d3d) !important;
-      font-weight: 600 !important;
-      box-shadow: 0 2px 8px rgba(29, 45, 61, 0.12) !important;
-    }
-    .stepper-nav {
-      display: flex !important;
-      align-items: center !important;
-      gap: 0.5rem !important;
-      overflow-x: auto !important;
-      padding: 0.5rem 0 1.25rem !important;
-      margin-bottom: 1.5rem !important;
-      border-bottom: 1px solid var(--line, rgba(29, 45, 61, 0.14)) !important;
-    }
-    .step-item {
-      display: flex !important;
-      align-items: center !important;
-      gap: 0.6rem !important;
-      padding: 0.65rem 1.15rem !important;
-      border-radius: var(--radius-s, 6px) !important;
-      background: #ffffff !important;
-      border: 1px solid var(--line, rgba(29, 45, 61, 0.14)) !important;
-      color: var(--text-muted, #5d5d60) !important;
-      cursor: pointer !important;
-      font-size: 0.84rem !important;
-      font-weight: 600 !important;
-      white-space: nowrap !important;
-      transition: all 0.2s ease !important;
-    }
-    .step-item:hover {
-      border-color: var(--accent, #5980a6) !important;
-      color: var(--ink, #1d2d3d) !important;
-    }
-    .step-item.is-active {
-      background: var(--ink, #1d2d3d) !important;
-      color: #ffffff !important;
-      border-color: var(--ink, #1d2d3d) !important;
-      box-shadow: 0 4px 12px rgba(29, 45, 61, 0.15) !important;
-    }
-    .step-item .step-num {
-      display: inline-flex !important;
-      align-items: center !important;
-      justify-content: center !important;
-      width: 22px !important;
-      height: 22px !important;
-      border-radius: 50% !important;
-      background: var(--paper-sunk, #e8e8ea) !important;
-      color: var(--ink, #1d2d3d) !important;
-      font-family: var(--font-mono, monospace) !important;
-      font-size: 0.72rem !important;
-      font-weight: 700 !important;
-    }
-    .step-item.is-active .step-num {
-      background: var(--accent, #5980a6) !important;
-      color: #ffffff !important;
-    }
-    .admin-alert-banner {
-      display: flex !important;
-      align-items: flex-start !important;
-      gap: 0.75rem !important;
-      padding: 1rem 1.25rem !important;
-      border-radius: var(--radius-s, 6px) !important;
-      font-size: 0.88rem !important;
-      line-height: 1.5 !important;
-      margin-bottom: 1.5rem !important;
-    }
-    .admin-alert-error {
-      background: #fef2f2 !important;
-      border: 1px solid #fecaca !important;
-      color: #991b1b !important;
-    }
+    .form-row, .form-row-3 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; margin-bottom: 0; align-items: start; }
+    .form-row-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    @media (max-width: 768px) { .form-row, .form-row-3 { grid-template-columns: minmax(0, 1fr); } }
+    .admin-alert-banner { display: flex; align-items: flex-start; gap: 10px; padding: 10px 14px; border-radius: var(--r); font-size: .86rem; line-height: 1.5; margin-bottom: 14px; }
+    .admin-alert-error { background: var(--red-soft); border: 1px solid color-mix(in srgb, var(--red) 30%, transparent); color: var(--red); }
   </style>
 
   <div class="dash-view is-active" id="agreement-builder-view">
@@ -710,7 +550,7 @@ try {
             <div id="gstin-input-wrapper" style={`margin-top: 0.85rem; ${companyInfo.gstinEnabled ? '' : 'display: none;'}`}>
               <div class="field" style="margin-bottom: 0; display: flex; flex-direction: column; gap: 0.45rem;">
                 <span class="mono" style="display: block; font-family: var(--font-mono, monospace); font-size: 0.72rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em;">Service Provider GSTIN</span>
-                <input type="text" id="providerGstin" name="providerGstin" value={companyInfo.gstin} placeholder="19AAAAA0000A1Z5" style="width: 100%; padding: 0.75rem 1rem; background: #fff; color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-s);" />
+                <input type="text" id="providerGstin" name="providerGstin" value={companyInfo.gstin} placeholder="19AAAAA0000A1Z5" style="width: 100%; padding: 0.75rem 1rem; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-s);" />
               </div>
             </div>
           </div>
@@ -719,22 +559,22 @@ try {
           <div class="form-row" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; margin-bottom: 1.25rem;">
             <div class="field" style="display: flex; flex-direction: column; gap: 0.45rem; width: 100%;">
               <span class="mono" style="display: block; font-family: var(--font-mono, monospace); font-size: 0.72rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em;">Authorized Signatory Name</span>
-              <input type="text" id="providerSignatoryName" name="providerSignatoryName" value={companyInfo.signatoryName} style="width: 100%; padding: 0.75rem 1rem; background: #fff; color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-s);" />
+              <input type="text" id="providerSignatoryName" name="providerSignatoryName" value={companyInfo.signatoryName} style="width: 100%; padding: 0.75rem 1rem; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-s);" />
             </div>
             <div class="field" style="display: flex; flex-direction: column; gap: 0.45rem; width: 100%;">
               <span class="mono" style="display: block; font-family: var(--font-mono, monospace); font-size: 0.72rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em;">Signatory Designation / Title</span>
-              <input type="text" id="providerSignatoryTitle" name="providerSignatoryTitle" value={companyInfo.signatoryTitle} style="width: 100%; padding: 0.75rem 1rem; background: #fff; color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-s);" />
+              <input type="text" id="providerSignatoryTitle" name="providerSignatoryTitle" value={companyInfo.signatoryTitle} style="width: 100%; padding: 0.75rem 1rem; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-s);" />
             </div>
           </div>
 
           <div class="form-row" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; margin-bottom: 1.25rem;">
             <div class="field" style="display: flex; flex-direction: column; gap: 0.45rem; width: 100%;">
               <span class="mono" style="display: block; font-family: var(--font-mono, monospace); font-size: 0.72rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em;">Agreement Validity Period</span>
-              <input type="date" id="validUntil" name="validUntil" style="width: 100%; padding: 0.75rem 1rem; background: #fff; color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-s);" />
+              <input type="date" id="validUntil" name="validUntil" style="width: 100%; padding: 0.75rem 1rem; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-s);" />
             </div>
             <div class="field" style="display: flex; flex-direction: column; gap: 0.45rem; width: 100%;">
               <span class="mono" style="display: block; font-family: var(--font-mono, monospace); font-size: 0.72rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em;">Initial Status</span>
-              <select id="agreementStatus" name="status" style="width: 100%; padding: 0.75rem 1rem; background: #fff; color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-s);">
+              <select id="agreementStatus" name="status" style="width: 100%; padding: 0.75rem 1rem; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-s);">
                 <option value="draft" selected>Save as Draft (Private)</option>
                 <option value="pending_review">Pending Internal Review</option>
                 <option value="sent">Finalize & Mark as Sent to Client</option>
@@ -752,7 +592,7 @@ try {
               <button type="button" class="btn btn-ghost" id="btn-save-draft">
                 Save as Draft
               </button>
-              <button type="button" class="btn btn-primary" id="btn-submit-agreement" style="background: var(--ink); color: #fff; font-weight: 600; padding: 0.75rem 1.75rem; border-radius: var(--radius-s); display: inline-flex; align-items: center; gap: 0.5rem; cursor: pointer;">
+              <button type="button" class="btn btn-primary" id="btn-submit-agreement" style="display: inline-flex; align-items: center; gap: 0.5rem; cursor: pointer;">
                 <span id="btn-submit-label">Create Agreement</span>
                 <span class="arrow">→</span>
               </button>
@@ -793,7 +633,7 @@ try {
               <div class="doc-brand-info">
                 <h2 id="prev-brand-name">{companyInfo.legalName}</h2>
                 <p id="prev-brand-address">{companyInfo.address}</p>
-                <p style="font-size: 0.75rem; color: #64748b; margin-top: 2px;">
+                <p style="font-size: 0.75rem; color: var(--text-muted); margin-top: 2px;">
                   <span>Email: {companyInfo.email}</span> · <span>Phone: {companyInfo.phone}</span>
                   <span id="prev-gstin-line" style="display: none;"> · <strong id="prev-gstin-val"></strong></span>
                 </p>
@@ -803,7 +643,7 @@ try {
             <div class="doc-meta-box">
               <span class="doc-number" id="prev-doc-number">PSA-2026-DRAFT</span>
               <span class="doc-date" id="prev-doc-date">Date: {new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}</span>
-              <span class="mono" style="font-size: 0.72rem; color: #64748b;">Jurisdiction: India</span>
+              <span class="mono" style="font-size: 0.72rem; color: var(--text-muted);">Jurisdiction: India</span>
             </div>
           </header>
 
@@ -831,7 +671,7 @@ try {
           </div>
 
           <!-- Commercials Summary Box -->
-          <div class="card-panel" style="background: #f1f5f9; padding: 1.25rem; border-radius: 6px; margin-bottom: 2rem;">
+          <div class="card-panel" style="background: var(--surface-sunken); padding: 1.25rem; border-radius: 6px; margin-bottom: 2rem;">
             <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem;">
               <div>
                 <span class="mono text-muted text-xs">PROJECT NAME</span>

@@ -127,14 +127,14 @@ const totalUserSpent = userQuotations
 <AdminLayout
   title={user.fullName || 'User Profile'}
   activeNav="users"
-  breadcrumbs={[{ label: 'Users', href: '/admin/users' }, { label: user.fullName || user.email }]}
+  breadcrumbs={[{ label: 'Clients', href: '/admin/users' }, { label: user.fullName || user.email }]}
   session={session}
 >
   <div class="user-detail-layout">
     <!-- Top Nav: Back button + Auto-Sync Action -->
     <div class="detail-top-nav">
       <a href="/admin/users" class="back-link">
-        <span aria-hidden="true">←</span> Back to Users List
+        <span aria-hidden="true">←</span> All clients
       </a>
 
       <div class="top-nav-actions">
@@ -149,7 +149,7 @@ const totalUserSpent = userQuotations
             <button type="button" class="btn btn-ghost btn-sm" id="btn-suspend-user" data-action={clerkAuth?.banned ? 'restore' : 'suspend'}>
               {clerkAuth?.banned ? 'Restore sign-in' : 'Suspend sign-in'}
             </button>
-            <button type="button" class="btn btn-ghost btn-sm" id="btn-delete-user" data-email={user.email} style="color:#ef4444;border-color:rgba(239,68,68,.35);">
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-delete-user" data-email={user.email} style="color: var(--red);">
               Delete account
             </button>
           </>
@@ -170,22 +170,13 @@ const totalUserSpent = userQuotations
 
         <div class="user-profile-meta">
           <div class="user-title-row">
-            <h1 class="display h2 user-title-name" id="user-display-name">{user.fullName || 'Ascelstack Customer'}</h1>
+            <h1 class="display h2 user-title-name" id="user-display-name">{user.fullName || 'Unnamed client'}</h1>
             <div class="user-badges-flex">
-              <span class="badge-status-active">
-                <span class="status-dot"></span> {clerkAuth?.banned ? 'Suspended' : 'Active Account'}
-              </span>
+              <span class={`o-pill ${clerkAuth?.banned ? 'bad' : 'good'}`}>{clerkAuth?.banned ? 'Suspended' : 'Active'}</span>
               {clerkAuth ? (
-                <span class="badge-cloud-auth" title={`Sign-in method: ${clerkAuth.provider}`}>
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
-                  </svg>
-                  <span>{clerkAuth.provider} {clerkAuth.verified ? '✓' : ''}</span>
-                </span>
+                <span class="o-pill neutral" title="Sign-in method">{clerkAuth.provider}{clerkAuth.verified ? ' · verified' : ''}</span>
               ) : (
-                <span class="badge-cloud-auth badge-cloud-neon">
-                  <span>Profile saved</span>
-                </span>
+                <span class="o-pill neutral">Profile only</span>
               )}
             </div>
           </div>
@@ -193,17 +184,10 @@ const totalUserSpent = userQuotations
           <p class="user-meta-email mono" id="user-display-email">{user.email}</p>
 
           <div class="user-tags-row">
-            <span class="mono user-id-tag tag-neon" title={`Website account ID: ${user.id}`}>
-              UUID: {user.id}
-            </span>
-            <span class="mono user-id-tag tag-clerk" title={`Sign-in account ID: ${user.clerkUserId}`}>
-              Sign-in: {user.clerkUserId}
-            </span>
             {clerkAuth?.lastSignInAt && (
-              <span class="mono user-id-tag tag-time">
-                Last Login: {new Date(clerkAuth.lastSignInAt).toLocaleDateString('en-IN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
-              </span>
+              <span class="user-id-line">Last signed in {new Date(clerkAuth.lastSignInAt).toLocaleDateString('en-IN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
             )}
+            <span class="user-id-line o-mono" title={`Sign-in ID: ${user.clerkUserId}`}>Account {user.id.slice(0, 8)}</span>
           </div>
         </div>
       </div>
@@ -211,7 +195,7 @@ const totalUserSpent = userQuotations
       <!-- Quick Metrics Strip -->
       <div class="user-metrics-strip">
         <div class="user-metric-col">
-          <span class="mono user-m-label">REGISTRATION DATE</span>
+          <span class="user-m-label">Joined</span>
           <strong class="user-m-val">
             {new Date(user.createdAt).toLocaleDateString('en-IN', {
               month: 'short',
@@ -222,24 +206,24 @@ const totalUserSpent = userQuotations
         </div>
 
         <div class="user-metric-col">
-          <span class="mono user-m-label">RAISED QUOTATIONS</span>
-          <strong class="user-m-val text-accent" id="user-quote-count">{userQuotations.length} Scopes</strong>
+          <span class="user-m-label">Quotations</span>
+          <strong class="user-m-val text-accent" id="user-quote-count">{userQuotations.length}</strong>
         </div>
 
         <div class="user-metric-col">
-          <span class="mono user-m-label">SERVICE REQUESTS</span>
-          <strong class="user-m-val text-accent">{userRequests.length} Pipelines</strong>
+          <span class="user-m-label">Service requests</span>
+          <strong class="user-m-val text-accent">{userRequests.length}</strong>
         </div>
 
         <div class="user-metric-col">
-          <span class="mono user-m-label">REGISTERED BUSINESSES</span>
-          <strong class="user-m-val">{userBusinesses.length} Enterprises</strong>
+          <span class="user-m-label">Businesses</span>
+          <strong class="user-m-val">{userBusinesses.length}</strong>
         </div>
 
         <div class="user-metric-col">
-          <span class="mono user-m-label">VERIFIED SPENT</span>
+          <span class="user-m-label">Paid to date</span>
           <strong class="user-m-val text-success">
-            ₹{totalUserSpent.toLocaleString()}
+            ₹{totalUserSpent.toLocaleString('en-IN')}
           </strong>
         </div>
       </div>
@@ -747,6 +731,29 @@ const totalUserSpent = userQuotations
         justify-content: center;
       }
     }
+  
+    /* One look */
+    .user-detail-layout { gap: 14px; }
+    .user-overview-card { background: var(--surface); border-color: var(--border); border-radius: var(--r-lg); box-shadow: none; padding: 18px var(--pad); gap: 16px; }
+    .user-profile-head { gap: 14px; align-items: center; }
+    .user-profile-avatar, .user-profile-placeholder { width: 52px; height: 52px; border: 1px solid var(--border); }
+    .user-profile-placeholder { background: var(--surface-sunken); color: var(--text-muted); font-size: 1.2rem; font-weight: 600; font-family: var(--font); }
+    .user-profile-meta { min-width: 0; gap: 4px; }
+    .user-title-name { font-size: 1.45rem !important; margin: 0; }
+    .user-meta-email { font-family: var(--font); color: var(--text-muted); margin: 0; overflow-wrap: anywhere; }
+    .user-tags-row { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+    .user-id-line { color: var(--text-faint); font-size: .78rem; }
+    .user-metrics-strip { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; border: 1px solid var(--border-subtle); border-radius: var(--r-lg); background: none; padding: 0; overflow: hidden; }
+    .user-metric-col { padding: 10px 14px; border-left: 1px solid var(--border-subtle); background: none; border-radius: 0; min-width: 0; display: grid; gap: 2px; }
+    .user-metric-col:first-child { border-left: 0; }
+    .user-m-label { font-family: var(--font); font-size: .76rem; letter-spacing: 0; text-transform: none; color: var(--text-muted); }
+    .user-m-val { font-family: var(--font); font-size: 1.1rem; font-weight: 620; font-variant-numeric: tabular-nums; }
+    @media (max-width: 900px) {
+      .user-metrics-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .user-metric-col { border-left: 0; border-top: 1px solid var(--border-subtle); }
+      .user-metric-col:nth-child(2n) { border-left: 1px solid var(--border-subtle); }
+      .user-metric-col:nth-child(-n+2) { border-top: 0; }
+    }
   </style>
 
   <script define:vars={{ userId: user.id }}>
@@ -769,16 +776,16 @@ const totalUserSpent = userQuotations
         if (syncText) syncText.textContent = 'Refresh account details';
 
         if (res.ok) {
-          (window as any).showAdminToast?.(data.message || 'Account details refreshed', 'success');
+          window.showAdminToast?.(data.message || 'Account details refreshed', 'success');
           // Reload page to reflect fresh synced data
           setTimeout(() => window.location.reload(), 800);
         } else {
-          (window as any).showAdminToast?.(data.error || 'Failed to sync user', 'error');
+          window.showAdminToast?.(data.error || 'Failed to sync user', 'error');
         }
       } catch (err) {
         btnSync.removeAttribute('disabled');
         if (syncText) syncText.textContent = 'Refresh account details';
-        (window as any).showAdminToast?.('Connection error during sync', 'error');
+        window.showAdminToast?.('Connection error during sync', 'error');
       }
     });
 
