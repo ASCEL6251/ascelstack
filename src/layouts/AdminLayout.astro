@@ -105,6 +105,16 @@ const inTabs = TABS.some(([k]) => k === activeNav);
           </>
         ))}
       </nav>
+      <div class="o-presence" data-presence data-page={breadcrumbs[breadcrumbs.length - 1]?.label ?? 'Overview'} hidden>
+        <button class="o-presence-btn" type="button" data-presence-btn aria-expanded="false" aria-controls="o-presence-pop">
+          <span class="o-presence-stack" data-presence-stack aria-hidden="true"></span>
+          <span class="o-presence-label" data-presence-label></span>
+        </button>
+        <div class="o-presence-pop" id="o-presence-pop" role="region" aria-label="Admins online now" hidden>
+          <p class="o-presence-h">Working in the admin now</p>
+          <ul data-presence-list></ul>
+        </div>
+      </div>
       <div class="o-tb-right">
         <button class="o-synced" type="button" data-sync title="Refresh data"><i data-sync-dot></i><span data-sync-label>Synced</span></button>
         <button class="o-icon-btn" type="button" data-theme-toggle aria-label="Switch light or dark"><svg class="i"><use href="#i-moon"/></svg></button>
@@ -197,10 +207,53 @@ const inTabs = TABS.some(([k]) => k === activeNav);
       logout.querySelectorAll('[data-close-modal]').forEach((b) => b.addEventListener('click', () => logout.close()));
       document.getElementById('btn-admin-logout-confirm')?.addEventListener('click', async () => {
         try {
+          await (window as any).__ascPresenceLeave?.();
           await fetch('/api/admin/auth/logout', { method: 'POST' });
           if ((window as any).Clerk) await (window as any).Clerk.signOut();
         } finally { location.href = '/admin/login'; }
       });
+
+      // Who else is working in the admin: a heartbeat every 45s while this tab is visible. Text only, never HTML.
+      const pres = document.querySelector<HTMLElement>('[data-presence]');
+      if (pres) {
+        const btn = pres.querySelector<HTMLButtonElement>('[data-presence-btn]')!;
+        const pop = pres.querySelector<HTMLElement>('.o-presence-pop')!;
+        const stack = pres.querySelector<HTMLElement>('[data-presence-stack]')!;
+        const plabel = pres.querySelector<HTMLElement>('[data-presence-label]')!;
+        const list = pres.querySelector<HTMLElement>('[data-presence-list]')!;
+        const page = pres.dataset.page || '';
+        type P = { email: string; name: string; avatar: string; page: string; at: number };
+        const initialsOf = (n: string) => n.split(/[\s@._-]/).filter(Boolean).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || '?';
+        const face = (p: P) => {
+          if (p.avatar) { const img = document.createElement('img'); img.src = p.avatar; img.alt = ''; img.width = 22; img.height = 22; img.referrerPolicy = 'no-referrer'; img.className = 'o-pface'; return img; }
+          const s = document.createElement('span'); s.className = 'o-pface'; s.textContent = initialsOf(p.name); return s;
+        };
+        const ago = (t: number) => { const s = Math.max(0, Math.round((Date.now() - t) / 1000)); return s < 60 ? 'active now' : `active ${Math.round(s / 60)}m ago`; };
+        const render = (active: P[], me: string) => {
+          pres.hidden = !active.length;
+          stack.replaceChildren(...active.slice(0, 4).map(face));
+          if (active.length > 4) { const more = document.createElement('span'); more.className = 'o-pface o-pmore'; more.textContent = `+${active.length - 4}`; stack.append(more); }
+          plabel.textContent = `${active.length} online`;
+          btn.title = active.map((p) => p.email === me ? `${p.name} (you)` : p.name).join(', ');
+          list.replaceChildren(...active.map((p) => {
+            const li = document.createElement('li');
+            const info = document.createElement('div');
+            const b = document.createElement('b'); b.textContent = p.email === me ? `${p.name} (you)` : p.name;
+            const small = document.createElement('small'); small.textContent = [p.page, p.email === me ? 'active now' : ago(p.at)].filter(Boolean).join(' · ');
+            info.append(b, small); li.append(face(p), info); return li;
+          }));
+        };
+        const beat = () => fetch('/api/admin/presence', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ page }), credentials: 'same-origin', cache: 'no-store' })
+          .then((r) => (r.ok ? r.json() : null)).then((d) => { if (d?.active) render(d.active, d.me); }).catch(() => {});
+        beat();
+        setInterval(() => { if (document.visibilityState === 'visible') beat(); }, 45000);
+        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') beat(); });
+        const toggle = (open: boolean) => { pop.hidden = !open; btn.setAttribute('aria-expanded', String(open)); };
+        btn.addEventListener('click', (e) => { e.stopPropagation(); toggle(pop.hidden); });
+        document.addEventListener('click', (e) => { if (!pres.contains(e.target as Node)) toggle(false); });
+        addEventListener('keydown', (e) => { if (e.key === 'Escape') toggle(false); });
+        (window as any).__ascPresenceLeave = () => fetch('/api/admin/presence', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ leave: true }), credentials: 'same-origin' }).catch(() => {});
+      }
 
       // Toasts used by every admin page. Text only, never parsed as HTML.
       (window as any).showAdminToast = (message: string, type: 'success' | 'error' | 'info' = 'success') => {

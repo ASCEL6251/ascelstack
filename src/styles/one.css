@@ -430,3 +430,30 @@ html:has(> body.one)::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .o-dialog .o-form { display: grid; gap: 6px; font-size: .86rem; }
 .o-dialog .o-form b { overflow-wrap: anywhere; }
 @media (max-width: 640px) { .o-dialog-actions .o-btn { flex: 1 1 auto; justify-content: center; } }
+
+/* Admins online now (title bar, next to the breadcrumb) */
+.o-presence { position: relative; flex: none; display: flex; align-items: center; }
+.o-presence[hidden] { display: none; }
+.o-presence-btn { display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 8px 0 4px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text-muted); font-size: .8rem; white-space: nowrap; }
+.o-presence-btn:hover { background: var(--hover); color: var(--text); }
+.o-presence-stack { display: inline-flex; align-items: center; }
+.o-pface { width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center; flex: none; object-fit: cover; font-size: .62rem; font-weight: 650; background: var(--accent-soft); color: var(--accent-text); border: 2px solid var(--surface); }
+.o-presence-stack .o-pface + .o-pface { margin-left: -7px; }
+.o-pmore { background: var(--neutral-soft); color: var(--text-muted); }
+.o-presence-label { display: inline-flex; align-items: center; gap: 5px; }
+.o-presence-label::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 2px var(--green-soft); }
+.o-presence-pop { position: absolute; top: calc(100% + 8px); left: 0; z-index: 40; width: min(300px, calc(100vw - 24px)); padding: 10px; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--shadow-pop); }
+.o-presence-pop[hidden] { display: none; }
+.o-presence-h { margin: 2px 4px 8px; font-size: .74rem; font-weight: 600; color: var(--text-faint); text-transform: uppercase; letter-spacing: .05em; }
+.o-presence-pop ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.o-presence-pop li { display: flex; align-items: center; gap: 9px; padding: 6px 4px; border-radius: var(--r); min-width: 0; }
+.o-presence-pop li .o-pface { width: 26px; height: 26px; font-size: .66rem; border: 0; }
+.o-presence-pop li div { min-width: 0; }
+.o-presence-pop li b { display: block; font-size: .86rem; font-weight: 560; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.o-presence-pop li small { display: block; font-size: .76rem; color: var(--text-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 640px) {
+  .o-presence-label { font-size: 0; gap: 0; }
+  .o-presence-label::before { font-size: initial; }
+  .o-presence-stack .o-pface:nth-child(n+3):not(.o-pmore) { display: none; }
+  .o-presence-pop { position: fixed; top: 50px; left: 12px; right: 12px; width: auto; }
+}
