@@ -4,6 +4,7 @@ import GoogleTag from '../components/GoogleTag.astro';
 import BrandMark from '../components/BrandMark.astro';
 import '../styles/one.css';
 import { getAuthenticatedUser } from '../lib/auth';
+import { CONSENT_VERSION, hasCurrentConsent } from '../lib/consent';
 import { listCustomerActivity, listCustomerAgreements, listCustomerRequests } from '../lib/server/requests';
 
 const auth = await getAuthenticatedUser(Astro);
@@ -28,6 +29,7 @@ const initial = {
   requests, agreements, activity,
 };
 const isAdmin = auth.role === 'admin';
+const consented = await hasCurrentConsent(auth.user.id);
 const avatar = /^https:\/\//.test(initial.user.avatar) ? initial.user.avatar : '';
 ---
 
@@ -230,6 +232,7 @@ const avatar = /^https:\/\//.test(initial.user.avatar) ? initial.user.avatar : '
                 <div style="display:flex;align-items:center;gap:10px"><button class="o-btn o-btn-primary" type="submit">Save details</button><p class="o-msg" data-biz-msg role="status" hidden></p></div>
               </div>
             </form>
+            <div class="o-stack">
             <article class="o-card">
               <div class="o-card-h"><h2>Account</h2></div>
               <div class="o-card-b">
@@ -238,6 +241,18 @@ const avatar = /^https:\/\//.test(initial.user.avatar) ? initial.user.avatar : '
                 <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">{isAdmin && <a class="o-btn o-btn-secondary" href="/admin">Admin panel</a>}<button class="o-btn o-btn-secondary" type="button" data-signout>Sign out</button></div>
               </div>
             </article>
+            <article class="o-card o-danger-card">
+              <div class="o-card-h"><h2>Your data and privacy</h2></div>
+              <div class="o-card-b">
+                <p class="o-msg" style="margin-top:0">Read our <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a> and <a href="/terms" target="_blank" rel="noopener">Terms</a>. Questions about your data: <a href="mailto:privacy@ascelstack.com">privacy@ascelstack.com</a>.</p>
+                {isAdmin ? (
+                  <p class="o-msg">Team accounts can’t be deleted from here.</p>
+                ) : (
+                  <button class="o-btn o-btn-danger" type="button" data-delete-account>Delete my account</button>
+                )}
+              </div>
+            </article>
+            </div>
           </div>
         </section>
       </main>
@@ -252,6 +267,42 @@ const avatar = /^https:\/\//.test(initial.user.avatar) ? initial.user.avatar : '
     </nav>
 
     <dialog class="o-dialog" data-review aria-labelledby="review-title"><div data-review-body></div></dialog>
+
+    <!-- Delete account -->
+    <dialog class="o-dialog" data-delete-dialog aria-labelledby="del-title">
+      <form method="dialog" data-delete-form>
+        <h2 id="del-title">Delete your account?</h2>
+        <p class="o-msg">This is permanent and can’t be undone. We delete straight away:</p>
+        <ul class="o-del-list">
+          <li>Your profile, sign-in and business details</li>
+          <li>Your requests, quotations and their history</li>
+          <li>Agreements that weren’t signed by both sides, and enquiries you sent us</li>
+          <li>Your activity history, including your consent records</li>
+        </ul>
+        <p class="o-msg">Agreements signed by both sides, and payments made under them, are kept only because tax and contract law requires it. They’re unlinked from your account and used for nothing else.</p>
+        <label class="o-form">Type <b data-del-email></b> to confirm<input name="confirm" type="email" autocomplete="off" required maxlength="254" /></label>
+        <p class="o-msg bad" data-del-error role="alert" hidden></p>
+        <div class="o-dialog-actions">
+          <button class="o-btn o-btn-secondary" type="button" data-del-cancel>Keep my account</button>
+          <button class="o-btn o-btn-danger" type="submit" data-del-go disabled>Delete permanently</button>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- Consent: shown once if this account has not accepted the current Terms and Privacy Policy -->
+    <dialog class="o-dialog o-consent" data-consent-gate data-needed={consented ? undefined : 'true'} data-version={CONSENT_VERSION} aria-labelledby="consent-title">
+      <form method="dialog" data-consent-form>
+        <h2 id="consent-title">Before you continue</h2>
+        <p class="o-msg">Please read and accept our terms to use your Ascelstack account. We record when you accept.</p>
+        <label class="o-check"><input type="checkbox" required /> <span>I have read and agree to the <a href="/terms" target="_blank" rel="noopener">Terms of Service</a>.</span></label>
+        <label class="o-check"><input type="checkbox" required /> <span>I consent to Ascelstack using my personal data to provide its services, as described in the <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>. I can withdraw consent or delete my account at any time.</span></label>
+        <p class="o-msg bad" data-consent-error role="alert" hidden></p>
+        <div class="o-dialog-actions">
+          <button class="o-btn o-btn-secondary" type="button" data-signout>Sign out</button>
+          <button class="o-btn o-btn-primary" type="submit" data-consent-go disabled>Accept and continue</button>
+        </div>
+      </form>
+    </dialog>
     <div class="o-toast" data-toast role="status" hidden></div>
     <script id="db-data" type="application/json" set:html={JSON.stringify(initial).replace(/</g, '\\u003c')}></script>
   </body>
@@ -689,6 +740,61 @@ const avatar = /^https:\/\//.test(initial.user.avatar) ? initial.user.avatar : '
     const res = await fetch('/api/customer/business', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
     msg.textContent = res.ok ? 'Saved.' : 'Could not save. Check the details and try again.'; msg.classList.toggle('bad', !res.ok); msg.hidden = false;
     if (res.ok) { data.business = { ...(data.business ?? {}), ...payload }; renderOverview(); toast('Business details saved'); }
+  });
+
+  // Consent ------------------------------------------------------------------------------------
+  const gate = $<HTMLDialogElement>('[data-consent-gate]');
+  async function saveConsent(method: 'sign_up' | 'dashboard') {
+    const res = await fetch('/api/customer/consent', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accept: true, version: gate.dataset.version, method }) });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.error || 'We could not save that. Please try again.');
+  }
+  if (gate.dataset.needed) {
+    let pending = '';
+    try { pending = sessionStorage.getItem('asc_consent_pending') || ''; } catch {}
+    const ask = () => {
+      const boxes = [...gate.querySelectorAll<HTMLInputElement>('input[type=checkbox]')];
+      const go = gate.querySelector<HTMLButtonElement>('[data-consent-go]')!;
+      const err = gate.querySelector<HTMLElement>('[data-consent-error]')!;
+      gate.addEventListener('cancel', (e) => e.preventDefault()); // cannot be dismissed without accepting or signing out
+      gate.addEventListener('change', () => { go.disabled = !boxes.every((b) => b.checked); });
+      gate.querySelector('form')!.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        go.disabled = true; err.hidden = true;
+        try { await saveConsent('dashboard'); gate.close(); toast('Thanks. You’re all set.'); }
+        catch (x: any) { err.textContent = x.message; err.hidden = false; go.disabled = false; }
+      });
+      gate.showModal();
+    };
+    // Just signed up and ticked both boxes: save that acceptance to the new account without asking twice.
+    if (pending && pending === gate.dataset.version) saveConsent('sign_up').then(() => { try { sessionStorage.removeItem('asc_consent_pending'); } catch {} }).catch(ask);
+    else ask();
+  }
+
+  // Delete account -------------------------------------------------------------------------------
+  const delDialog = $<HTMLDialogElement>('[data-delete-dialog]');
+  const delForm = delDialog.querySelector<HTMLFormElement>('[data-delete-form]')!;
+  const delInput = delForm.elements.namedItem('confirm') as HTMLInputElement;
+  const delGo = delForm.querySelector<HTMLButtonElement>('[data-del-go]')!;
+  const delErr = delForm.querySelector<HTMLElement>('[data-del-error]')!;
+  const myEmail = (data.user.email || '').toLowerCase();
+  delForm.querySelector<HTMLElement>('[data-del-email]')!.textContent = data.user.email;
+  root.querySelector('[data-delete-account]')?.addEventListener('click', () => { delInput.value = ''; delGo.disabled = true; delErr.hidden = true; delDialog.showModal(); delInput.focus(); });
+  delForm.querySelector('[data-del-cancel]')!.addEventListener('click', () => delDialog.close());
+  delInput.addEventListener('input', () => { delGo.disabled = delInput.value.trim().toLowerCase() !== myEmail; });
+  delForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    delGo.disabled = true; delErr.hidden = true; delGo.textContent = 'Deleting…';
+    try {
+      const res = await fetch('/api/customer/account', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: delInput.value.trim() }) });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || 'We could not delete your account. Please try again.');
+      try { localStorage.removeItem('asc:cart'); sessionStorage.clear(); } catch {}
+      try { await $clerkStore.get()?.signOut(); } catch {}
+      location.href = '/account-deleted';
+    } catch (x: any) {
+      delErr.textContent = x.message; delErr.hidden = false; delGo.disabled = false; delGo.textContent = 'Delete permanently';
+    }
   });
 
   // Sign out -----------------------------------------------------------------------------------

@@ -12,9 +12,10 @@ interface Props {
 }
 const { mode, redirect, variant = 'customer', heading, subheading } = Astro.props;
 const q = redirect && redirect !== '/dashboard' ? `?redirect=${encodeURIComponent(redirect)}` : '';
+import { CONSENT_VERSION } from '../../lib/consent-version';
 ---
 
-<section class="ap" data-auth-panel data-mode={mode} data-redirect={redirect} data-variant={variant} aria-live="polite">
+<section class="ap" data-auth-panel data-mode={mode} data-redirect={redirect} data-variant={variant} data-consent-version={CONSENT_VERSION} aria-live="polite">
   <header class="ap-head">
     <h2 data-ap-title>{heading}</h2>
     <p data-ap-sub>{subheading}</p>
@@ -24,6 +25,13 @@ const q = redirect && redirect !== '/dashboard' ? `?redirect=${encodeURIComponen
 
   <!-- Sign in -->
   <form class="ap-view" data-view="sign-in" hidden novalidate>
+    {variant === 'customer' && (
+      <a class="ap-new" href={`/sign-up${q}`}>
+        <b>First time here?</b>
+        <span>Create your account first. It takes a minute, then you sign in with it.</span>
+        <em aria-hidden="true">Create account →</em>
+      </a>
+    )}
     <button type="button" class="ap-google" data-google><span class="g" aria-hidden="true"></span>Continue with Google</button>
     <div class="ap-or"><span>or use your email</span></div>
     <label class="ap-field"><span>Email address</span><input name="email" type="email" autocomplete="username" inputmode="email" required maxlength="254" /></label>
@@ -36,6 +44,11 @@ const q = redirect && redirect !== '/dashboard' ? `?redirect=${encodeURIComponen
 
   <!-- Sign up -->
   <form class="ap-view" data-view="sign-up" hidden novalidate>
+    <fieldset class="ap-consent" data-consent>
+      <legend>Before you start</legend>
+      <label class="ap-check"><input type="checkbox" name="agreeTerms" required /> <span>I have read and agree to the <a href="/terms" target="_blank" rel="noopener">Terms of Service</a>.</span></label>
+      <label class="ap-check"><input type="checkbox" name="agreePrivacy" required /> <span>I consent to Ascelstack using my personal data to create my account and provide its services, as described in the <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>. I can withdraw consent or delete my account at any time.</span></label>
+    </fieldset>
     <button type="button" class="ap-google" data-google><span class="g" aria-hidden="true"></span>Sign up with Google</button>
     <div class="ap-or"><span>or with your email</span></div>
     <div class="ap-row">
@@ -48,7 +61,7 @@ const q = redirect && redirect !== '/dashboard' ? `?redirect=${encodeURIComponen
       <small class="ap-hint">At least 8 characters. Avoid passwords you use elsewhere.</small></label>
     <div id="clerk-captcha" class="ap-captcha"></div>
     <button type="submit" class="ap-primary">Create account</button>
-    <p class="ap-fine">By creating an account you agree to our <a href="/terms">Terms</a> and <a href="/privacy">Privacy Policy</a>.</p>
+    <p class="ap-fine">You must be 18 or older, or have a parent or guardian’s permission. We record when you agree, for your protection and ours.</p>
     <p class="ap-switch">Already have an account? <a href={`/login${q}`}>Sign in</a></p>
   </form>
 
@@ -178,11 +191,30 @@ const q = redirect && redirect !== '/dashboard' ? `?redirect=${encodeURIComponen
     show('forgot');
   });
 
-  panel.querySelectorAll<HTMLButtonElement>('[data-google]').forEach((b) => b.addEventListener('click', () => run(b, async () => {
+  // Consent (sign-up only): both boxes must be ticked before an account can be created by any method.
+  const consentBox = panel.querySelector<HTMLElement>('[data-consent]');
+  const consentVersion = panel.dataset.consentVersion || '';
+  const consented = () => !consentBox || [...consentBox.querySelectorAll<HTMLInputElement>('input[type=checkbox]')].every((c) => c.checked);
+  const needConsent = () => {
+    if (startMode !== 'sign-up' || consented()) return false;
+    consentBox?.classList.add('ap-consent-missing');
+    fail('Please read and tick both boxes to create your account.');
+    consentBox?.querySelector<HTMLInputElement>('input:not(:checked)')?.focus();
+    return true;
+  };
+  // The dashboard saves this acceptance to the new account right after sign-up (with time and version).
+  const rememberConsent = () => { try { sessionStorage.setItem('asc_consent_pending', consentVersion); } catch {} };
+  consentBox?.addEventListener('change', () => { if (consented()) { consentBox.classList.remove('ap-consent-missing'); clear(); } });
+
+  panel.querySelectorAll<HTMLButtonElement>('[data-google]').forEach((b) => b.addEventListener('click', () => {
+    if (b.closest('[data-view="sign-up"]') && needConsent()) return;
+    if (b.closest('[data-view="sign-up"]')) rememberConsent();
+    run(b, async () => {
     const callback = `/sso-callback?redirect=${encodeURIComponent(redirect)}`;
     const resource = startMode === 'sign-up' ? clerk.client.signUp : clerk.client.signIn;
     await resource.authenticateWithRedirect({ strategy: 'oauth_google', redirectUrl: callback, redirectUrlComplete: redirect });
-  })));
+    });
+  }));
 
   const signInForm = panel.querySelector<HTMLFormElement>('[data-view="sign-in"]')!;
   signInForm.addEventListener('submit', (e) => {
@@ -212,9 +244,11 @@ const q = redirect && redirect !== '/dashboard' ? `?redirect=${encodeURIComponen
     e.preventDefault();
     const get = (n: string) => (signUpForm.elements.namedItem(n) as HTMLInputElement).value.trim();
     const password = (signUpForm.elements.namedItem('password') as HTMLInputElement).value;
+    if (needConsent()) return;
     if (!get('firstName') || !get('email')) return fail('Enter your name and email.');
     if (password.length < 8) return fail('Use a password of at least 8 characters.');
     run(signUpForm.querySelector('.ap-primary'), async () => {
+      rememberConsent();
       const signUp = await clerk.client.signUp.create({ firstName: get('firstName'), lastName: get('lastName') || undefined, emailAddress: get('email'), password });
       if (signUp.status === 'complete') return finish(signUp.createdSessionId);
       await signUp.prepareEmailAddressVerification({ strategy: 'email_code' });
@@ -330,6 +364,17 @@ const q = redirect && redirect !== '/dashboard' ? `?redirect=${encodeURIComponen
   .ap-link:hover { text-decoration: underline; }
   .ap-actions { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
   .ap-check { display: flex; gap: 0.5rem; align-items: center; font-size: 0.85rem; color: var(--text-muted); }
+  .ap-consent { border: 1px solid var(--line, rgba(29,45,61,.14)); border-radius: 12px; padding: 0.75rem 0.85rem; margin: 0 0 0.2rem; display: grid; gap: 0.55rem; transition: border-color .15s, box-shadow .15s; }
+  .ap-consent legend { padding: 0 0.3rem; font-size: 0.8rem; font-weight: 600; color: var(--ink, #1d2d3d); }
+  .ap-consent .ap-check { align-items: flex-start; line-height: 1.45; }
+  .ap-consent .ap-check input { margin-top: 0.2rem; flex: none; width: 16px; height: 16px; accent-color: var(--accent, #5980a6); }
+  .ap-consent a { color: var(--accent, #5980a6); font-weight: 600; }
+  .ap-consent-missing { border-color: #dc2626; box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12); }
+  .ap-new { display: grid; gap: 0.15rem; padding: 0.75rem 0.9rem; border-radius: 12px; border: 1px solid rgba(89,128,166,.35); background: rgba(89,128,166,.08); color: var(--ink, #1d2d3d); text-decoration: none; margin-bottom: 0.2rem; }
+  .ap-new b { font-size: 0.9rem; }
+  .ap-new span { font-size: 0.82rem; color: var(--text-muted); }
+  .ap-new em { font-style: normal; font-size: 0.84rem; font-weight: 600; color: var(--accent, #5980a6); }
+  .ap-new:hover { border-color: var(--accent, #5980a6); }
   .ap-note { margin: 0; color: var(--text-muted); font-size: 0.92rem; line-height: 1.5; }
   .ap-switch, .ap-fine { margin: 0.2rem 0 0; text-align: center; font-size: 0.87rem; color: var(--text-muted); }
   .ap-fine { font-size: 0.78rem; }

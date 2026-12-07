@@ -250,7 +250,11 @@ const statusText = clientSig && !providerSig ? 'Awaiting countersignature' : STA
           <section class="ag-done is-closed">
             <div>
               <h2>This agreement is {STATUS_LABEL[a.status]?.toLowerCase()}</h2>
-              <p>It can no longer be signed. Contact {a.providerEmail} if you think this is a mistake.</p>
+              {a.clientSignedAt && a.providerSignedAt ? (
+                <p>It was signed by both parties and has since been marked {STATUS_LABEL[a.status]?.toLowerCase()} by {a.providerName}. Contact {a.providerEmail} about the work or any amount still due.</p>
+              ) : (
+                <p>It can no longer be signed. Contact {a.providerEmail} if you think this is a mistake.</p>
+              )}
             </div>
           </section>
         )}
@@ -573,6 +577,26 @@ const statusText = clientSig && !providerSig ? 'Awaiting countersignature' : STA
 </style>
 
 <script>
+  // Live: if the team changes this agreement (cancelled, expired, countersigned), show it without a manual reload.
+  {
+    const token = location.pathname.split('/').filter(Boolean)[1];
+    let seen = '';
+    const check = async () => {
+      if (document.visibilityState !== 'visible') return;
+      const typing = document.activeElement && ['INPUT', 'TEXTAREA', 'CANVAS'].includes(document.activeElement.tagName);
+      try {
+        const r = await fetch(`/api/agreements/${encodeURIComponent(token)}/state`, { cache: 'no-store' });
+        if (!r.ok) return;
+        const { v } = await r.json();
+        if (seen && v !== seen && !typing) location.reload();
+        seen = v;
+      } catch {}
+    };
+    check();
+    setInterval(check, 15000);
+    document.addEventListener('visibilitychange', check);
+  }
+
   const root = document.querySelector<HTMLElement>('.ag');
   const token = root?.dataset.token;
 

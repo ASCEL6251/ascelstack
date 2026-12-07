@@ -414,3 +414,17 @@ html:has(> body.one)::-webkit-scrollbar { display: none; width: 0; height: 0; }
   .o-foot .o-btn { flex: 1; }
 }
 @media (max-width: 1100px) and (min-width: 641px) { .o-cart { grid-template-columns: minmax(0, 1fr); } .o-cart > form { position: static; } }
+
+/* Account: privacy, deletion and consent */
+.o-stack { display: grid; gap: 14px; align-content: start; min-width: 0; }
+.o-dialog form { padding: 18px; display: grid; gap: 12px; }
+.o-dialog h2 { margin: 0; font-size: 1.1rem; font-weight: 640; }
+.o-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.o-del-list { margin: 0; padding-left: 18px; display: grid; gap: 3px; font-size: .86rem; color: var(--text); }
+.o-check { display: flex; gap: 9px; align-items: flex-start; font-size: .88rem; line-height: 1.45; color: var(--text); cursor: pointer; }
+.o-check input { margin-top: 3px; width: 16px; height: 16px; flex: none; accent-color: var(--accent); }
+.o-check a, .o-danger-card a, .o-dialog a { color: var(--accent-text); font-weight: 560; }
+.o-msg.bad { color: var(--red); }
+.o-dialog .o-form { display: grid; gap: 6px; font-size: .86rem; }
+.o-dialog .o-form b { overflow-wrap: anywhere; }
+@media (max-width: 640px) { .o-dialog-actions .o-btn { flex: 1 1 auto; justify-content: center; } }

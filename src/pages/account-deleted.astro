@@ -1,0 +1,25 @@
+---
+export const prerender = true;
+import AuthLayout from '../layouts/AuthLayout.astro';
+---
+<AuthLayout title="Account deleted · Ascelstack" description="Your Ascelstack account has been deleted."
+  eyebrow="Account" headline="Your account" emphasis="has been deleted."
+  lead="Your profile, requests, quotations and activity have been removed from our systems."
+  points={[{ label: 'Erased', detail: 'Removed straight away' }, { label: 'Signed out', detail: 'On this device' }, { label: 'Private', detail: 'No marketing use' }]}>
+  <section class="ad">
+    <h2>Your account has been deleted</h2>
+    <p>We’ve removed your sign-in, profile, business details, requests, quotations, enquiries and activity history.</p>
+    <p>If you had an agreement signed by both sides, we keep that agreement and its payment record only because tax and contract law requires it. It’s no longer linked to any account.</p>
+    <p>Questions or a request about your data: <a href="mailto:privacy@ascelstack.com">privacy@ascelstack.com</a>.</p>
+    <div class="ad-actions"><a class="ad-btn" href="/">Back to ascelstack.com</a><a class="ad-link" href="/sign-up">Create a new account</a></div>
+  </section>
+</AuthLayout>
+
+<style>
+  .ad { display: grid; gap: 0.8rem; }
+  .ad h2 { margin: 0; font-size: 1.35rem; color: var(--ink, #1d2d3d); }
+  .ad p { margin: 0; color: var(--text-muted, #5d5d60); font-size: 0.92rem; line-height: 1.55; }
+  .ad a { color: var(--accent, #5980a6); font-weight: 600; }
+  .ad-actions { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; margin-top: 0.4rem; }
+  .ad-btn { display: inline-flex; align-items: center; min-height: 44px; padding: 0 1.1rem; border-radius: 12px; background: var(--ink, #1d2d3d); color: #fff !important; text-decoration: none; }
+</style>
