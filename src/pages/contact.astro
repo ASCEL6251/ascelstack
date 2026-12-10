@@ -124,117 +124,136 @@ const faqs = [
 
       <!-- Right Column: Interactive Consultation Form -->
       <div class="form-container" data-reveal>
-        <form class="form" data-form novalidate>
-          <div class="form-picked" data-picked hidden>
-            <span class="mono">Enquiring about</span>
-            <strong data-picked-name></strong>
-            <input type="hidden" name="service" data-picked-input />
-            <button type="button" class="picked-clear" data-picked-clear aria-label="Remove selected service">×</button>
+        <form class="form wz" data-form data-wiz novalidate>
+          <div class="wz-head">
+            <span class="mono wz-kicker">Project brief</span>
+            <span class="mono wz-count" data-wiz-count>01 / 08</span>
           </div>
+          <div class="wz-track" aria-hidden="true"><div class="wz-bar" data-wiz-bar></div></div>
 
-          <fieldset class="field">
-            <legend class="mono">What disciplines do you need?</legend>
-            <div class="chips">
-              {
-                coreCategories.map((c) => (
-                  <label class="chip">
-                    <input type="checkbox" name="areas" value={c.slug} />
-                    <span>{c.short}</span>
-                  </label>
-                ))
-              }
-            </div>
-          </fieldset>
-
-          <div class="row">
+          <div class="wz-body" data-wiz-body>
             <div class="hp-field" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off" /></label></div>
-              <label class="field">
-              <span class="mono">Your Name *</span>
-              <input name="name" required placeholder="Priya Sharma" autocomplete="name" />
-            </label>
-            <label class="field">
-              <span class="mono">Work Email *</span>
-              <input name="email" type="email" required placeholder="priya@company.com" autocomplete="email" />
-            </label>
-          </div>
 
-          <div class="row">
-            <label class="field">
-              <span class="mono">Phone / WhatsApp <em>optional</em></span>
-              <input name="phone" type="tel" placeholder="+91 98765 43210" autocomplete="tel" />
-            </label>
-            <label class="field">
-              <span class="mono">Company / Business Name</span>
-              <input name="company" placeholder="Acme Foods / Nova Labs" autocomplete="organization" />
-            </label>
-          </div>
+            <section class="wz-step" data-step data-label="What you need" data-optional>
+              <p class="mono wz-n">01 <span>→</span></p>
+              <h2 class="wz-q" tabindex="-1">What can we help you with?</h2>
+              <p class="wz-help">Pick as many as you like. Not sure? Skip it and describe the problem next.</p>
+              <div class="form-picked" data-picked hidden>
+                <span class="mono">Enquiring about</span>
+                <strong data-picked-name></strong>
+                <input type="hidden" name="service" data-picked-input />
+                <button type="button" class="picked-clear" data-picked-clear aria-label="Remove selected service">×</button>
+              </div>
+              <div class="wz-options wz-grid">
+                {coreCategories.map((c, i) => (
+                  <label class="wz-opt" data-key={String.fromCharCode(65 + i)}>
+                    <input type="checkbox" name="areas" value={c.slug} />
+                    <kbd>{String.fromCharCode(65 + i)}</kbd><span data-text>{c.short}</span><i class="wz-tick" aria-hidden="true"></i>
+                  </label>
+                ))}
+              </div>
+              <p class="wz-err" data-wiz-err role="alert" hidden></p>
+            </section>
 
-          <div class="row">
-            <label class="field">
-              <span class="mono">Business Category</span>
-              <select name="category">
-                <option value="">Select your type</option>
-                <option value="startup">Tech Startup / SaaS</option>
-                <option value="ecommerce">E-Commerce & D2C Brand</option>
-                <option value="restaurant">Restaurant, Café & Food Chain</option>
-                <option value="retail">Retail & Manufacturing</option>
-                <option value="services">Professional Services / Agency</option>
-                <option value="other">Other</option>
-              </select>
-            </label>
+            <section class="wz-step" data-step data-label="Your project" hidden>
+              <p class="mono wz-n">02 <span>→</span></p>
+              <h2 class="wz-q" tabindex="-1">Tell us where it hurts.</h2>
+              <p class="wz-help">What does your team do by hand today? What needs to be built, fixed or automated?</p>
+              <label class="field wz-field">
+                <textarea name="message" rows="5" required data-min="10" maxlength="3000" data-msg="A sentence or two helps us reply properly (at least 10 characters)." placeholder="e.g. We take orders on WhatsApp and re-type them into Excel every night…"></textarea>
+              </label>
+              <p class="wz-hint mono">⌘/Ctrl + Enter to continue</p>
+              <p class="wz-err" data-wiz-err role="alert" hidden></p>
+            </section>
 
-            <label class="field">
-              <span class="mono">Estimated Budget</span>
-              <select name="budget">
-                <option value="">Not sure yet / Exploratory</option>
-                <option value="under50k">Under ₹50,000</option>
-                <option value="50k-200k">₹50,000 – ₹2,00,000</option>
-                <option value="200k-1m">₹2,00,000 – ₹10,00,000</option>
-                <option value="1m-plus">₹10,00,000+ ($12k+ USD)</option>
-              </select>
-            </label>
-          </div>
+            <section class="wz-step" data-step data-label="Business type" data-optional hidden>
+              <p class="mono wz-n">03 <span>→</span></p>
+              <h2 class="wz-q" tabindex="-1">What kind of business are you?</h2>
+              <div class="wz-options">
+                {[['startup', 'Tech startup / SaaS'], ['ecommerce', 'E-commerce & D2C brand'], ['restaurant', 'Restaurant, café or food chain'], ['retail', 'Retail & manufacturing'], ['services', 'Professional services / agency'], ['other', 'Something else']].map(([v, t], i) => (
+                  <label class="wz-opt" data-key={String.fromCharCode(65 + i)}>
+                    <input type="radio" name="category" value={v} />
+                    <kbd>{String.fromCharCode(65 + i)}</kbd><span data-text>{t}</span><i class="wz-tick" aria-hidden="true"></i>
+                  </label>
+                ))}
+              </div>
+              <p class="wz-err" data-wiz-err role="alert" hidden></p>
+            </section>
 
-          <label class="field">
-            <span class="mono">Tell us about your project or bottleneck *</span>
-            <textarea
-              name="message"
-              rows="4"
-              required
-              placeholder="What does your team do today by hand? What systems need to be built, upgraded, or automated?"
-            ></textarea>
-          </label>
+            <section class="wz-step" data-step data-label="Budget" data-optional hidden>
+              <p class="mono wz-n">04 <span>→</span></p>
+              <h2 class="wz-q" tabindex="-1">Roughly what budget do you have in mind?</h2>
+              <p class="wz-help">It only helps us suggest the right scope. Nothing is binding.</p>
+              <div class="wz-options">
+                {[['', 'Not sure yet / exploring'], ['under50k', 'Under ₹50,000'], ['50k-200k', '₹50,000 – ₹2,00,000'], ['200k-1m', '₹2,00,000 – ₹10,00,000'], ['1m-plus', '₹10,00,000+ ($12k+)']].map(([v, t], i) => (
+                  <label class="wz-opt" data-key={String.fromCharCode(65 + i)}>
+                    <input type="radio" name="budget" value={v} />
+                    <kbd>{String.fromCharCode(65 + i)}</kbd><span data-text>{t}</span><i class="wz-tick" aria-hidden="true"></i>
+                  </label>
+                ))}
+              </div>
+              <p class="wz-err" data-wiz-err role="alert" hidden></p>
+            </section>
 
-          <p class="form-error" data-error hidden>Please fill out your name, a valid email address, and a message description.</p>
+            <section class="wz-step" data-step data-label="Name" hidden>
+              <p class="mono wz-n">05 <span>→</span></p>
+              <h2 class="wz-q" tabindex="-1">Great. What’s your name?</h2>
+              <label class="field wz-field"><input name="name" required data-min="2" maxlength="120" autocomplete="name" placeholder="Priya Sharma" data-msg="Please tell us your name." /></label>
+              <p class="wz-err" data-wiz-err role="alert" hidden></p>
+            </section>
 
-          <div class="form-foot">
-            <button class="btn form-submit" type="submit">
-              Send enquiry <span class="arrow">→</span>
-            </button>
-            <span class="mono privacy-note">
-              Confidential by default. We never share your data.
-            </span>
-          </div>
+            <section class="wz-step" data-step data-label="Email" hidden>
+              <p class="mono wz-n">06 <span>→</span></p>
+              <h2 class="wz-q" tabindex="-1">Where should we send our reply?</h2>
+              <p class="wz-help">An architect replies here within one working day.</p>
+              <label class="field wz-field"><input name="email" type="email" required maxlength="254" autocomplete="email" placeholder="priya@company.com" data-msg="We need an email address to reply." /></label>
+              <p class="wz-err" data-wiz-err role="alert" hidden></p>
+            </section>
 
-          <!-- Dynamic Success Card -->
-          <div class="form-done" data-done hidden>
-            <div class="done-icon">
-              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#5980A6" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+            <section class="wz-step" data-step data-label="Phone & company" data-optional hidden>
+              <p class="mono wz-n">07 <span>→</span></p>
+              <h2 class="wz-q" tabindex="-1">Anything else that helps us reach you?</h2>
+              <p class="wz-help">Both optional.</p>
+              <div class="row">
+                <label class="field wz-field"><span class="mono" data-text>Phone / WhatsApp</span><input name="phone" type="tel" maxlength="32" autocomplete="tel" placeholder="+91 98765 43210" /></label>
+                <label class="field wz-field"><span class="mono" data-text>Company</span><input name="company" maxlength="160" autocomplete="organization" placeholder="Acme Foods" /></label>
+              </div>
+              <p class="wz-err" data-wiz-err role="alert" hidden></p>
+            </section>
+
+            <section class="wz-step" data-step data-review data-label="Review" hidden>
+              <p class="mono wz-n">08 <span>→</span></p>
+              <h2 class="wz-q" tabindex="-1">All set. Does this look right?</h2>
+              <div class="wz-summary" data-wiz-summary></div>
+              <p class="wz-legal">By sending, you agree that we use these details to reply to your enquiry, as described in our <a href="/privacy">privacy policy</a>. Confidential by default.</p>
+              <p class="wz-err" data-wiz-err role="alert" hidden></p>
+            </section>
+
+            <div class="wz-nav">
+              <button type="button" class="btn btn-ghost wz-back" data-wiz-back hidden>← Back</button>
+              <button type="button" class="btn wz-next" data-wiz-next data-send="Send enquiry"><span data-wiz-next-label>Continue</span> <span class="arrow">→</span></button>
+              <span class="mono wz-enter">press <b>Enter ↵</b></span>
             </div>
-            <h2 class="display h3">Enquiry received.</h2>
-            <p class="done-lead">
-              Thank you for reaching out. A systems architect is reviewing your brief.
-            </p>
+          </div>
+
+          <div class="wz-loader" data-wiz-loader hidden role="status" aria-live="polite">
+            <div class="wz-spin" aria-hidden="true"><i></i><i></i><i></i></div>
+            <p class="wz-loader-text" data-wiz-loader-text>Sending…</p>
+            <div class="wz-loader-bar" aria-hidden="true"><span></span></div>
+          </div>
+
+          <div class="form-done wz-done" data-wiz-done hidden>
+            <div class="done-icon">
+              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#5980A6" stroke-width="2.5"><polyline class="wz-check" points="20 6 9 17 4 12"></polyline></svg>
+            </div>
+            <h2 class="display h3" tabindex="-1">Enquiry received.</h2>
+            <p class="done-lead">Thank you for reaching out. A systems architect is reviewing your brief.</p>
             <div class="ticket-box">
               <span class="mono ticket-lbl">Reference ID</span>
-              <strong class="ticket-id" data-ticket-id>ASC-2026-0000</strong>
+              <strong class="ticket-id" data-ticket-id>ENQ-2026-0000</strong>
             </div>
-            <p class="done-sub">
-              Expect our comprehensive initial review at <strong data-reply-email>your email</strong> within one working day.
-            </p>
-            <button type="button" class="btn btn-ghost done-reset" data-reset-form>
-              Submit another enquiry
-            </button>
+            <p class="done-sub">Expect our initial review at <strong data-reply-email>your email</strong> within one working day.</p>
+            <button type="button" class="btn btn-ghost done-reset" data-reset-form>Submit another enquiry</button>
           </div>
         </form>
       </div>
@@ -357,86 +376,74 @@ const faqs = [
 </script>
 
 <script>
+  import { wizard } from '../scripts/wizard';
   const { lookup, catSlugs } = (window as any).__ASC as {
     lookup: Record<string, { name: string; cat: string }>;
     catSlugs: Record<string, string>;
   };
   const form = document.querySelector<HTMLFormElement>('[data-form]')!;
   const picked = form.querySelector<HTMLElement>('[data-picked]')!;
-  const doneCard = form.querySelector<HTMLElement>('[data-done]')!;
   const ticketIdEl = form.querySelector<HTMLElement>('[data-ticket-id]')!;
   const replyEmailEl = form.querySelector<HTMLElement>('[data-reply-email]')!;
-  const resetBtn = form.querySelector<HTMLButtonElement>('[data-reset-form]');
   const params = new URLSearchParams(location.search);
 
   const check = (slug: string) => {
     const box = form.querySelector<HTMLInputElement>(`input[name="areas"][value="${CSS.escape(slug)}"]`);
     if (box) box.checked = true;
   };
-
-  const sid = params.get('service');
-  if (sid && lookup[sid]) {
-    picked.hidden = false;
-    picked.querySelector('[data-picked-name]')!.textContent = `${lookup[sid].name} (${sid})`;
-    picked.querySelector<HTMLInputElement>('[data-picked-input]')!.value = sid;
-    if (catSlugs[lookup[sid].cat]) check(catSlugs[lookup[sid].cat]);
-  }
-  const cat = params.get('category');
-  if (cat) check(cat);
+  const prefill = () => {
+    const sid = params.get('service');
+    if (sid && lookup[sid]) {
+      picked.hidden = false;
+      picked.querySelector('[data-picked-name]')!.textContent = `${lookup[sid].name} (${sid})`;
+      picked.querySelector<HTMLInputElement>('[data-picked-input]')!.value = sid;
+      if (catSlugs[lookup[sid].cat]) check(catSlugs[lookup[sid].cat]);
+    }
+    const cat = params.get('category');
+    if (cat) check(cat);
+  };
+  prefill();
 
   picked.querySelector('[data-picked-clear]')?.addEventListener('click', () => {
     picked.hidden = true;
     picked.querySelector<HTMLInputElement>('[data-picked-input]')!.value = '';
   });
 
-  const startedAt = Date.now();
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const data = new FormData(form);
-    const name = String(data.get('name') ?? '').trim();
-    const email = String(data.get('email') ?? '').trim();
-    const message = String(data.get('message') ?? '').trim();
-    const errorEl = form.querySelector<HTMLElement>('[data-error]')!;
-
-    const ok = name.length > 1 && /.+@.+\..+/.test(email) && message.length > 5;
-    errorEl.hidden = !!ok;
-    if (!ok) return;
-
-    const submit = form.querySelector<HTMLButtonElement>('button[type="submit"]');
-    if (submit) submit.disabled = true;
-    try {
+  let startedAt = Date.now();
+  const wiz = wizard(form, {
+    loading: ['Packing up your brief…', 'Encrypting and sending…', 'Routing it to an architect…', 'Creating your reference…'],
+    minLoadingMs: 2200,
+    async submit(data) {
+      const s = (k: string) => String(data.get(k) ?? '').trim();
       const res = await fetch('/api/inquiries', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          name, email, message,
-          phone: String(data.get('phone') ?? '').trim() || undefined,
-          company: String(data.get('company') ?? '').trim() || undefined,
-          category: String(data.get('category') ?? '') || undefined,
-          budget: String(data.get('budget') ?? '') || undefined,
+          name: s('name'), email: s('email'), message: s('message'),
+          phone: s('phone') || undefined,
+          company: s('company') || undefined,
+          category: s('category') || undefined,
+          budget: s('budget') || undefined,
           areas: data.getAll('areas').map(String).slice(0, 20),
-          service: String(data.get('service') ?? '') || undefined,
-          website: String(data.get('website') ?? '') || undefined,
+          service: s('service') || undefined,
+          website: s('website') || undefined,
           page: '/contact',
           startedAt,
         }),
-      });
+      }).catch(() => { throw new Error('You seem to be offline. Check your connection and try again.'); });
       const body = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(body.error && body.error.includes(' ') ? body.error : 'Please check your details and try again.');
-      if (ticketIdEl) ticketIdEl.textContent = body.reference;
-      if (replyEmailEl) replyEmailEl.textContent = email;
-      doneCard.hidden = false;
-    } catch (err: any) {
-      errorEl.textContent = err.message || 'We could not send your message. Please email support@ascelstack.com.';
-      errorEl.hidden = false;
-    } finally {
-      if (submit) submit.disabled = false;
-    }
+      if (!res.ok) throw new Error(body.error && body.error.includes(' ') ? body.error : 'Please check your details and try again, or email support@ascelstack.com.');
+      ticketIdEl.textContent = body.reference;
+      replyEmailEl.textContent = s('email');
+      return body;
+    },
   });
 
-  resetBtn?.addEventListener('click', () => {
-    form.reset();
-    doneCard.hidden = true;
+  form.querySelector('[data-reset-form]')?.addEventListener('click', () => {
+    wiz.reset();
+    picked.hidden = true;
+    prefill();
+    startedAt = Date.now();
   });
 </script>
 
@@ -907,5 +914,83 @@ const faqs = [
     .office-card { padding: 1.5rem 1.25rem; }
     .faq-summary { padding: 1rem 1.15rem; }
     .faq-answer { padding: 0 1.15rem 1.25rem; }
+  }
+
+  /* ------------------------------------------------------- Step-by-step form */
+  .wz { gap: 0; min-height: 520px; overflow: hidden; }
+  .wz [hidden] { display: none !important; }
+  .wz-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem; }
+  .wz-kicker { color: var(--accent); text-transform: uppercase; font-size: 0.72rem; letter-spacing: 0.12em; }
+  .wz-count { color: var(--text-muted); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+  .wz-track { height: 3px; border-radius: 3px; background: var(--paper-sunk); overflow: hidden; margin-bottom: clamp(1.5rem, 3vw, 2.25rem); }
+  .wz-bar { height: 100%; background: linear-gradient(90deg, var(--accent), var(--tint)); transform-origin: left; transform: scaleX(0.02); transition: transform 0.6s var(--ease-out); }
+  .wz-body { display: grid; gap: 1.5rem; }
+  .wz-step { display: grid; gap: 0.9rem; align-content: start; min-height: 300px; }
+  .wz-in-f { animation: wz-in-f 0.5s var(--ease-out) both; }
+  .wz-in-b { animation: wz-in-b 0.5s var(--ease-out) both; }
+  @keyframes wz-in-f { from { opacity: 0; transform: translateY(18px); } }
+  @keyframes wz-in-b { from { opacity: 0; transform: translateY(-18px); } }
+  .wz-n { color: var(--accent); font-size: 0.8rem; display: flex; gap: 0.4rem; }
+  .wz-q { font-family: var(--font-display); font-weight: 400; font-size: clamp(1.6rem, 1.1rem + 1.6vw, 2.3rem); line-height: 1.1; color: var(--ink); outline: none; }
+  .wz-help { color: var(--text-muted); margin-top: -0.3rem; }
+  .wz-options { display: grid; gap: 0.55rem; }
+  .wz-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wz-opt { position: relative; display: flex; align-items: center; gap: 0.75rem; padding: 0.8rem 0.95rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); cursor: pointer; transition: border-color 0.2s, background 0.2s, transform 0.15s; }
+  .wz-opt:hover { border-color: var(--accent); }
+  .wz-opt:active { transform: scale(0.99); }
+  .wz-opt input { position: absolute; opacity: 0; pointer-events: none; }
+  .wz-opt kbd { flex: none; display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 6px; border: 1px solid var(--line); font: 600 0.72rem var(--font-mono); color: var(--accent); background: var(--paper-raised); transition: background 0.2s, color 0.2s; }
+  .wz-opt span { flex: 1; font-weight: 500; }
+  .wz-tick { width: 1.05rem; height: 1.05rem; border-radius: 50%; border: 1.5px solid var(--line); transition: background 0.2s, border-color 0.2s; }
+  .wz-opt:has(input:checked) { border-color: var(--ink); background: color-mix(in srgb, var(--tint) 18%, var(--paper-raised)); }
+  .wz-opt:has(input:checked) kbd { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .wz-opt:has(input:checked) .wz-tick { background: var(--ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E") center / 62% no-repeat; border-color: var(--ink); }
+  .wz-opt:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .wz-field input, .wz-field textarea { font-size: 1.15rem; padding: 0.95rem 1.05rem; }
+  .wz-hint { font-size: 0.72rem; color: var(--text-muted); margin-top: -0.4rem; }
+  .wz-err { color: #a3372c; font-size: 0.9rem; font-weight: 500; }
+  .wz-invalid .wz-field :is(input, textarea) { border-color: #c0483b; }
+  .wz-invalid .wz-options { animation: wz-shake 0.4s; }
+  @keyframes wz-shake { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+  .wz-summary { display: grid; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  :global(.wz-row) { display: grid; grid-template-columns: 9.5rem 1fr auto; gap: 0.75rem; align-items: baseline; padding: 0.7rem 0.95rem; border-top: 1px solid var(--line); font-size: 0.93rem; }
+  :global(.wz-row:first-child) { border-top: 0; }
+  :global(.wz-row-q) { font: 500 0.72rem var(--font-mono); text-transform: uppercase; color: var(--text-muted); }
+  :global(.wz-row-a) { overflow-wrap: anywhere; white-space: pre-line; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  :global(.wz-empty) { color: var(--text-muted); font-style: italic; }
+  :global(.wz-edit) { background: none; border: 0; padding: 0; font: 600 0.8rem var(--font-body); color: var(--accent); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+  .wz-legal { font-size: 0.82rem; color: var(--text-muted); }
+  .wz-legal a { color: var(--accent); text-decoration: underline; }
+  .wz-nav { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; padding-top: 0.5rem; }
+  .wz-next { min-width: 9rem; justify-content: center; }
+  .wz-next.wz-send { background: var(--accent); border-color: var(--accent); }
+  .wz-enter { font-size: 0.72rem; color: var(--text-muted); }
+  .wz-enter b { font-weight: 600; color: var(--ink); }
+  .wz-loader { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.25rem; background: color-mix(in srgb, var(--paper-raised) 92%, transparent); backdrop-filter: blur(6px); border-radius: inherit; animation: wz-fade 0.3s both; }
+  @keyframes wz-fade { from { opacity: 0; } }
+  .wz-spin { position: relative; width: 64px; height: 64px; }
+  .wz-spin i { position: absolute; inset: 0; border-radius: 50%; border: 3px solid transparent; border-top-color: var(--accent); animation: wz-rot 1.1s cubic-bezier(0.5, 0.1, 0.4, 0.9) infinite; }
+  .wz-spin i:nth-child(2) { inset: 9px; border-top-color: var(--tint); animation-duration: 1.5s; animation-direction: reverse; }
+  .wz-spin i:nth-child(3) { inset: 18px; border-top-color: var(--ink); animation-duration: 0.9s; }
+  @keyframes wz-rot { to { transform: rotate(360deg); } }
+  .wz-loader-text { font-family: var(--font-display); font-size: 1.35rem; color: var(--ink); animation: wz-fade 0.4s both; }
+  .wz-loader-bar { width: min(240px, 60%); height: 3px; border-radius: 3px; background: var(--paper-sunk); overflow: hidden; }
+  .wz-loader-bar span { display: block; height: 100%; width: 40%; background: var(--accent); border-radius: inherit; animation: wz-slide 1.2s ease-in-out infinite; }
+  @keyframes wz-slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+  .wz-done { position: static; min-height: 480px; animation: wz-in-f 0.6s var(--ease-out) both; }
+  .wz-check { stroke-dasharray: 30; stroke-dashoffset: 30; animation: wz-draw 0.6s 0.2s var(--ease-out) forwards; }
+  @keyframes wz-draw { to { stroke-dashoffset: 0; } }
+  @media (max-width: 600px) {
+    .wz { min-height: 0; }
+    .wz-grid { grid-template-columns: 1fr; }
+    .wz-step { min-height: 0; }
+    :global(.wz-row) { grid-template-columns: 1fr auto; }
+    :global(.wz-row-a) { grid-column: 1 / -1; grid-row: 2; }
+    .wz-enter { display: none; }
+    .wz-next { flex: 1; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .wz-in-f, .wz-in-b, .wz-done, .wz-loader { animation: none; }
+    .wz-bar { transition: none; }
   }
 </style>

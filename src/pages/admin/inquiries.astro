@@ -49,6 +49,7 @@ if (!session) return Astro.redirect('/admin/login');
           <div><dt>Category</dt><dd data-f="category"></dd></div>
           <div><dt>Budget</dt><dd data-f="budget"></dd></div>
           <div><dt>Service</dt><dd data-f="serviceCode"></dd></div>
+          <div><dt>Source</dt><dd data-f="page"></dd></div>
           <div><dt>Received</dt><dd data-f="createdAt"></dd></div>
         </dl>
         <div class="inq-areas" data-f="areas"></div>
@@ -192,7 +193,7 @@ if (!session) return Astro.redirect('/admin/login');
     const set = (f: string, v: string) => { const n = d.querySelector<HTMLElement>(`[data-f="${f}"]`); if (n) n.textContent = v; };
     set('reference', r.reference); set('name', r.name); set('email', r.email);
     set('phone', r.phone || '—'); set('company', r.company || '—'); set('category', r.category || '—');
-    set('budget', r.budget || '—'); set('serviceCode', r.serviceCode || '—'); set('createdAt', fmt(r.createdAt)); set('message', r.message);
+    set('budget', r.budget || '—'); set('serviceCode', r.serviceCode || '—'); set('page', r.page || '—'); set('createdAt', fmt(r.createdAt)); set('message', r.message);
     (d.querySelector('[data-f="email"]') as HTMLAnchorElement).href = `mailto:${encodeURIComponent(r.email).replace(/%40/g, '@')}`;
     ($('inq-reply') as HTMLAnchorElement).href = `mailto:${encodeURIComponent(r.email).replace(/%40/g, '@')}?subject=${encodeURIComponent(`Re: your enquiry ${r.reference}`)}`;
     const areas = d.querySelector<HTMLElement>('[data-f="areas"]')!;
