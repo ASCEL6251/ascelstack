@@ -117,7 +117,7 @@ const steps = [
             <span class="wg-icon">
               <svg viewBox="0 0 24 24"><path d="M4 19V9M10 19V5M16 19v-7M21 19H3" /></svg>
             </span>
-            <div><b>Good morning</b><small>Summary · 7:30 AM</small></div>
+            <div><b data-biz="Good morning, %">Good morning</b><small>Summary · 7:30 AM</small></div>
           </header>
           <div class="sum">
             <div data-w4><b data-count="14">0</b><small>orders overnight</small></div>
@@ -143,7 +143,7 @@ const steps = [
     --accent: #2b6af0;
     --text-on-ink-muted: rgba(222, 232, 255, 0.82);
     --line-on-ink: rgba(170, 196, 255, 0.24);
-    height: 480vh;
+    height: 380vh;
     --bold: var(--font-display);
   }
   .run-sticky {
@@ -354,7 +354,7 @@ const steps = [
 
   /* Phones and small tablets: one widget at a time. */
   @media (max-width: 900px) {
-    .run { height: 520vh; }
+    .run { height: 400vh; }
     .run-sticky { justify-content: flex-start; padding-top: calc(var(--nav-h) + 1rem); }
     .run-grid { grid-template-columns: 1fr; gap: 1.25rem; }
     .run-copy { gap: 0.9rem; }

@@ -1,0 +1,131 @@
+---
+// Real projects, flown past above the clouds. Pinned: scroll turns the ring of screens.
+import { projects } from '../../data/projects';
+const items = [...projects].sort((a, b) => Number(!!a.demo) - Number(!!b.demo));
+const host = (u: string) => new URL(u).host.replace(/^www\./, '');
+---
+
+<section class="work" id="work" data-work aria-labelledby="work-title" style={`--n:${items.length}`}>
+  <div class="work-sticky" data-sticky>
+    <header class="wrap work-head">
+      <h2 id="work-title" class="display work-h" data-split>Built by us. Open any of them.</h2>
+      <a href="/projects" class="work-all">All projects <span aria-hidden="true">→</span></a>
+    </header>
+
+    <div class="work-stage">
+      {
+        items.map((p, i) => (
+          <a class="shot" href={p.url ?? '/projects'} target={p.url ? '_blank' : undefined} rel={p.url ? 'noopener' : undefined} data-shot={i} style={`--o:${i}`} aria-label={`${p.name}: ${p.category}`}>
+            <span class="shot-bar" aria-hidden="true"><i></i><i></i><i></i><b>{p.url ? host(p.url) : p.name}</b></span>
+            <img src={p.image} alt={`Screenshot of ${p.name}`} width="1440" height="900" loading={i < 2 ? 'eager' : 'lazy'} decoding="async" />
+          </a>
+        ))
+      }
+    </div>
+
+    <div class="wrap work-foot">
+      <div class="work-caps">
+        {
+          items.map((p, i) => (
+            <div class:list={['cap', { 'is-on': i === 0 }]} data-cap={i}>
+              <h3>{p.name}</h3>
+              <p>{p.category}{p.demo && !/concept/i.test(p.category) ? ' · Concept' : ''}</p>
+            </div>
+          ))
+        }
+      </div>
+      <div class="work-nav">
+        <button type="button" data-go="-1" aria-label="Previous project">←</button>
+        <button type="button" data-go="1" aria-label="Next project">→</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .work { position: relative; height: calc(100vh + var(--n) * 30vh); }
+  .work-sticky {
+    position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden;
+    display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: clamp(0.75rem, 2.5vh, 1.75rem);
+    padding-block: calc(var(--nav-h) + clamp(1rem, 4vh, 2.5rem)) clamp(1.25rem, 4vh, 2.5rem);
+  }
+  .work-head, .work-foot { width: 100%; display: flex; justify-content: space-between; align-items: end; gap: 1.5rem; }
+  .work-h { font-size: clamp(2.1rem, min(5vw, 8.4vh), 5rem); max-width: 16ch; }
+  .work-all { font-weight: 700; white-space: nowrap; padding-block: 0.6rem; }
+  .work-all:hover { color: var(--gold); }
+
+  .work-stage { position: relative; perspective: 1500px; perspective-origin: 50% 45%; }
+  /* --o is this screen's distance from the centre, set by the script */
+  .shot {
+    --a: max(var(--o), calc(var(--o) * -1));
+    position: absolute; left: 50%; top: 50%;
+    width: min(62vw, 82vh, 920px);
+    border-radius: clamp(12px, 1.4vw, 20px); overflow: hidden;
+    background: #0b1f4b; color: #fff;
+    transform: translate(-50%, -50%) translateX(calc(var(--o) * 74%)) translateZ(calc(var(--a) * -260px)) rotateY(calc(var(--o) * -26deg)) rotateZ(calc(var(--o) * 1.6deg));
+    z-index: calc(20 - var(--z, 0));
+    will-change: transform;
+  }
+  .shot img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; object-position: top; }
+  .shot-bar { display: flex; align-items: center; gap: 6px; padding: 0.6rem 0.9rem; font-size: 0.85rem; }
+  .shot-bar i { width: 9px; height: 9px; border-radius: 50%; background: rgba(255, 255, 255, 0.34); }
+  .shot-bar i:first-child { background: var(--gold); }
+  .shot-bar b { margin-left: 0.6rem; font-weight: 600; }
+
+  .work-foot { color: var(--navy); }
+  .work-caps { display: grid; }
+  .cap { grid-area: 1 / 1; opacity: 0; transform: translateY(14px); transition: opacity 0.25s, transform 0.4s; }
+  .cap.is-on { opacity: 1; transform: none; transition: opacity 0.4s 0.08s, transform 0.7s var(--ease-out) 0.08s; }
+  .cap h3 { font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2.4rem); font-weight: 700; letter-spacing: -0.035em; line-height: 1.1; }
+  .cap p { font-weight: 600; margin-top: 0.2rem; }
+  .work-nav { display: flex; gap: 0.5rem; }
+  .work-nav button { width: 52px; height: 52px; border: 0; border-radius: 50%; background: var(--navy); color: #fff; font: inherit; font-size: 1.2rem; font-weight: 700; cursor: pointer; transition: background 0.3s, color 0.3s; }
+  .work-nav button:hover { background: var(--gold); color: var(--navy); }
+
+  @media (max-width: 899px), (max-aspect-ratio: 19/20) {
+    .shot { width: min(84vw, 70vh); transform: translate(-50%, -50%) translateX(calc(var(--o) * 88%)) translateZ(calc(var(--a) * -200px)) rotateY(calc(var(--o) * -30deg)); }
+    .work-sticky { padding-bottom: 96px; }
+    .work-head { flex-direction: column; align-items: start; gap: 0.4rem; }
+    .work-h { font-size: clamp(2.3rem, 10.5vw, 4.4rem); }
+  }
+</style>
+
+<script>
+  import { ScrollTrigger, getLenis } from '../../scripts/motion';
+
+  const section = document.querySelector<HTMLElement>('[data-work]')!;
+  const shots = [...section.querySelectorAll<HTMLElement>('[data-shot]')];
+  const caps = [...section.querySelectorAll<HTMLElement>('[data-cap]')];
+  const last = shots.length - 1;
+  let on = -1;
+
+  const st = ScrollTrigger.create({
+    trigger: section, start: 'top top', end: 'bottom bottom',
+    onUpdate: (s) => draw(s.progress), onRefresh: (s) => draw(s.progress),
+  });
+  function draw(p: number) {
+    // Each screen settles in the middle for a moment before the next one swings in.
+    const raw = p * last;
+    const f = raw - Math.floor(raw);
+    const at = Math.floor(raw) + f * f * f * (f * (f * 6 - 15) + 10);
+    shots.forEach((el, i) => {
+      const o = i - at;
+      el.style.setProperty('--o', o.toFixed(4));
+      el.style.setProperty('--z', String(Math.round(Math.abs(o) * 2)));
+      el.style.visibility = Math.abs(o) > 2.4 ? 'hidden' : 'visible';
+    });
+    const i = Math.round(at);
+    if (i === on) return;
+    on = i;
+    caps.forEach((c, k) => { c.classList.toggle('is-on', k === i); c.setAttribute('aria-hidden', String(k !== i)); });
+  }
+  const go = (i: number) => {
+    const y = st.start + (Math.min(last, Math.max(0, i)) / last) * (st.end - st.start);
+    const lenis = getLenis();
+    if (lenis) lenis.scrollTo(y, { duration: 1.1 });
+    else window.scrollTo(0, y);
+  };
+  section.querySelectorAll<HTMLElement>('[data-go]').forEach((b) => b.addEventListener('click', () => go(on + Number(b.dataset.go))));
+  // Keyboard users: focusing a screen brings it to the front.
+  shots.forEach((el, i) => el.addEventListener('focus', () => { if (el.matches(':focus-visible') && i !== on) go(i); }));
+</script>

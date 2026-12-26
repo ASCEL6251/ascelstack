@@ -18,20 +18,17 @@ const byLayer = (l: Layer) => coreCategories.filter((c) => c.layer === l);
     <div class="hero-copy wrap">
       <div class="panel panel--intro is-on" data-panel="0">
         <div class="intro-top">
-          <p class="eyebrow" data-rise data-pinned>Software · Growth · Operations</p>
+          <p class="eyebrow" data-rise data-pinned>Software, marketing and automation</p>
           <h1 class="display intro-h" data-split data-pinned style="--wait: 150ms">
             Every layer of your business, <br class="wide" /><em>built to run itself.</em>
           </h1>
         </div>
         <div class="intro-foot">
-          <p class="lead" data-rise data-pinned style="--d: 9">
-            Ascelstack designs the software, drives the growth and automates the operations, so the work keeps moving
-            when nobody is at the desk.
-          </p>
-          <div class="panel-ctas" data-rise data-pinned style="--d: 11">
-            <a href="/contact" class="btn">Start a project <span class="arrow">→</span></a>
-            <a href="/services" class="btn btn-ghost">Explore {counts.core} services</a>
-          </div>
+          <form class="name-form" action="/contact" method="get" data-name-form data-rise data-pinned style="--d: 11">
+            <input id="biz-name" name="company" type="text" maxlength="24" autocomplete="organization" enterkeyhint="go" placeholder="Type your business name" aria-label="Your business name" data-name-input />
+            <button class="btn" type="submit">Start a project <span class="arrow">→</span></button>
+          </form>
+          <a href="/services" class="intro-more" data-rise data-pinned style="--d: 12">Explore {counts.core} services <span aria-hidden="true">→</span></a>
         </div>
       </div>
 
@@ -68,7 +65,7 @@ const byLayer = (l: Layer) => coreCategories.filter((c) => c.layer === l);
 </section>
 
 <style>
-  .hero { position: relative; height: 560vh; }
+  .hero { position: relative; height: 400vh; }
   .hero-sticky { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; }
 
   .hero-lines { position: absolute; inset: 0; -webkit-mask-image: linear-gradient(#000 60%, transparent); mask-image: linear-gradient(#000 60%, transparent); transition: opacity 0.8s; }
@@ -93,7 +90,7 @@ const byLayer = (l: Layer) => coreCategories.filter((c) => c.layer === l);
   .hero-shade { position: absolute; inset: 0; pointer-events: none; }
   .hero.is-deep .hero-shade { -webkit-mask-image: linear-gradient(#000 45%, transparent); mask-image: linear-gradient(#000 45%, transparent); }
   .hero-shade::before, .hero-shade::after { content: ''; position: absolute; inset: 0; transition: opacity 0.8s; }
-  .hero-shade::before { background: linear-gradient(transparent 50%, rgba(8, 40, 14, 0.5) 74%, rgba(8, 40, 14, 0.3) 88%, transparent), linear-gradient(rgba(8, 50, 170, 0.28), transparent 45%); }
+  .hero-shade::before { background: linear-gradient(transparent 68%, rgba(8, 40, 14, 0.5) 82%, rgba(8, 40, 14, 0.34) 92%, transparent), linear-gradient(rgba(8, 50, 170, 0.28), transparent 45%); }
   .hero-shade::after { background: linear-gradient(90deg, rgba(8, 50, 168, 0.78), rgba(8, 50, 168, 0.34) 42%, transparent 62%); opacity: 0; }
   .hero.is-deep .hero-shade::before { opacity: 0; }
   .hero.is-deep .hero-shade::after { opacity: 1; }
@@ -128,9 +125,14 @@ const byLayer = (l: Layer) => coreCategories.filter((c) => c.layer === l);
   }
   .intro-top { display: grid; justify-items: center; gap: clamp(0.75rem, 2vh, 1.4rem); }
   .intro-h { font-size: clamp(2.6rem, min(6.5vw, 11.2vh), 7.4rem); line-height: 0.94; margin: 0; }
-  .intro-foot { display: grid; justify-items: center; gap: 1.25rem; }
-  .intro-foot .lead { max-width: 52ch; font-size: clamp(1rem, 0.9rem + 0.4vw, 1.2rem); line-height: 1.45; }
-  .panel-ctas { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; }
+  .intro-foot { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 0.9rem; }
+  .name-form { display: flex; width: min(100%, 520px); padding: 6px; border-radius: 999px; background: #fff; }
+  .name-form:focus-within { box-shadow: 0 0 0 4px var(--gold); }
+  .name-form input { flex: 1; min-width: 0; padding: 0 0.5rem 0 1.35rem; border: 0; background: none; color: var(--navy); font: 600 1.05rem var(--font-sky); outline: none; }
+  .name-form input::placeholder { color: #5a6a8f; opacity: 1; }
+  .name-form .btn { white-space: nowrap; }
+  .intro-more { font-weight: 700; padding: 0.35rem 0.75rem; }
+  .intro-more:hover { color: var(--gold); }
 
   .layer-h { font-size: clamp(4.5rem, 11.5vw, 12rem); line-height: 0.86; margin-left: -0.05em; }
   .outro-h { font-size: clamp(3rem, 6.4vw, 7rem); line-height: 0.94; }
@@ -187,18 +189,19 @@ const byLayer = (l: Layer) => coreCategories.filter((c) => c.layer === l);
     .hero-shade::after { background: linear-gradient(transparent 30%, rgba(8, 50, 168, 0.82) 62%); }
   }
   @media (max-width: 500px) {
-    .panel-ctas { display: grid; width: 100%; gap: 0.6rem; }
-    .panel-ctas .btn { justify-content: center; }
-    .intro-foot { width: 100%; gap: 1rem; }
+    .intro-foot { gap: 0.8rem; }
+    .name-form input { padding-left: 1rem; font-size: 1rem; }
+    .name-form .btn { padding-inline: 1.1rem; min-height: 50px; }
+    .name-form .arrow { display: none; }
   }
   @media (max-height: 640px) and (min-width: 900px) {
-    .intro-foot .lead { display: none; }
     .panel-cats a { padding: 0.55rem 0; }
   }
 </style>
 
 <script>
   import { ScrollTrigger, reducedMotion } from '../../scripts/motion';
+  import { getBusiness, rotateSamples, setBusiness } from '../../scripts/business-name';
 
   const section = document.querySelector<HTMLElement>('[data-hero]')!;
   const panels = [...section.querySelectorAll<HTMLElement>('[data-panel]')];
@@ -215,6 +218,16 @@ const byLayer = (l: Layer) => coreCategories.filter((c) => c.layer === l);
     section.classList.toggle('is-deep', i !== 0);
   };
   ScrollTrigger.create({ trigger: section, start: 'top top', end: 'bottom bottom', onUpdate: (s) => show(at(s.progress)), onRefresh: (s) => show(at(s.progress)) });
+
+  const input = section.querySelector<HTMLInputElement>('[data-name-input]')!;
+  // The browser may have restored a value; otherwise use the name typed earlier in this tab.
+  if (input.value) setBusiness(input.value);
+  else input.value = getBusiness();
+  input.addEventListener('input', () => setBusiness(input.value));
+  if (!reducedMotion) rotateSamples(() => now === 0);
+  // An empty box goes to a plain /contact.
+  section.querySelector('[data-name-form]')!.addEventListener('submit', () => (input.disabled = !input.value.trim()));
+  window.addEventListener('pageshow', () => (input.disabled = false));
 
   if (!reducedMotion && window.matchMedia('(hover: hover)').matches) {
     const tiles = [...section.querySelectorAll<HTMLElement>('[data-depth]')];

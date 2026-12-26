@@ -1,0 +1,75 @@
+---
+// Starting prices, straight from the catalogue. Live admin price changes and the currency picker both reach
+// these rows through data-card / data-money (scripts/realtime-pricing.ts, lib/currency.ts).
+import { coreCategories } from '../../data/catalog';
+import { getPricing } from '../../lib/pricing';
+import { DEFAULT_CURRENCY, formatMoney } from '../../lib/currency';
+
+const PICKS: [string, string][] = [
+  ['ASC-0001', 'A website'],
+  ['ASC-0004', 'An online store'],
+  ['ASC-0003', 'A mobile app'],
+  ['ASC-0115', 'WhatsApp that replies by itself'],
+  ['ASC-0039', 'A logo'],
+  ['ASC-0137', 'GST registration'],
+];
+const rows = PICKS.flatMap(([id, label]) => {
+  const p = getPricing(id);
+  const cat = coreCategories.find((c) => c.services.some((s) => s.id === id));
+  const first = p?.packages?.[0];
+  if (!p || p.status !== 'open' || p.small.price === null || !cat) return [];
+  return [{ id, label, price: p.small.price, note: first?.delivery ? `Ready in ${first.delivery}` : '', from: p.type !== 'fixed' }];
+});
+---
+
+<section class="price" id="prices" aria-labelledby="price-title">
+  <div class="wrap">
+    <div class="price-panel">
+      <header class="price-head">
+        <h2 id="price-title" class="display price-h" data-split>You see the price first.</h2>
+        <p>Starting prices are on the site, so you know where you stand before the first call.</p>
+        <a href="/services" class="btn">See all prices <span class="arrow">→</span></a>
+      </header>
+      <ul class="price-list">
+        {
+          rows.map((r) => (
+            <li>
+              <article data-card data-service-code={r.id}>
+                <a href={`/contact?service=${r.id}`}>
+                  <h3>{r.label}{r.note && <small>{r.note}</small>}</h3>
+                  <p>
+                    <span data-price-from hidden={!r.from}>From</span>
+                    <strong data-price-amt data-money={r.price}>{formatMoney(r.price, DEFAULT_CURRENCY)}</strong>
+                  </p>
+                </a>
+              </article>
+            </li>
+          ))
+        }
+      </ul>
+      <p class="price-note">Prices exclude 18% GST. Domain, hosting and government fees are extra where they apply.</p>
+    </div>
+  </div>
+</section>
+
+<style>
+  .price { padding-block: clamp(2rem, 8vh, 6rem) clamp(5rem, 16vh, 10rem); }
+  .price-panel { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: clamp(2rem, 5vw, 5rem); padding: clamp(1.5rem, 4.5vw, 4rem); border-radius: 40px; background: #fff; color: var(--navy); }
+  .price-head { display: grid; gap: 1.4rem; align-content: start; justify-items: start; }
+  .price-h { font-size: clamp(2.4rem, 4.8vw, 4.8rem); }
+  .price-head p { font-size: 1.1rem; font-weight: 500; line-height: 1.5; color: var(--text-muted); max-width: 34ch; }
+  .price-list { display: grid; align-content: start; }
+  .price-list a { display: flex; justify-content: space-between; align-items: center; gap: 1.25rem; padding: clamp(0.85rem, 1.9vh, 1.3rem) 0; border-bottom: 2px solid var(--navy); transition: padding 0.5s var(--ease-out), background 0.3s; }
+  .price-list li:first-child a { border-top: 2px solid var(--navy); }
+  .price-list a:hover { padding-inline: 1.1rem; background: var(--gold); }
+  .price-list h3 { font-size: clamp(1.1rem, 0.95rem + 0.8vw, 1.6rem); font-weight: 700; letter-spacing: -0.03em; line-height: 1.15; }
+  .price-list small { display: block; margin-top: 0.25rem; font-size: 0.92rem; font-weight: 500; letter-spacing: 0; color: var(--text-muted); }
+  .price-list a:hover small { color: inherit; }
+  .price-list p { display: flex; align-items: baseline; gap: 0.5rem; white-space: nowrap; font-weight: 600; }
+  .price-list [hidden] { display: none; }
+  .price-list strong { font-size: clamp(1.7rem, 1.1rem + 2.6vw, 3.4rem); font-weight: 700; letter-spacing: -0.05em; line-height: 1; font-variant-numeric: tabular-nums; }
+  .price-note { grid-column: 1 / -1; font-size: 0.9rem; font-weight: 500; color: var(--text-muted); }
+  @media (max-width: 860px) {
+    .price-panel { grid-template-columns: minmax(0, 1fr); border-radius: 28px; }
+  }
+</style>

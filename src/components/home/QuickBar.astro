@@ -1,0 +1,64 @@
+---
+// Phones: contact stays one thumb away once the hero is gone. Hidden again at the closing call to action.
+---
+
+<div class="qb" data-qb inert>
+  <a class="qb-wa" href="https://wa.me/918942841651" target="_blank" rel="noopener" data-wa>WhatsApp us</a>
+  <a class="qb-go" href="/contact" data-start>Start a project</a>
+</div>
+
+<style>
+  .qb { display: none; }
+  @media (max-width: 899px) {
+    .qb {
+      position: fixed; z-index: 40; left: 12px; right: 12px; bottom: max(12px, env(safe-area-inset-bottom));
+      display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 6px; border-radius: 999px; background: var(--navy);
+      transform: translateY(160%); transition: transform 0.5s var(--ease-out); font-weight: 700;
+    }
+    .qb.is-on { transform: none; }
+    .qb a { display: grid; place-items: center; min-height: 48px; border-radius: 999px; }
+    .qb-wa { color: #fff; }
+    .qb-go { background: var(--gold); color: var(--navy); }
+  }
+</style>
+
+<script>
+  import { onBusiness } from '../../scripts/business-name';
+
+  const bar = document.querySelector<HTMLElement>('[data-qb]')!;
+  const hero = document.querySelector<HTMLElement>('[data-hero]')!;
+  const cta = document.querySelector<HTMLElement>('[data-cta]')!;
+  // These two fill a phone screen to the bottom edge, so the bar steps aside for them.
+  const full = [...document.querySelectorAll<HTMLElement>('[data-loop], [data-ind]')];
+  const check = () => {
+    const vh = window.innerHeight;
+    const on = window.scrollY > hero.offsetTop + hero.offsetHeight - vh && cta.getBoundingClientRect().top > vh * 0.6
+      && !full.some((el) => { const r = el.getBoundingClientRect(); return r.top < vh * 0.3 && r.bottom > vh * 0.7; });
+    bar.classList.toggle('is-on', on);
+    bar.inert = !on;
+  };
+  window.addEventListener('scroll', check, { passive: true });
+  check();
+
+  // The name typed in the hero follows the visitor: into the headings, the contact form and WhatsApp.
+  onBusiness((name) => {
+    document.querySelectorAll<HTMLElement>('[data-biz]').forEach((el) => {
+      el.dataset.bizDefault ??= el.textContent!.trim();
+      const text = name ? (el.dataset.biz ?? '%').replace('%', name) : el.dataset.bizDefault;
+      el.classList.toggle('is-long', name.length > 12);
+      const words = el.closest('[data-split]') && el.querySelector('.wi');
+      if (!words) { el.textContent = text; return; }
+      const from = Number(getComputedStyle(words).getPropertyValue('--w')) || 0;
+      el.replaceChildren(...text.split(' ').flatMap((w, i) => {
+        const outer = Object.assign(document.createElement('span'), { className: 'w' });
+        const inner = Object.assign(document.createElement('span'), { className: 'wi', textContent: w });
+        inner.style.setProperty('--w', String(from + i));
+        outer.append(inner);
+        return i ? [' ', outer] : [outer];
+      }));
+    });
+    document.querySelectorAll<HTMLAnchorElement>('[data-start]').forEach((a) => (a.href = name ? `/contact?company=${encodeURIComponent(name)}` : '/contact'));
+    const hello = name ? `Hi Ascelstack, I run ${name} and want to talk about a project.` : 'Hi Ascelstack, I want to talk about a project.';
+    document.querySelectorAll<HTMLAnchorElement>('[data-wa]').forEach((a) => (a.href = `https://wa.me/918942841651?text=${encodeURIComponent(hello)}`));
+  });
+</script>

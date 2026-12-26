@@ -27,11 +27,11 @@ const loop = [...futureCategories, ...futureCategories];
 
 <section class="cta" aria-labelledby="cta-title" data-cta>
   <div class="wrap cta-inner">
-    <h2 id="cta-title" class="display cta-title" data-split>Let's stack<br /><em>your business.</em></h2>
+    <h2 id="cta-title" class="display cta-title" data-split>Let's stack<br /><em data-biz="%.">your business.</em></h2>
     <p class="lead" data-rise style="--d: 4">Tell us what's slowing you down. We'll come back within one working day with a plan.<span class="temp"></span></p>
     <div class="cta-actions" data-rise style="--d: 6">
-      <a href="/contact" class="btn">Start a project <span class="arrow">→</span></a>
-      <a href="/services" class="btn btn-ghost">Browse all services</a>
+      <a href="/contact" class="btn" data-start>Start a project <span class="arrow">→</span></a>
+      <a href="https://wa.me/918942841651" class="btn btn-ghost" target="_blank" rel="noopener" data-wa>WhatsApp us</a>
     </div>
   </div>
 </section>
@@ -53,6 +53,8 @@ const loop = [...futureCategories, ...futureCategories];
   .cta::before { content: ''; position: absolute; inset: -20vh 0; background: linear-gradient(90deg, rgba(58, 26, 110, 0.72), rgba(58, 26, 110, 0.28) 46%, transparent 68%); mask-image: linear-gradient(transparent, #000 25%, #000 75%, transparent); -webkit-mask-image: linear-gradient(transparent, #000 25%, #000 75%, transparent); }
   .cta-inner { position: relative; display: grid; gap: 1.75rem; }
   .cta-title { font-size: clamp(3.1rem, 8.4vw, 9.4rem); line-height: 0.92; }
+  @media (min-width: 900px) { .cta-title { max-width: 56vw; } }
+  .cta-title :global(.is-long) { display: inline-block; font-size: 0.62em; line-height: 1; overflow-wrap: anywhere; }
   .cta .lead { max-width: 34ch; font-size: clamp(1.1rem, 1rem + 0.6vw, 1.4rem); }
   .cta-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
 
@@ -60,8 +62,9 @@ const loop = [...futureCategories, ...futureCategories];
     .cta { align-items: start; padding-top: calc(var(--nav-h) + 3rem); }
   }
   @media (max-width: 540px) {
-    .cta-actions { display: grid; }
-    .cta-actions .btn { justify-content: center; }
+    .cta-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+    :global(.look-sky #main) .cta-actions .btn { justify-content: center; padding-inline: 0.5rem; }
+    .cta-actions .arrow { display: none; }
     .cta-title { font-size: clamp(2.8rem, 14vw, 4rem); }
   }
 </style>

@@ -2,6 +2,9 @@
 import Base from '../layouts/Base.astro';
 import SkyWorld from '../components/home/SkyWorld.astro';
 import StackHero from '../components/home/StackHero.astro';
+import Work from '../components/home/Work.astro';
+import Prices from '../components/home/Prices.astro';
+import QuickBar from '../components/home/QuickBar.astro';
 import BusinessFlow from '../components/home/BusinessFlow.astro';
 import Automation from '../components/home/Automation.astro';
 import ServiceStack from '../components/home/ServiceStack.astro';
@@ -13,10 +16,13 @@ import Closing from '../components/home/Closing.astro';
 <Base look="sky">
   <SkyWorld slot="backdrop" />
   <StackHero />
+  <Work />
   <BusinessFlow />
   <Automation />
   <ServiceStack />
+  <Prices />
   <Industries />
   <Process />
   <Closing />
+  <QuickBar />
 </Base>

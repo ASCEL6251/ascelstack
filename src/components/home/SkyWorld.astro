@@ -16,6 +16,10 @@
     background: #1c63e0 url('/sky/day-sm.webp') center / cover no-repeat;
     pointer-events: none;
   }
+  /* The page opens at sunrise */
+  @media (prefers-reduced-motion: no-preference) {
+    :global(body:not(.no-webgl)) .world { background: #8a6fc4 url('/sky/dusk-sm.webp') center / cover no-repeat; }
+  }
   .world canvas { width: 100%; height: 100%; opacity: 0; transition: opacity 0.7s; }
   :global(.sky-ready) .world canvas { opacity: 1; }
 </style>

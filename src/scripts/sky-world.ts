@@ -29,19 +29,24 @@ export interface Pose {
   a1: number;
   a2: number;
   bloom: number;
+  /** The visitor's business name, standing in the grass: 0 = in the ground, 1 = up. `signW` is its widest share of the screen. */
+  sign: number;
+  signW: number;
 }
 
 export const BASE: Pose = {
   day: 1, sea: 0, night: 0, dusk: 0,
   zoom: 1.06, pan: 0, lift: 0,
   hill: -0.42, x: 0, y: 0, s: 0.34, rx: 0.04, ry: -0.42,
-  spread: 0, a0: 1, a1: 0, a2: 0, bloom: 0.35,
+  spread: 0, a0: 1, a1: 0, a2: 0, bloom: 0.35, sign: 0, signW: 0.6,
 };
 
 export interface World {
   target: Pose;
   snap: () => void;
   intro: () => void;
+  /** Plants this name on the hill, letter by letter. */
+  setName: (name: string) => void;
   ready: Promise<void>;
 }
 
@@ -93,6 +98,14 @@ const HILL = /* glsl */ `
   uniform float uCurve;
   float hillY(vec2 p){
     return -p.x*p.x*uCurve - p.y*p.y*.05 + sin(p.x*1.1+p.y*.7)*.05 + sin(p.x*.43-p.y*1.3+1.7)*.07;
+  }`;
+// Grass is kept short where the name stands. uPlot = centre x, centre z, half width, amount.
+const PLOT = /* glsl */ `
+  uniform vec4 uPlot;
+  float mown(vec2 p){
+    float x = 1. - smoothstep(uPlot.z, uPlot.z + .55, abs(p.x - uPlot.x));
+    float z = smoothstep(uPlot.y - .5, uPlot.y - .1, p.y) * (1. - smoothstep(uPlot.y + .9, uPlot.y + 1.6, p.y));
+    return x * z * uPlot.w;
   }`;
 const WIND = /* glsl */ `
   uniform float uTime; uniform vec3 uMouse;
@@ -199,8 +212,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { still?: boolean }
         done();
       }, undefined, () => done());
     });
-  const ready = load('day', skyU.uDay).then(() => {
-    void Promise.all([load('sea', skyU.uSea), load('night', skyU.uNight), load('dusk', skyU.uDusk)]);
+  const ready = Promise.all([load('day', skyU.uDay), load('dusk', skyU.uDusk)]).then(() => {
+    void Promise.all([load('sea', skyU.uSea), load('night', skyU.uNight)]);
   });
 
   /* ----------------------------------------------------------------- Hill */
@@ -211,6 +224,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { still?: boolean }
     uWide: { value: 9 }, uGrow: { value: still ? 1 : 0 }, uTint: { value: new THREE.Color(1, 1, 1) },
     uLift: { value: new THREE.Color(0, 0, 0) }, uShade: { value: new THREE.Vector3(0, 0, 0) },
     uBloom: { value: 0.35 }, uPx: { value: 1 }, uQuiet: { value: 1 },
+    uPlot: { value: new THREE.Vector4(0, 1.5, 0, 0) },
   };
 
   const soil = new THREE.Mesh(
@@ -257,13 +271,13 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { still?: boolean }
       vertexShader: /* glsl */ `
         attribute vec2 aAt; attribute vec4 aRnd; uniform float uWide, uGrow; uniform vec3 uShade;
         varying float vH; varying vec3 vCol; varying float vShade; varying float vSide;
-        ${NOISE} ${HILL} ${WIND}
+        ${NOISE} ${HILL} ${WIND} ${PLOT}
         void main(){
           vec2 p = vec2(aAt.x*uWide, mix(-2.6, 4.9, aAt.y));
           float h = position.y; vH = h; vSide = position.x;
           float patchy = noise(p*.8+4.);
           float grow = smoothstep(0., 1., uGrow*1.7 - aRnd.w*.35 - length(p.xy*vec2(.055,.03)));
-          float tall = (.20 + aRnd.x*.30 + patchy*.16) * grow;
+          float tall = (.20 + aRnd.x*.30 + patchy*.16) * grow * (1. - .8*mown(p));
           float wid = mix(.016, .030, aRnd.y) * (1.-h*.75);
           float ang = (aRnd.z-.5)*2.2;
           vec2 w = wind(p) + (aRnd.xw-.5)*.55;
@@ -312,13 +326,13 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { still?: boolean }
       depthWrite: false,
       vertexShader: /* glsl */ `
         attribute vec4 aRnd; uniform float uWide, uGrow, uBloom, uPx, uQuiet; varying vec4 vR; varying float vO;
-        ${NOISE} ${HILL} ${WIND}
+        ${NOISE} ${HILL} ${WIND} ${PLOT}
         void main(){
           vec2 p = vec2(position.x*uWide*.92, mix(-1.4, 4.3, position.y)); vR = aRnd;
           vec2 w = wind(p); float tall = .40 + aRnd.x*.22;
           vec3 q = vec3(p.x + w.x*tall*.75, hillY(p) + tall, p.y + w.y*tall);
           float o = smoothstep(aRnd.w, aRnd.w+.12, uBloom*1.12) * smoothstep(.5,1.,uGrow);
-          o *= 1. - uQuiet*(1.-smoothstep(.34,.46,abs(p.x)/uWide))*smoothstep(1.2,2.,p.y); vO = o;
+          o *= 1. - uQuiet*(1.-smoothstep(.34,.46,abs(p.x)/uWide))*smoothstep(1.2,2.,p.y); o *= 1. - mown(p); vO = o;
           vec4 mv = modelViewMatrix * vec4(q,1.);
           gl_Position = projectionMatrix * mv;
           gl_PointSize = o * (.13 + aRnd.y*.12) * uPx / -mv.z;
@@ -400,6 +414,112 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { still?: boolean }
     return g;
   });
 
+  /* ------------------------------------------------ The name on the hill */
+  // Each letter is a stack of cut-outs from one canvas glyph, so any script the browser can draw works (Bengali, Hindi…).
+  const SIGN_Z = 1.5;
+  const SLICES = 14;
+  const GLYPH = 256; // canvas size; the type is drawn at EM px with its baseline at BASELINE
+  const EM = 150;
+  const BASELINE = 178;
+  const DEPTH = 0.2; // of the letter height
+  const SIGN_FONT = `800 ${EM}px Figtree, "Noto Sans Bengali", "Noto Sans Devanagari", system-ui, sans-serif`;
+  const sign = new THREE.Group();
+  hill.add(sign);
+  const slab = new THREE.InstancedBufferGeometry();
+  {
+    const q = new THREE.PlaneGeometry(GLYPH / EM, GLYPH / EM);
+    q.translate(0, (BASELINE - GLYPH / 2) / EM, 0);
+    slab.setIndex(q.index);
+    slab.setAttribute('position', q.attributes.position);
+    slab.setAttribute('uv', q.attributes.uv);
+    slab.setAttribute('aK', new THREE.InstancedBufferAttribute(Float32Array.from({ length: SLICES }, (_, i) => i / (SLICES - 1)), 1));
+    slab.instanceCount = SLICES;
+  }
+  interface Glyph { map: THREE.Texture; w: number }
+  interface Letter { ch: string; mesh: THREE.Mesh; w: number; x: number; to: number; born: number }
+  const glyphs = new Map<string, Glyph>();
+  const glyph = (ch: string): Glyph => {
+    let g = glyphs.get(ch);
+    if (g) return g;
+    const c = document.createElement('canvas');
+    c.width = c.height = GLYPH;
+    const x = c.getContext('2d')!;
+    x.font = SIGN_FONT;
+    const w = x.measureText(ch).width;
+    x.textAlign = 'center';
+    x.fillText(ch, GLYPH / 2, BASELINE);
+    const map = new THREE.CanvasTexture(c);
+    map.anisotropy = 4;
+    g = { map, w: (w / EM) * 0.97 };
+    glyphs.set(ch, g);
+    return g;
+  };
+  let letters: Letter[] = [];
+  let signSize = 0.6;
+  let signAt = 0;
+  const groundY = (x: number, z: number) =>
+    -x * x * landU.uCurve.value - z * z * 0.05 + Math.sin(x * 1.1 + z * 0.7) * 0.05 + Math.sin(x * 0.43 - z * 1.3 + 1.7) * 0.07;
+  const segment = (t: string) =>
+    'Segmenter' in Intl ? [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(t)].map((s) => s.segment) : [...t];
+  const setName = (name: string) => {
+    const now = performance.now();
+    let fresh = 0;
+    const next = segment(name).map((ch, i): Letter => {
+      const old = letters[i];
+      if (old && old.ch === ch) return old;
+      const g = glyph(ch);
+      const mat = new THREE.ShaderMaterial({
+        uniforms: { uMap: { value: g.map }, uTint: landU.uTint, uDeep: { value: DEPTH } },
+        alphaToCoverage: true,
+        vertexShader: `attribute float aK; uniform float uDeep; varying vec2 vUv; varying float vK;
+          void main(){ vUv = uv; vK = aK; gl_Position = projectionMatrix * modelViewMatrix * vec4(position.xy, (aK-1.)*uDeep, 1.); }`,
+        fragmentShader: `uniform sampler2D uMap; uniform vec3 uTint; varying vec2 vUv; varying float vK;
+          void main(){
+            float a = texture2D(uMap, vUv).a; a = (a-.5)/max(fwidth(a), .0001) + .5; if (a < .02) discard;
+            float up = smoothstep(.28, .75, vUv.y);
+            vec3 side = mix(vec3(.72,.40,.02), vec3(1.,.70,.11), up*.6 + vK*.4);
+            vec3 face = mix(vec3(.86,.91,1.), vec3(1.), up);
+            gl_FragColor = vec4(mix(side, face, step(.99, vK))*mix(vec3(1.), uTint, .35), clamp(a, 0., 1.)); }`,
+      });
+      const mesh = new THREE.Mesh(slab, mat);
+      mesh.frustumCulled = false;
+      mesh.visible = ch.trim() !== '';
+      sign.add(mesh);
+      return { ch, mesh, w: g.w, x: NaN, to: 0, born: still ? 0 : Math.max(now, signAt) + fresh++ * 45 };
+    });
+    letters.forEach((l, i) => {
+      if (next[i] === l) return;
+      sign.remove(l.mesh);
+      (l.mesh.material as THREE.Material).dispose();
+    });
+    letters = next;
+    let x = 0;
+    letters.forEach((l) => { l.to = x + l.w / 2; x += l.w; });
+    letters.forEach((l) => (l.to -= x / 2));
+    signSpan = x;
+  };
+  let signSpan = 1;
+  const drawSign = (now: number, k: number) => {
+    sign.visible = cur.sign > 0.01 && letters.length > 0;
+    landU.uPlot.value.w = sign.visible ? cur.sign : 0;
+    if (!sign.visible) return;
+    const near = (CAM_Z - SIGN_Z) / CAM_Z;
+    const want = Math.min(small ? 0.74 : 0.84, (cur.signW * 2 * hw * near) / signSpan);
+    signSize += (want - signSize) * (still ? 1 : Math.min(1, k * 1.6));
+    const cx = cur.x * 0.86 * hw * near;
+    landU.uPlot.value.set(cx, SIGN_Z, (signSpan * signSize) / 2, cur.sign);
+    letters.forEach((l) => {
+      l.x = Number.isNaN(l.x) || still ? l.to : l.x + (l.to - l.x) * Math.min(1, k * 1.6);
+      const x = cx + l.x * signSize;
+      const up = still ? 1 : spring((now - l.born) / 1000);
+      const e = 0.06;
+      const slope = Math.atan2(groundY(x + e, SIGN_Z) - groundY(x - e, SIGN_Z), e * 2);
+      l.mesh.position.set(x, groundY(x, SIGN_Z) + 0.05 - (1 - up * cur.sign) * signSize * 1.1, SIGN_Z);
+      l.mesh.rotation.set(0, ptr.sx * 0.22 - 0.12, slope * 0.8 + (1 - up) * 0.35);
+      l.mesh.scale.setScalar(signSize * Math.max(0.001, Math.min(1.12, up)));
+    });
+  };
+
   /* ----------------------------------------------------------------- Size */
   let hw = HALF_H;
   const resize = () => {
@@ -433,6 +553,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { still?: boolean }
   const keys = Object.keys(BASE) as (keyof Pose)[];
   const drop = [still ? 1 : 0, still ? 1 : 0, still ? 1 : 0];
   let introAt = still ? 0 : -1;
+  let sunrise = !still && window.scrollY < window.innerHeight * 0.5;
+  if (sunrise) Object.assign(cur, { day: 0, dusk: 1 });
   const spring = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : 1 - Math.pow(2, -9 * t) * Math.cos(t * 9.5));
 
   const tint = { day: new THREE.Color(1.04, 1.02, 0.98), night: new THREE.Color(0.13, 0.24, 0.46), dusk: new THREE.Color(1.02, 0.72, 0.56) };
@@ -466,6 +588,13 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { still?: boolean }
 
     const k = still ? 1 : 1 - Math.exp(-dt * 7);
     keys.forEach((n) => (cur[n] += (target[n] - cur[n]) * k));
+    // The page opens at sunrise: dusk colours lift into full day while the mark lands.
+    if (sunrise && introAt >= 0) {
+      const t = Math.min(1, (now - introAt) / 2600);
+      if (t >= 1 || target.day < 1) sunrise = false;
+      cur.dusk = 1 - t * t * (3 - 2 * t);
+      cur.day = 1 - cur.dusk;
+    }
     ptr.sx += (ptr.x - ptr.sx) * 0.06;
     ptr.sy += (ptr.y - ptr.sy) * 0.06;
 
@@ -497,6 +626,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { still?: boolean }
     hill.visible = cur.hill > -1.5;
     landU.uTime.value = clock;
     landU.uBloom.value = cur.bloom;
+    drawSign(now, k);
     landU.uQuiet.value = 1 - THREE.MathUtils.smoothstep(cur.bloom, 0.4, 0.6); // no flowers behind the hero copy
     const px = ptr.sx * hw * 0.93;
     const pz = THREE.MathUtils.clamp((cur.hill - ptr.sy) * 6.5, -1, 4.5);
@@ -541,9 +671,12 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { still?: boolean }
   return {
     target,
     ready,
-    snap: () => keys.forEach((n) => (cur[n] = target[n])),
+    setName,
+    snap: () => keys.forEach((n) => { if (!sunrise || (n !== 'day' && n !== 'dusk')) cur[n] = target[n]; }),
     intro: () => {
-      if (!still) introAt = performance.now();
+      if (still) return;
+      introAt = performance.now();
+      signAt = introAt + 1500; // the name comes up once the mark has landed
     },
   };
 }

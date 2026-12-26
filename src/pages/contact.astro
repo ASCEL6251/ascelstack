@@ -416,6 +416,8 @@ const faqs = [
       picked.querySelector<HTMLInputElement>('[data-picked-input]')!.value = sid;
       if (catSlugs[lookup[sid].cat]) check(catSlugs[lookup[sid].cat]);
     }
+    const company = params.get('company')?.trim().slice(0, 160);
+    if (company) form.querySelector<HTMLInputElement>('input[name="company"]')!.value = company;
     const cat = params.get('category');
     if (cat) check(cat);
   };

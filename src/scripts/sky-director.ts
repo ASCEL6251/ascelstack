@@ -2,6 +2,7 @@
 // the screen, p = 1 when its end reaches the bottom), so the world plays the same forwards and backwards.
 import { ScrollTrigger, getLenis, reducedMotion } from './motion';
 import { BASE, createWorld, type Pose } from './sky-world';
+import { onBusiness } from './business-name';
 
 interface Key {
   el: string;
@@ -22,8 +23,8 @@ const LAY_M = { x: 0.05, y: 0.46, s: 0.26, hill: -1.25, pan: 0.5 };
 const NIGHT = { day: 0, night: 1, hill: -0.82, s: 0, x: 0.5, y: -0.3, zoom: 1.12, lift: 0.3, bloom: 0.2 };
 
 const KEYS: Key[] = [
-  { el: '[data-hero]', p: 0, pose: { zoom: 1.34, pan: -0.9, lift: 0.35, y: sit(-0.46, 0.315), hill: -0.46, s: 0.315 }, m: { hill: -0.3, s: 0.25, y: sit(-0.3, 0.25), pan: -0.2 } },
-  { el: '[data-hero]', p: 0.08, pose: { zoom: 1.34, pan: -0.9, lift: 0.35, y: sit(-0.47, 0.325), hill: -0.47, s: 0.325, ry: -0.2 }, m: { hill: -0.34, s: 0.25, y: sit(-0.34, 0.25), pan: -0.2 } },
+  { el: '[data-hero]', p: 0, pose: { sign: 1, zoom: 1.34, pan: -0.9, lift: 0.35, y: sit(-0.41, 0.268), hill: -0.41, s: 0.268 }, m: { hill: -0.3, s: 0.25, y: sit(-0.3, 0.25), pan: -0.2, signW: 0.86 } },
+  { el: '[data-hero]', p: 0.08, pose: { sign: 1, zoom: 1.34, pan: -0.9, lift: 0.35, y: sit(-0.42, 0.275), hill: -0.42, s: 0.275, ry: -0.2 }, m: { hill: -0.34, s: 0.25, y: sit(-0.34, 0.25), pan: -0.2, signW: 0.86 } },
   { el: '[data-hero]', p: 0.22, pose: { ...LAY, a0: 1, ry: -0.62 }, m: LAY_M },
   { el: '[data-hero]', p: 0.36, pose: { ...LAY, a0: 1, ry: -0.36 }, m: LAY_M },
   { el: '[data-hero]', p: 0.44, pose: { ...LAY, a1: 1, ry: 0.1 }, m: LAY_M },
@@ -32,6 +33,9 @@ const KEYS: Key[] = [
   { el: '[data-hero]', p: 0.78, pose: { ...LAY, a2: 1, ry: 0.3 }, m: LAY_M },
   { el: '[data-hero]', p: 0.9, pose: { zoom: 1.3, pan: 0.9, lift: 0.6, hill: -0.56, x: 0.42, s: 0.54, y: sit(-0.56, 0.54), a0: 1, a1: 1, a2: 1, ry: -0.35 + Math.PI * 2, bloom: 0.7 }, m: { x: 0, s: 0.32, y: sit(-0.1, 0.32), hill: -0.1, pan: 0.5 } },
   { el: '[data-hero]', p: 1, pose: { zoom: 1.3, pan: 0.9, lift: 0.6, hill: -0.62, x: 0.42, s: 0.54, y: sit(-0.62, 0.54), a0: 1, a1: 1, a2: 1, ry: -0.2 + Math.PI * 2, bloom: 0.7 }, m: { x: 0, s: 0.32, y: sit(-0.14, 0.32), hill: -0.14, pan: 0.5 } },
+
+  { el: '[data-work]', p: 0, pose: { day: 0, sea: 1, hill: -2.4, s: 0, x: 0, y: 0.3, a0: 1, ry: -0.3 + Math.PI * 2 } },
+  { el: '[data-work]', p: 1, pose: { day: 0, sea: 1, hill: -2.4, s: 0, x: 0.3, y: 0, a0: 1, pan: 0.6, ry: -0.3 + Math.PI * 2 } },
 
   { el: '[data-loop]', p: 0.02, pose: { day: 0, sea: 1, hill: -2.4, a0: 1, ry: -0.3 + Math.PI * 2 }, on: '[data-ring]', fit: 0.4 },
   { el: '[data-loop]', p: 0.92, pose: { day: 0, sea: 1, hill: -2.4, a0: 1, ry: -0.3 + Math.PI * 4 }, on: '[data-ring]', fit: 0.4 },
@@ -50,7 +54,7 @@ const KEYS: Key[] = [
   { el: '[data-proc]', p: 0, pose: { zoom: 1.34, pan: 0.92, lift: 0.7, hill: -0.52, x: 0.44, s: 0.5, y: sit(-0.52, 0.5) + 0.3, spread: 0.95, a0: 0, bloom: 0, ry: -0.7 + Math.PI * 4 }, m: { x: 0, s: 0.2, y: 0.52, hill: -0.98, pan: 0.5 } },
   { el: '[data-proc]', p: 0.95, pose: { zoom: 1.34, pan: 0.92, lift: 0.7, hill: -0.5, x: 0.44, s: 0.52, y: sit(-0.5, 0.52), a0: 1, a1: 1, a2: 1, bloom: 1, ry: -0.35 + Math.PI * 4 }, m: { x: 0, s: 0.2, y: 0.52, hill: -0.94, pan: 0.5 } },
 
-  { el: '[data-cta]', p: -0.02, pose: { day: 0, dusk: 1, zoom: 1.16, pan: 0.5, lift: 0.3, hill: -0.44, x: 0.44, s: 0.5, y: sit(-0.44, 0.5), bloom: 1, ry: -0.42 + Math.PI * 4 }, m: { x: 0, s: 0.26, hill: -0.62, y: sit(-0.62, 0.26), pan: 0.6 } },
+  { el: '[data-cta]', p: -0.02, pose: { sign: 1, signW: 0.42, day: 0, dusk: 1, zoom: 1.16, pan: 0.5, lift: 0.3, hill: -0.44, x: 0.44, s: 0.5, y: sit(-0.44, 0.5), bloom: 1, ry: -0.42 + Math.PI * 4 }, m: { x: 0, s: 0.26, hill: -0.62, y: sit(-0.62, 0.26), pan: 0.6, signW: 0.8 } },
   { el: '.footer', p: 1, pose: { day: 0, dusk: 1, zoom: 1.1, pan: 0.2, lift: 0.1, hill: -0.62, x: 0, s: 0.2, y: sit(-0.62, 0.2), bloom: 1, ry: -0.2 + Math.PI * 4 }, m: { hill: -0.7, s: 0.14, y: sit(-0.7, 0.14), pan: 0.6 } },
 ];
 
@@ -114,8 +118,11 @@ export function direct(canvas: HTMLCanvasElement) {
   ScrollTrigger.addEventListener('refresh', refresh);
   new ResizeObserver(refresh).observe(document.body);
 
-  world.ready.then(() => {
+  // The sign's lettering is drawn to a canvas, so its font has to be in before the first letter.
+  const font = Promise.race([document.fonts.load('800 100px Figtree').catch(() => []), new Promise((r) => setTimeout(r, 1500))]);
+  Promise.all([world.ready, font]).then(() => {
     document.documentElement.classList.add('sky-ready');
     world.intro();
+    onBusiness((_, shown) => world.setName(shown));
   });
 }
