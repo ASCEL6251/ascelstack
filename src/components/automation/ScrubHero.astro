@@ -46,7 +46,8 @@ import { heroCaptions } from '../../data/workflows';
     position: sticky;
     top: 0;
     height: 100vh;
-    height: 100svh;
+    height: 100lvh; /* reaches the screen's end when a phone's address bar slides away */
+    padding-bottom: calc(100lvh - 100svh);
     display: flex;
     align-items: center;
     padding-top: var(--nav-h);
@@ -90,7 +91,7 @@ import { heroCaptions } from '../../data/workflows';
   .sh-canvas { display: grid; gap: 1rem; }
   .sh-wf {
     border: 1px solid var(--line);
-    box-shadow: 0 40px 80px -50px rgba(29, 45, 61, 0.45);
+    box-shadow: none;
     overflow: hidden;
   }
   .wf-head {

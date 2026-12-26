@@ -71,7 +71,7 @@ const byLayer = (l: Layer) => coreCategories.filter((c) => c.layer === l);
   .hero { position: relative; height: 560vh; }
   .hero-sticky { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; }
 
-  .hero-lines { position: absolute; inset: 0; transition: opacity 0.8s; }
+  .hero-lines { position: absolute; inset: 0; -webkit-mask-image: linear-gradient(#000 60%, transparent); mask-image: linear-gradient(#000 60%, transparent); transition: opacity 0.8s; }
   .hero.is-deep .hero-lines { opacity: 0.35; }
   .ln { position: absolute; background: var(--hair); }
   .v1, .v2 { top: 0; bottom: 0; width: 1px; }
@@ -88,11 +88,12 @@ const byLayer = (l: Layer) => coreCategories.filter((c) => c.layer === l);
   .t2 { width: clamp(40px, 4.4vw, 70px); aspect-ratio: 1; right: calc(14% - 1px); top: var(--nav-h); }
   .t3 { width: clamp(30px, 3vw, 48px); aspect-ratio: 1; left: calc(14% - clamp(30px, 3vw, 48px)); top: 34%; }
 
-  /* Keeps white text readable: soft at the foot of the hero, from the left on the layer panels. */
+  /* Keeps white text readable: soft behind the intro line, from the left on the layer panels. Always fades to
+     nothing before the bottom edge: on phones the page shows below it once the address bar slides away. */
   .hero-shade { position: absolute; inset: 0; pointer-events: none; }
-  .hero.is-deep .hero-shade { mask-image: linear-gradient(#000 45%, transparent); }
+  .hero.is-deep .hero-shade { -webkit-mask-image: linear-gradient(#000 45%, transparent); mask-image: linear-gradient(#000 45%, transparent); }
   .hero-shade::before, .hero-shade::after { content: ''; position: absolute; inset: 0; transition: opacity 0.8s; }
-  .hero-shade::before { background: linear-gradient(transparent 58%, rgba(8, 40, 14, 0.62)), linear-gradient(rgba(8, 50, 170, 0.28), transparent 45%); }
+  .hero-shade::before { background: linear-gradient(transparent 50%, rgba(8, 40, 14, 0.5) 74%, rgba(8, 40, 14, 0.3) 88%, transparent), linear-gradient(rgba(8, 50, 170, 0.28), transparent 45%); }
   .hero-shade::after { background: linear-gradient(90deg, rgba(8, 50, 168, 0.78), rgba(8, 50, 168, 0.34) 42%, transparent 62%); opacity: 0; }
   .hero.is-deep .hero-shade::before { opacity: 0; }
   .hero.is-deep .hero-shade::after { opacity: 1; }

@@ -431,7 +431,7 @@ const features = [
     border-radius: 999px;
     background: #fff;
     border: 1px solid var(--line);
-    box-shadow: 0 10px 24px -14px rgba(29, 45, 61, 0.45);
+    box-shadow: none;
     font-size: 0.8rem;
     font-weight: 600;
     color: var(--ink);
@@ -541,7 +541,7 @@ const features = [
   .pj-url { flex: 1; max-width: 300px; margin-inline: auto; padding: 0.15rem 0.75rem; border-radius: 999px; background: #eaf2ff; color: #43527a; font-size: 0.75rem; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   .pj-show.is-live { height: 460vh; }
-  .pj-show.is-live .pj-stage { position: sticky; top: 0; height: 100vh; height: 100svh; padding-bottom: clamp(3rem, 13svh, 8rem); }
+  .pj-show.is-live .pj-stage { position: sticky; top: 0; height: 100vh; height: 100lvh; padding-bottom: calc(clamp(3rem, 13svh, 8rem) + 100lvh - 100svh); }
   .pj-show.is-live .pj-line {
     height: calc(min(38vw, 62svh, 620px) * 0.625 + 38px);
     padding: 0;
