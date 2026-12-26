@@ -4,10 +4,8 @@ import { projects, featuredProject } from '../data/projects';
 
 const featured = featuredProject;
 const rest = projects.filter((p) => p !== featured);
-// The big card cycles through every project, featured one first.
+// The showcase line holds every project, featured one first.
 const slides = [featured, ...rest];
-// Strip behind the featured card: every project, repeated so the loop is seamless.
-const strip = [...projects, ...projects];
 
 const host = (url?: string) => (url ? new URL(url).hostname.replace(/^www\./, '') : 'concept.ascelstack.com');
 const linkOf = (p: (typeof projects)[number]) => p.url ?? `#${p.slug}`;
@@ -17,7 +15,6 @@ const slideData = slides.map((p) => ({
   meta: `${p.category} · ${p.year}`,
   summary: p.summary,
   url: p.url ?? null,
-  host: host(p.url),
 }));
 
 // Hero headline, split into words so each can rise from its own mask.
@@ -33,8 +30,8 @@ const chips = [
   { label: 'Postgres', x: 87, y: 12, color: '#336791', speed: 1.2, bob: 6.5 },
   { label: 'Astro', x: 95, y: 30, color: '#ff5d01', speed: 0.9, bob: 5 },
   { label: 'Node.js', x: 82, y: 42, color: '#5fa04e', speed: 1.5, bob: 7.5 },
-  { label: 'Cloudflare', x: 22, y: 8, color: '#f38020', speed: 0.7, bob: 6 },
-  { label: 'Next.js', x: 76, y: 6, color: '#1d1f20', speed: 1.3, bob: 5.8 },
+  { label: 'Cloudflare', x: 17, y: 2, color: '#f38020', speed: 0.7, bob: 6 },
+  { label: 'Next.js', x: 94, y: 1, color: '#1d1f20', speed: 1.3, bob: 5.8 },
 ];
 
 const features = [
@@ -78,7 +75,7 @@ const features = [
 >
   <div class="pj">
     <!-- ─────────────── Hero ─────────────── -->
-    <section class="pj-hero" data-hero>
+    <section class="sky-hero pj-hero" data-hero>
       <div class="wrap pj-frame">
         <!-- Stack objects around the headline. Decorative only. -->
         <div class="pj-art" aria-hidden="true">
@@ -124,91 +121,53 @@ const features = [
       </div>
     </section>
 
-    <!-- ─────────────── Featured showcase ─────────────── -->
-    <section class="pj-show" aria-label={`Featured project: ${featured.name}`}>
-      <div class="pj-strip" data-strip>
-        <div class="pj-strip-track" data-strip-track>
-          {strip.map((p, i) => {
-            // Second half only exists to make the loop seamless: hide it from AT and tab order.
-            const clone = i >= projects.length;
-            return (
-              <a
-                class="pj-thumb"
-                href={p.url ?? `#${p.slug}`}
-                target={p.url ? '_blank' : undefined}
-                rel={p.url ? 'noopener' : undefined}
-                aria-label={clone ? undefined : `${p.name} — ${p.category}`}
-                aria-hidden={clone ? 'true' : undefined}
-                tabindex={clone ? -1 : undefined}
-                draggable="false"
-              >
-                <img src={p.image} alt="" loading="lazy" width="1440" height="900" draggable="false" />
-                <span class="pj-thumb-tag">
-                  {p.name} <span aria-hidden="true">{p.url ? '↗' : '↓'}</span>
-                </span>
-              </a>
-            );
-          })}
-        </div>
-      </div>
-
-      <div class="pj-stage" data-stage>
-        <a
-          class="pj-feature"
-          data-feature
-          href={linkOf(featured)}
-          target={featured.url ? '_blank' : undefined}
-          rel={featured.url ? 'noopener' : undefined}
-        >
-          <div class="pj-chrome">
-            <span class="pj-dots"><i></i><i></i><i></i></span>
-            <span class="pj-url mono" data-f-url>{host(featured.url)}</span>
-          </div>
-          <div class="pj-screens">
-            {slides.map((p, i) => (
-              <img
-                src={p.image}
-                alt={`${p.name} home page`}
-                width="1440"
-                height="900"
-                loading={i === 0 ? 'eager' : 'lazy'}
-                class={i === 0 ? 'is-on' : undefined}
-                data-slide={i}
-                draggable="false"
-              />
-            ))}
-          </div>
-          <div class="pj-progress" aria-hidden="true"><i data-f-bar></i></div>
-        </a>
-        <div class="pj-pager" role="tablist" aria-label="Featured projects">
+    <!-- ─────────────── Showcase: projects fly in and join the line ─────────────── -->
+    <section class="pj-show" data-flight aria-label={`Featured project: ${featured.name}`}>
+      <div class="pj-stage">
+        <div class="pj-line" data-line>
           {slides.map((p, i) => (
-            <button
-              type="button"
-              role="tab"
-              aria-selected={i === 0 ? 'true' : 'false'}
-              aria-label={p.name}
-              data-goto={i}
-            ></button>
+            <a
+              class="pj-fly"
+              data-fly
+              href={linkOf(p)}
+              target={p.url ? '_blank' : undefined}
+              rel={p.url ? 'noopener' : undefined}
+              aria-label={`${p.name} — ${p.category}`}
+              draggable="false"
+            >
+              <span class="pj-chrome">
+                <span class="pj-dots"><i></i><i></i><i></i></span>
+                <span class="pj-url mono">{host(p.url)}</span>
+              </span>
+              <img src={p.image} alt={`${p.name} home page`} width="1440" height="900" loading={i === 0 ? 'eager' : 'lazy'} draggable="false" />
+            </a>
           ))}
         </div>
-      </div>
 
-      <div class="wrap pj-feature-meta" data-reveal aria-live="polite">
-        <div class="pj-swap" data-f-swap>
-          <span class="mono pj-cat" data-f-cat>{featured.category} · {featured.year}</span>
-          <h2 class="pj-fname" data-f-name>{featured.name}</h2>
+        <div class="pj-info-bar" data-info>
+          <div class="pj-pager" role="tablist" aria-label="Featured projects">
+            {slides.map((p, i) => (
+              <button type="button" role="tab" aria-selected={i === 0 ? 'true' : 'false'} aria-label={p.name} data-goto={i}></button>
+            ))}
+          </div>
+          <div class="wrap pj-feature-meta">
+            <div class="pj-swap">
+              <span class="mono pj-cat" data-f-cat>{featured.category} · {featured.year}</span>
+              <h2 class="pj-fname" data-f-name>{featured.name}</h2>
+            </div>
+            <p class="pj-swap" data-f-sum>{featured.summary}</p>
+            <a
+              href={linkOf(featured)}
+              target={featured.url ? '_blank' : undefined}
+              rel={featured.url ? 'noopener' : undefined}
+              class="btn"
+              data-f-btn
+            >
+              <span data-f-btn-label>{featured.url ? 'Visit site' : 'View project'}</span>
+              <span class="arrow" data-f-btn-arrow>{featured.url ? '↗' : '↓'}</span>
+            </a>
+          </div>
         </div>
-        <p class="pj-swap" data-f-sum>{featured.summary}</p>
-        <a
-          href={linkOf(featured)}
-          target={featured.url ? '_blank' : undefined}
-          rel={featured.url ? 'noopener' : undefined}
-          class="btn"
-          data-f-btn
-        >
-          <span data-f-btn-label>{featured.url ? 'Visit site' : 'View project'}</span>
-          <span class="arrow" data-f-btn-arrow>{featured.url ? '↗' : '↓'}</span>
-        </a>
       </div>
       <script type="application/json" id="pj-slides" set:html={JSON.stringify(slideData)} />
     </section>
@@ -225,7 +184,7 @@ const features = [
 
         <div class="pj-list">
           {rest.map((p, i) => (
-            <article class="pj-item" id={p.slug} data-item>
+            <article class="pj-item" id={p.slug} data-item style={`--i:${i}`}>
               {p.url ? (
                 <a
                   class="pj-shot is-link"
@@ -340,7 +299,7 @@ const features = [
     </section>
 
     <!-- ─────────────── CTA ─────────────── -->
-    <section class="section on-ink pj-cta">
+    <section class="section on-ink sky-cta pj-cta">
       <div class="wrap pj-cta-in">
         <p class="eyebrow" data-reveal>Your project next</p>
         <h2 class="display h2" data-reveal>Have something worth <em>building?</em></h2>
@@ -529,192 +488,100 @@ const features = [
     line-height: 1.55;
   }
 
-  /* ─── Showcase ─── */
-  .pj-show {
-    position: relative;
-    padding-block: clamp(1rem, 4vw, 3rem) clamp(3rem, 6vw, 6rem);
-    background-image:
-      linear-gradient(var(--pj-grid) 1px, transparent 1px),
-      linear-gradient(90deg, var(--pj-grid) 1px, transparent 1px);
-    background-size: 22px 22px;
-    mask-image: linear-gradient(to bottom, transparent, #000 8%, #000 92%, transparent);
-    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 8%, #000 92%, transparent);
-  }
-  .pj-strip {
-    position: absolute;
-    inset-inline: 0;
-    top: clamp(4rem, 11vw, 10rem);
-    padding-block: 2.25rem;
-    border-block: 2px dotted var(--pj-dot);
-    overflow: hidden;
-  }
-  /* Auto-scrolls from JS; can also be dragged, swiped or trackpad-scrolled sideways. */
-  .pj-strip {
-    cursor: grab;
-    touch-action: pan-y;
-    user-select: none;
-    -webkit-user-select: none;
-  }
-  .pj-strip.is-dragging { cursor: grabbing; }
-  .pj-strip.is-dragging .pj-thumb { pointer-events: none; }
-  .pj-strip-track {
-    display: flex;
-    gap: 1.5rem;
-    width: max-content;
-    will-change: transform;
-  }
-  /* No JS: fall back to the plain CSS loop. */
-  :global(html:not(.js)) .pj-strip-track { animation: pj-marquee 60s linear infinite; }
-  .pj-thumb img { -webkit-user-drag: none; }
-  .pj-thumb {
-    position: relative;
-    display: block;
-    flex: none;
-    width: clamp(130px, 12vw, 190px);
-    aspect-ratio: 16 / 10;
-    border-radius: 10px;
-    overflow: hidden;
-    background: var(--pj-card);
-    box-shadow: 0 8px 22px -12px rgba(29, 45, 61, 0.3);
-    border: 1px solid var(--line);
-    transform: translateZ(0);
-    transition:
-      transform 0.55s var(--ease-out),
-      box-shadow 0.55s var(--ease-out),
-      border-color 0.3s;
-  }
-  .pj-thumb img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    object-position: top;
-    transition: transform 0.8s var(--ease-out);
-  }
-  .pj-thumb-tag {
-    position: absolute;
-    inset: auto 0 0 0;
-    padding: 1.4rem 0.6rem 0.45rem;
-    font-size: 0.68rem;
-    font-weight: 600;
-    color: #fff;
-    background: linear-gradient(to top, rgba(20, 33, 48, 0.85), transparent);
-    opacity: 0;
-    transform: translateY(6px);
-    transition: opacity 0.35s, transform 0.45s var(--ease-out);
-  }
-  .pj-thumb:hover,
-  .pj-thumb:focus-visible {
-    z-index: 2;
-    transform: translateY(-8px) scale(1.22);
-    border-color: color-mix(in srgb, var(--accent) 50%, transparent);
-    box-shadow: 0 24px 44px -16px rgba(29, 45, 61, 0.5);
-  }
-  .pj-thumb:hover img,
-  .pj-thumb:focus-visible img { transform: scale(1.06); }
-  .pj-thumb:hover .pj-thumb-tag,
-  .pj-thumb:focus-visible .pj-thumb-tag { opacity: 1; transform: none; }
-  .pj-thumb:active { transform: translateY(-4px) scale(1.14); transition-duration: 0.15s; }
-  @keyframes pj-marquee { to { transform: translateX(-50%); } }
-
+  /* ─── Showcase ─── Base state is a plain sideways row; .is-live (set by project-flight.ts) pins it. */
+  .pj-show { position: relative; z-index: 1; margin-top: -1px; background: var(--pj-sky); color: #fff; }
   .pj-stage {
     position: relative;
-    z-index: 1;
-    perspective: 1200px;
-    width: min(100% - 2 * var(--gutter), 600px);
-    margin-inline: auto;
+    display: grid;
+    align-content: center;
+    gap: clamp(1rem, 2.6svh, 1.75rem);
+    padding-block: calc(var(--nav-h) + 1rem) 9rem;
   }
-  .pj-feature {
-    display: block;
-    touch-action: pan-y;
-    user-select: none;
-    -webkit-user-select: none;
-    border-radius: 18px;
-    overflow: hidden;
-    background: var(--pj-card);
-    border: 1px solid var(--line);
-    box-shadow: var(--pj-shadow);
-    transform-origin: 50% 0;
-    will-change: transform;
-  }
-  .pj-chrome {
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-    padding: 0.6rem 0.9rem;
-    border-bottom: 1px solid var(--line);
-    background: var(--paper-raised);
-  }
-  .pj-dots { display: flex; gap: 6px; }
-  .pj-dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--mist); }
-  .pj-url {
-    flex: 1;
-    max-width: 320px;
-    margin-inline: auto;
-    text-align: center;
-    padding: 0.25rem 0.75rem;
-    border-radius: 999px;
-    background: var(--paper-sunk);
-    color: var(--text-muted);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .pj-screens { position: relative; aspect-ratio: 16 / 10; overflow: hidden; background: var(--paper-sunk); }
-  .pj-screens img { -webkit-user-drag: none; }
-  .pj-screens img {
+  .pj-stage::before {
+    content: '';
     position: absolute;
     inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    object-position: top;
-    opacity: 0;
-    transform: scale(1.04);
-    transition: opacity 0.9s var(--ease-out), transform 1.4s var(--ease-out);
+    background: url('/sky/meadow.webp') 50% 100% / cover no-repeat;
+    -webkit-mask-image: linear-gradient(transparent, #000 45%);
+    mask-image: linear-gradient(transparent, #000 45%);
   }
-  .pj-screens img.is-on { opacity: 1; transform: scale(1); }
-  .pj-feature:hover .pj-screens img.is-on { transform: scale(1.02); }
-  .pj-url { transition: opacity 0.35s; }
-  .pj-progress { height: 2px; background: var(--paper-sunk); }
-  .pj-progress i {
+  .pj-stage::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(transparent 30%, rgba(12, 60, 178, 0.62) 62%, rgba(12, 60, 178, 0.5) 82%, transparent);
+    pointer-events: none;
+  }
+  .pj-stage > * { position: relative; z-index: 1; }
+  .pj-line {
+    display: flex;
+    gap: 1.5rem;
+    padding-inline: var(--gutter);
+    overflow-x: auto;
+    touch-action: pan-x pan-y;
+  }
+  .pj-fly {
+    --w: min(38vw, 62svh, 620px);
+    flex: none;
     display: block;
-    height: 100%;
-    width: 100%;
-    background: var(--accent);
-    transform: scaleX(0);
-    transform-origin: left;
+    width: var(--w);
+    border-radius: 22px;
+    overflow: hidden;
+    background: #fff;
+    color: #0b1f4b;
+    text-decoration: none;
+    user-select: none;
+    -webkit-user-select: none;
   }
-  .pj-pager { display: flex; justify-content: center; gap: 0.5rem; margin-top: 1rem; }
+  .pj-fly img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; object-position: top; -webkit-user-drag: none; }
+  .pj-fly:focus-visible { outline: 3px solid #ffb21c; outline-offset: 4px; }
+  .pj-chrome { display: flex; align-items: center; gap: 1rem; height: 38px; padding-inline: 0.9rem; }
+  .pj-dots { display: flex; gap: 6px; }
+  .pj-dots i { width: 9px; height: 9px; border-radius: 50%; background: #c4d6f2; }
+  .pj-url { flex: 1; max-width: 300px; margin-inline: auto; padding: 0.15rem 0.75rem; border-radius: 999px; background: #eaf2ff; color: #43527a; font-size: 0.75rem; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .pj-show.is-live { height: 460vh; }
+  .pj-show.is-live .pj-stage { position: sticky; top: 0; height: 100vh; height: 100svh; padding-bottom: clamp(3rem, 13svh, 8rem); }
+  .pj-show.is-live .pj-line {
+    height: calc(min(38vw, 62svh, 620px) * 0.625 + 38px);
+    padding: 0;
+    overflow: visible;
+    touch-action: pan-y;
+    cursor: grab;
+  }
+  .pj-show.is-live .pj-line:active { cursor: grabbing; }
+  .pj-show.is-live .pj-fly { position: absolute; top: 0; left: 50%; margin-left: calc(var(--w) / -2); visibility: hidden; will-change: transform; }
+  .pj-show.is-live .pj-info-bar { opacity: var(--in, 0); translate: 0 calc((1 - var(--in, 0)) * 24px); }
+
+  .pj-pager { display: flex; justify-content: center; gap: 0.5rem; }
   .pj-pager button {
     width: 8px;
     height: 8px;
     padding: 0;
     border: 0;
     border-radius: 999px;
-    background: var(--mist);
+    background: rgba(255, 255, 255, 0.55);
     cursor: pointer;
     transition: width 0.45s var(--ease-out), background 0.3s;
   }
-  .pj-pager button[aria-selected='true'] { width: 26px; background: var(--accent); }
+  .pj-pager button[aria-selected='true'] { width: 26px; background: #ffb21c; }
   .pj-pager button::after { content: ''; display: block; margin: -8px; height: 24px; }
-  .pj-swap { transition: opacity 0.35s, transform 0.5s var(--ease-out); }
+  .pj-swap { transition: opacity 0.22s, transform 0.4s var(--ease-out); }
   .pj-swap.is-out { opacity: 0; transform: translateY(8px); }
-  .pj-thumb.is-current { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent), 0 8px 22px -12px rgba(29, 45, 61, 0.3); }
-
   .pj-feature-meta {
-    position: relative;
-    z-index: 1;
     display: grid;
-    grid-template-columns: auto 1fr auto;
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.3fr) auto;
     align-items: center;
     gap: 1.5rem 3rem;
-    max-width: calc(760px + 2 * var(--gutter));
-    margin-top: clamp(1.75rem, 3vw, 2.5rem);
+    max-width: calc(1040px + 2 * var(--gutter));
+    margin-top: clamp(1rem, 2.4svh, 1.75rem);
   }
-  .pj-feature-meta p { color: var(--text-muted); max-width: 52ch; font-size: 0.98rem; }
+  .pj-show .pj-feature-meta p { color: #fff; max-width: 52ch; font-size: 1rem; line-height: 1.5; min-height: 4.5em; display: grid; align-content: center; }
+  .pj-show .pj-cat { color: #ffd27a; }
+  .pj-show .pj-fname { color: #fff; }
   .pj-cat { color: var(--accent); text-transform: uppercase; }
   .pj-fname {
-    font-family: var(--font-display); font-weight: 600; letter-spacing: -0.015em;
+    font-family: var(--font-display); font-weight: 600;
     font-size: clamp(1.75rem, 1.2rem + 1.6vw, 2.5rem);
     letter-spacing: -0.02em;
     line-height: 1.05;
@@ -948,19 +815,26 @@ const features = [
   @media (max-width: 600px) {
     .pj-features { grid-template-columns: 1fr; }
     .pj-info { grid-template-columns: 1fr; gap: 0.5rem; }
-    .pj-strip { top: 2.5rem; padding-block: 1.75rem; }
     .pj-frame::before,
     .pj-frame::after { display: none; }
     .pj-features { padding-inline: 0; }
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    :global(html:not(.js)) .pj-strip-track { animation: none; }
+  @media (max-width: 960px) {
+    .pj-stage::before { background-image: url('/sky/meadow-sm.webp'); }
+    .pj-fly { --w: min(76vw, 48svh, 460px); }
+    .pj-show.is-live { height: 380vh; }
+    .pj-show.is-live .pj-line { height: calc(min(76vw, 48svh, 460px) * 0.625 + 38px); }
+    .pj-show.is-live .pj-stage { padding-bottom: 4rem; }
+    .pj-show .pj-feature-meta { gap: 0.75rem; }
+    .pj-show .pj-feature-meta p { min-height: 7.5em; align-content: start; }
+    .pj-swap:first-child { min-height: 4.6rem; }
   }
 </style>
 
 <script>
-  import { gsap, reducedMotion, getLenis } from '../scripts/motion';
+  import { gsap, reducedMotion } from '../scripts/motion';
+  import { initFlight } from '../scripts/project-flight';
 
   function initHero() {
     const hero = document.querySelector<HTMLElement>('[data-hero]');
@@ -1045,24 +919,7 @@ const features = [
   function initProjects() {
     if (reducedMotion) return;
 
-    // Featured card tilts back like a laptop lid, then flattens as it scrolls in.
-    const feature = document.querySelector<HTMLElement>('[data-feature]');
-    const stage = document.querySelector<HTMLElement>('[data-stage]');
-    if (feature && stage) {
-      gsap.fromTo(
-        feature,
-        { rotateX: 32, scale: 0.88, y: 40 },
-        {
-          rotateX: 0,
-          scale: 1,
-          y: 0,
-          ease: 'none',
-          scrollTrigger: { trigger: stage, start: 'top 95%', end: 'top 25%', scrub: 0.6 },
-        },
-      );
-    }
-
-    // Each project screenshot opens from a clipped window and settles its zoom.
+    // Each project screenshot settles its zoom as its card arrives.
     document.querySelectorAll<HTMLElement>('[data-item]').forEach((item) => {
       const shot = item.querySelector<HTMLElement>('[data-shot]');
       const inner = item.querySelector<HTMLElement>('[data-shot-inner]');
@@ -1070,355 +927,35 @@ const features = [
       const tl = gsap.timeline({
         scrollTrigger: { trigger: item, start: 'top 90%', end: 'top 35%', scrub: 0.6 },
       });
-      tl.fromTo(
-        shot,
-        { clipPath: 'inset(14% 10% 14% 10% round 28px)', y: 60 },
-        { clipPath: 'inset(0% 0% 0% 0% round 16px)', y: 0, ease: 'none' },
-        0,
-      ).fromTo(inner, { scale: 1.18 }, { scale: 1, ease: 'none' }, 0);
+      tl.fromTo(inner, { scale: 1.18 }, { scale: 1, ease: 'none' }, 0);
+    });
+
+    // Cards stack like the landing page: each one swings up, and the card beneath recedes as it lands.
+    const cards = gsap.utils.toArray<HTMLElement>('[data-item]');
+    const mm = gsap.matchMedia();
+    mm.add('(min-width: 961px)', () => {
+      cards.forEach((card, i) => {
+        const next = cards[i + 1];
+        if (!next) return;
+        gsap.fromTo(card, { scale: 1 }, {
+          scale: 0.92,
+          immediateRender: false,
+          ease: 'none',
+          scrollTrigger: { trigger: next, start: 'top bottom', end: 'top top+=120', scrub: true },
+        });
+      });
+    });
+    // Phones keep the plain list; the cards just rise into place.
+    mm.add('(max-width: 960px)', () => {
+      cards.forEach((card) => {
+        gsap.from(card, { y: 70, scale: 0.95, ease: 'none', scrollTrigger: { trigger: card, start: 'top 100%', end: 'top 65%', scrub: 0.6 } });
+      });
     });
   }
 
   initProjects();
 
-  // ── Featured card: auto-advances through every project; strip thumbs stay in sync.
-  (() => {
-    const dataEl = document.getElementById('pj-slides');
-    const card = document.querySelector<HTMLAnchorElement>('[data-feature]');
-    if (!dataEl || !card) return;
-    type Slide = { slug: string; name: string; meta: string; summary: string; url: string | null; host: string };
-    const slides: Slide[] = JSON.parse(dataEl.textContent || '[]');
-    const imgs = [...card.querySelectorAll<HTMLImageElement>('[data-slide]')];
-    const dots = [...document.querySelectorAll<HTMLButtonElement>('[data-goto]')];
-    const bar = card.querySelector<HTMLElement>('[data-f-bar]');
-    const $ = <T extends HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
-    const urlEl = $('[data-f-url]');
-    const catEl = $('[data-f-cat]');
-    const nameEl = $('[data-f-name]');
-    const sumEl = $('[data-f-sum]');
-    const btn = $<HTMLAnchorElement>('[data-f-btn]');
-    const btnLabel = $('[data-f-btn-label]');
-    const btnArrow = $('[data-f-btn-arrow]');
-    const swaps = [...document.querySelectorAll<HTMLElement>('.pj-swap')];
-    const thumbs = [...document.querySelectorAll<HTMLAnchorElement>('.pj-thumb')];
-
-    const DURATION = 4.5; // seconds per project
-    let index = 0;
-    let swapTimer = 0;
-
-    const setLink = (a: HTMLAnchorElement, s: Slide) => {
-      a.href = s.url ?? `#${s.slug}`;
-      if (s.url) {
-        a.target = '_blank';
-        a.rel = 'noopener';
-      } else {
-        a.removeAttribute('target');
-        a.removeAttribute('rel');
-      }
-    };
-
-    function show(i: number) {
-      index = (i + slides.length) % slides.length;
-      const s = slides[index];
-      imgs.forEach((img, n) => img.classList.toggle('is-on', n === index));
-      dots.forEach((d, n) => d.setAttribute('aria-selected', String(n === index)));
-      thumbs.forEach((t) => {
-        const h = t.getAttribute('href');
-        t.classList.toggle('is-current', h === (s.url ?? `#${s.slug}`));
-      });
-      setLink(card, s);
-      setLink(btn, s);
-      urlEl.style.opacity = '0';
-      swaps.forEach((el) => el.classList.add('is-out'));
-      clearTimeout(swapTimer);
-      swapTimer = window.setTimeout(() => {
-        urlEl.textContent = s.host;
-        catEl.textContent = s.meta;
-        nameEl.textContent = s.name;
-        sumEl.textContent = s.summary;
-        btnLabel.textContent = s.url ? 'Visit site' : 'View project';
-        btnArrow.textContent = s.url ? '↗' : '↓';
-        urlEl.style.opacity = '1';
-        swaps.forEach((el) => el.classList.remove('is-out'));
-      }, 300);
-      restartTimer();
-    }
-
-    // Progress bar doubles as the timer, so pausing it pauses the rotation.
-    let tween: gsap.core.Tween | null = null;
-    function restartTimer() {
-      tween?.kill();
-      if (!bar) return;
-      tween = gsap.fromTo(
-        bar,
-        { scaleX: 0 },
-        { scaleX: 1, duration: DURATION, ease: 'none', onComplete: () => show(index + 1) },
-      );
-      if (paused || !inView) tween.pause();
-    }
-
-    let paused = false;
-    let inView = true;
-    const pause = () => {
-      paused = true;
-      tween?.pause();
-    };
-    const resume = () => {
-      paused = false;
-      if (inView) tween?.resume();
-    };
-
-    if (reducedMotion) {
-      show(0);
-      tween?.kill();
-    } else {
-      show(0);
-      card.addEventListener('mouseenter', pause);
-      card.addEventListener('mouseleave', resume);
-      card.addEventListener('focusin', pause);
-      card.addEventListener('focusout', resume);
-      new IntersectionObserver(([e]) => {
-        inView = e.isIntersecting;
-        if (inView && !paused) tween?.resume();
-        else tween?.pause();
-      }).observe(card);
-      document.addEventListener('visibilitychange', () => {
-        if (document.hidden) tween?.pause();
-        else if (inView && !paused) tween?.resume();
-      });
-    }
-
-    dots.forEach((d) => d.addEventListener('click', () => show(Number(d.dataset.goto))));
-
-    // Swipe (finger, pen or mouse drag) left/right on the big card to change project.
-    // touch-action: pan-y keeps vertical page scrolling native.
-    const screens = card.querySelector<HTMLElement>('.pj-screens');
-    let sx = 0;
-    let sy = 0;
-    let sdx = 0;
-    let swiping = false;
-    let swiped = false;
-    card.addEventListener('pointerdown', (e) => {
-      if (e.pointerType === 'mouse' && e.button !== 0) return;
-      swiping = true;
-      swiped = false;
-      sx = e.clientX;
-      sy = e.clientY;
-      sdx = 0;
-    });
-    window.addEventListener('pointermove', (e) => {
-      if (!swiping) return;
-      sdx = e.clientX - sx;
-      const dy = e.clientY - sy;
-      if (Math.abs(sdx) > 8 && Math.abs(sdx) > Math.abs(dy)) {
-        pause();
-        if (screens) screens.style.transform = `translateX(${sdx * 0.25}px)`;
-      }
-    });
-    const endSwipe = () => {
-      if (!swiping) return;
-      swiping = false;
-      if (screens) {
-        screens.style.transition = 'transform 0.45s cubic-bezier(.2,.8,.2,1)';
-        screens.style.transform = '';
-        window.setTimeout(() => (screens.style.transition = ''), 460);
-      }
-      if (Math.abs(sdx) > 45) {
-        swiped = true;
-        show(index + (sdx < 0 ? 1 : -1));
-      }
-      if (!card.matches(':hover')) resume();
-    };
-    window.addEventListener('pointerup', endSwipe);
-    window.addEventListener('pointercancel', endSwipe);
-    // A swipe is not a click: don't open the site at the end of one.
-    card.addEventListener(
-      'click',
-      (e) => {
-        if (swiped || Math.abs(sdx) > 8) {
-          e.preventDefault();
-          e.stopImmediatePropagation();
-          swiped = false;
-          sdx = 0;
-        }
-      },
-      true,
-    );
-    card.addEventListener('dragstart', (e) => e.preventDefault());
-
-    // Hovering a strip card previews it in the big card.
-    thumbs.forEach((t) => {
-      t.addEventListener('mouseenter', () => {
-        const h = t.getAttribute('href');
-        const n = slides.findIndex((s) => (s.url ?? `#${s.slug}`) === h);
-        if (n >= 0 && n !== index) show(n);
-        pause();
-      });
-      t.addEventListener('mouseleave', resume);
-    });
-
-    // In-page project links in the card and button glide like the strip does.
-    [card, btn].forEach((a) =>
-      a.addEventListener('click', (e) => {
-        const h = a.getAttribute('href');
-        if (!h?.startsWith('#')) return;
-        const target = document.querySelector<HTMLElement>(h);
-        if (!target) return;
-        e.preventDefault();
-        const lenis = getLenis();
-        if (lenis) lenis.scrollTo(target, { offset: -100, duration: 1.4 });
-        else target.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth' });
-      }),
-    );
-  })();
-
-  // ── Strip: endless auto-scroll that can also be dragged, swiped or trackpad-scrolled.
-  (() => {
-    const strip = document.querySelector<HTMLElement>('[data-strip]');
-    const track = document.querySelector<HTMLElement>('[data-strip-track]');
-    if (!strip || !track) return;
-
-    const AUTO = reducedMotion ? 0 : 38; // px per second, leftwards
-    let half = track.scrollWidth / 2; // one full copy of the list
-    let x = 0;
-    let vel = -AUTO; // current px/s
-    let target = -AUTO; // what vel eases towards
-    let dragging = false;
-    let moved = 0;
-    let lastX = 0;
-    let lastT = 0;
-    let dragVel = 0;
-    let hovering = false;
-    let resumeTimer = 0;
-
-    const wrap = () => {
-      if (half <= 0) return;
-      x = ((x % half) + half) % half - half; // keep x in (-half, 0]
-    };
-    const render = () => {
-      track.style.transform = `translate3d(${x}px,0,0)`;
-    };
-    const holdThenResume = (ms: number) => {
-      clearTimeout(resumeTimer);
-      target = 0;
-      resumeTimer = window.setTimeout(() => {
-        if (!hovering && !dragging) target = -AUTO;
-      }, ms);
-    };
-
-    new ResizeObserver(() => {
-      half = track.scrollWidth / 2;
-      wrap();
-      render();
-    }).observe(track);
-
-    let prev = performance.now();
-    let visible = true;
-    new IntersectionObserver(([e]) => (visible = e.isIntersecting)).observe(strip);
-    const tick = (now: number) => {
-      const dt = Math.min(0.05, (now - prev) / 1000);
-      prev = now;
-      if (!dragging && visible) {
-        // Ease toward the target speed: throws slow down, auto-scroll picks back up.
-        vel += (target - vel) * Math.min(1, dt * 2.2);
-        x += vel * dt;
-        wrap();
-        render();
-      }
-      requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
-
-    strip.addEventListener('pointerdown', (e) => {
-      if (e.pointerType === 'mouse' && e.button !== 0) return;
-      dragging = true;
-      moved = 0;
-      lastX = e.clientX;
-      lastT = performance.now();
-      dragVel = 0;
-      clearTimeout(resumeTimer);
-    });
-    window.addEventListener('pointermove', (e) => {
-      if (!dragging) return;
-      const dx = e.clientX - lastX;
-      const now = performance.now();
-      const dt = Math.max(1, now - lastT) / 1000;
-      lastX = e.clientX;
-      lastT = now;
-      moved += Math.abs(dx);
-      if (moved > 6) strip.classList.add('is-dragging');
-      dragVel = dragVel * 0.6 + (dx / dt) * 0.4;
-      x += dx;
-      wrap();
-      render();
-    });
-    const endDrag = () => {
-      if (!dragging) return;
-      dragging = false;
-      strip.classList.remove('is-dragging');
-      vel = Math.max(-2400, Math.min(2400, dragVel)); // fling
-      holdThenResume(1400);
-    };
-    window.addEventListener('pointerup', endDrag);
-    window.addEventListener('pointercancel', endDrag);
-    // A drag is not a click on whichever card it ended over.
-    strip.addEventListener(
-      'click',
-      (e) => {
-        if (moved > 6) {
-          e.preventDefault();
-          e.stopImmediatePropagation();
-          moved = 0;
-        }
-      },
-      true,
-    );
-    strip.addEventListener('dragstart', (e) => e.preventDefault());
-
-    // Sideways trackpad / shift+wheel scrolls the strip; vertical wheel still scrolls the page.
-    strip.addEventListener(
-      'wheel',
-      (e) => {
-        const dx = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.shiftKey ? e.deltaY : 0;
-        if (!dx) return;
-        e.preventDefault();
-        x -= dx;
-        vel = 0;
-        wrap();
-        render();
-        holdThenResume(1400);
-      },
-      { passive: false },
-    );
-
-    // Slow to a stop while pointing at (or tabbing through) a card, like before.
-    strip.addEventListener('pointerenter', (e) => {
-      if (e.pointerType !== 'mouse') return;
-      hovering = true;
-      clearTimeout(resumeTimer);
-      target = 0;
-    });
-    strip.addEventListener('pointerleave', (e) => {
-      if (e.pointerType !== 'mouse') return;
-      hovering = false;
-      if (!dragging) target = -AUTO;
-    });
-    strip.addEventListener('focusin', () => (target = 0));
-    strip.addEventListener('focusout', () => (target = -AUTO));
-  })();
-
-  // Strip thumbnails that point at a project on this page glide to it.
-  document.querySelectorAll<HTMLAnchorElement>('.pj-thumb[href^="#"]').forEach((a) => {
-    a.addEventListener('click', (e) => {
-      const target = document.querySelector<HTMLElement>(a.getAttribute('href')!);
-      if (!target) return;
-      e.preventDefault();
-      const lenis = getLenis();
-      if (lenis) lenis.scrollTo(target, { offset: -100, duration: 1.4 });
-      else target.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
-      history.replaceState(null, '', a.getAttribute('href'));
-    });
-  });
+  initFlight();
 
   // Earth loads only when its card is near the viewport, and pauses off-screen.
   const globeCanvas = document.querySelector<HTMLCanvasElement>('[data-globe]');

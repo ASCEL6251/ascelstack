@@ -1,6 +1,8 @@
 ---
 import Base from '../layouts/Base.astro';
+import '../styles/contact-stage.css';
 import { coreCategories, services } from '../data/catalog';
+import { office } from '../data/office';
 
 const lookup = Object.fromEntries(services.map((s) => [s.id, { name: s.name, cat: s.category }]));
 const catSlugs = Object.fromEntries(coreCategories.map((c) => [c.name, c.slug]));
@@ -37,18 +39,7 @@ const contactChannels = [
 ];
 
 const offices = [
-  {
-    city: 'Ranaghat, Nadia (Headquarters)',
-    role: 'Corporate Headquarters & Registered Office',
-    address: 'Barabazar More, Sarakpara, Ranaghat, Nadia, West Bengal 741201, India',
-    hours: 'Mon–Sat, 10:00–19:00 IST',
-  },
-  {
-    city: 'Bengaluru',
-    role: 'Engineering & AI Automation Studio',
-    address: '100 Feet Road, HAL 2nd Stage, Indiranagar, Bengaluru, Karnataka 560038, India',
-    hours: 'Mon–Sat, 10:00–19:00 IST',
-  },
+  { city: office.city, role: office.label, address: `${office.street}, ${office.region}`, hours: office.hours },
 ];
 
 const faqs = [
@@ -80,7 +71,7 @@ const faqs = [
   description="Start a project with Ascelstack. Reach our systems architects for software, AI automation, growth, or compliance under one roof."
 >
   <!-- Hero & Primary Form Section -->
-  <section class="contact-hero">
+  <section class="sky-hero contact-hero">
     <div class="wrap contact-grid">
       <!-- Left Column: Details & Philosophy -->
       <div class="contact-side">
@@ -260,9 +251,16 @@ const faqs = [
     </div>
   </section>
 
-  <!-- Contact popup: the form opens here first; "Skip for now" puts it back in the page -->
+  <!-- Full-screen form: it opens here first; "Skip for now" puts it back in the page -->
   <div class="cpop" data-cpop data-lenis-prevent hidden>
-    <div class="cpop-backdrop" data-cpop-skip aria-hidden="true"></div>
+    <div class="cpop-scene" aria-hidden="true">
+      <i class="cpop-sky cpop-sky--night"></i>
+      <i class="cpop-sky cpop-sky--dusk"></i>
+      <i class="cpop-sky cpop-sky--day"></i>
+      <div class="cpop-mark">
+        {[1, 2, 3].map((i) => <img src={`/sky/mark-${i}.webp`} alt="" width="900" height="900" />)}
+      </div>
+    </div>
     <div class="cpop-panel" role="dialog" aria-modal="true" aria-label="Start a project with Ascelstack">
       <div class="cpop-top">
         <p class="mono cpop-k"><span class="cpop-dot" aria-hidden="true"></span>Takes about a minute</p>
@@ -273,7 +271,7 @@ const faqs = [
         <button type="button" class="cpop-skip" data-cpop-skip>
           <span data-cpop-skip-label data-skip="Skip for now" data-close="Close and view contact details">Skip for now</span> <span aria-hidden="true">→</span>
         </button>
-        <span class="cpop-note">See our email, phone numbers and offices instead.</span>
+        <span class="cpop-note">See our email, phone numbers and office instead.</span>
       </div>
     </div>
   </div>
@@ -330,7 +328,7 @@ const faqs = [
         <p class="eyebrow" data-reveal>Our Presence</p>
         <h2 class="display h2" data-reveal>Where we <em>operate.</em></h2>
         <p class="lead" data-reveal>
-          While our systems run in the cloud worldwide, our engineering and compliance pods work from two of India’s top tech hubs.
+          While our systems run in the cloud worldwide, our engineering and compliance pods work from our office in Ranaghat, West Bengal.
         </p>
       </div>
 
@@ -795,9 +793,10 @@ const faqs = [
   }
 
   /* ------------------------------------------------------------- Offices */
+  .offices-section .section-head { display: grid; gap: 1rem; margin-bottom: 2.5rem; }
   .offices-grid {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
+    max-width: 760px;
     gap: 2rem;
   }
   .office-card {
@@ -1013,34 +1012,5 @@ const faqs = [
   @media (prefers-reduced-motion: reduce) {
     .wz-in-f, .wz-in-b, .wz-done, .wz-loader { animation: none; }
     .wz-bar { transition: none; }
-  }
-  /* ------------------------------------------------------- Contact popup */
-  :global(html.cpop-lock), :global(html.cpop-lock body) { overflow: hidden; }
-  .cpop { position: fixed; inset: 0; z-index: 9000; display: grid; place-items: center; padding: clamp(0.75rem, 3vw, 2rem); overscroll-behavior: contain; }
-  .cpop[hidden] { display: none; }
-  .cpop-backdrop { position: absolute; inset: 0; background: rgba(18, 28, 38, 0.55); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); opacity: 0; transition: opacity 0.35s; }
-  .cpop.is-in .cpop-backdrop { opacity: 1; }
-  .cpop-panel { position: relative; width: min(760px, 100%); max-height: calc(100dvh - 2 * clamp(0.75rem, 3vw, 2rem)); overflow-y: auto; overscroll-behavior: contain; display: grid; gap: 0.85rem; opacity: 0; transform: translateY(24px) scale(0.98); transition: opacity 0.4s var(--ease-out), transform 0.5s var(--ease-out); scrollbar-width: thin; }
-  .cpop.is-in .cpop-panel { opacity: 1; transform: none; }
-  .cpop-top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; color: var(--paper); }
-  .cpop-k { display: inline-flex; align-items: center; gap: 0.55rem; font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: #fff; }
-  .cpop-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--tint); box-shadow: 0 0 0 4px rgba(148, 188, 227, 0.25); }
-  .cpop-x { flex: none; width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.35); background: rgba(255, 255, 255, 0.1); color: #fff; font-size: 1.4rem; line-height: 1; cursor: pointer; display: grid; place-items: center; transition: background 0.2s; }
-  .cpop-x:hover { background: rgba(255, 255, 255, 0.22); }
-  .cpop-slot .form { box-shadow: 0 40px 90px -30px rgba(0, 0, 0, 0.55); }
-  .cpop-foot { position: sticky; bottom: 0; z-index: 4; display: flex; align-items: center; justify-content: center; gap: 0.4rem 1rem; flex-wrap: wrap; text-align: center; padding: 0.9rem 0 0.25rem; }
-  .cpop-skip { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 46px; padding: 0 1.4rem; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.4); background: var(--ink); color: #fff; font: 600 0.95rem var(--font-body); cursor: pointer; box-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.6); transition: background 0.2s, color 0.2s, border-color 0.2s; }
-  .cpop-skip:hover { background: #fff; color: var(--ink); border-color: #fff; }
-  .cpop-skip:focus-visible, .cpop-x:focus-visible { outline: 2px solid var(--tint); outline-offset: 3px; }
-  .cpop-note { font-size: 0.82rem; color: rgba(255, 255, 255, 0.85); text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6); }
-  @media (max-width: 600px) {
-    .cpop { padding: 0; place-items: stretch; }
-    .cpop-panel { width: 100%; max-height: 100dvh; height: 100dvh; align-content: start; padding: max(0.75rem, env(safe-area-inset-top)) 0.75rem max(0.75rem, env(safe-area-inset-bottom)); }
-    .cpop-foot { padding-bottom: max(0.25rem, env(safe-area-inset-bottom)); }
-    .cpop-skip { width: 100%; justify-content: center; }
-    .cpop-note { font-size: 0.78rem; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .cpop-backdrop, .cpop-panel { transition: none; }
   }
 </style>

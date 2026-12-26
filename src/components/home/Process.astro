@@ -8,129 +8,81 @@ const steps = [
 ];
 ---
 
-<section class="proc section" id="process" aria-labelledby="proc-title" data-proc>
-  <div class="wrap proc-grid">
-    <header class="proc-head">
-      <p class="eyebrow" data-reveal>Process</p>
-      <h2 id="proc-title" class="display h2" data-reveal>From first call to <em>fully automated.</em></h2>
-      <p class="lead" data-reveal>Timelines shown are typical for a mid-sized engagement.<span class="temp"></span></p>
-    </header>
-
-    <ol class="proc-list">
-      <span class="proc-track" aria-hidden="true"><span class="proc-fill" data-proc-fill></span></span>
-      {
-        steps.map((s, i) => (
-          <li class="proc-step" data-proc-step>
-            <span class="proc-dot" aria-hidden="true" />
-            <span class="display proc-n">0{i + 1}</span>
-            <div class="proc-body">
-              <div class="proc-row">
-                <h3 class="display h3">{s.t}</h3>
-                <span class="mono proc-w">{s.w}</span>
-              </div>
-              <p>{s.d}</p>
-            </div>
-          </li>
-        ))
-      }
-    </ol>
+<section class="proc" id="process" aria-labelledby="proc-title" data-proc>
+  <div class="proc-sticky" data-sticky>
+    <div class="wrap proc-grid">
+      <header class="proc-head">
+        <p class="eyebrow" data-rise>Process</p>
+        <h2 id="proc-title" class="display proc-h" data-split>From first call to <em>fully automated.</em></h2>
+      </header>
+      <ol class="proc-list">
+        <span class="proc-track" aria-hidden="true"><span data-proc-fill></span></span>
+        {
+          steps.map((s, i) => (
+            <li class:list={['proc-step', { 'is-on': i === 0 }]} data-proc-step>
+              <h3>{s.t}<span class="proc-w">{s.w}</span></h3>
+              <div class="proc-body"><p>{s.d}</p></div>
+            </li>
+          ))
+        }
+      </ol>
+      <p class="proc-note" data-rise style="--d: 4">Timelines shown are typical for a mid-sized engagement.<span class="temp"></span></p>
+    </div>
   </div>
 </section>
 
 <style>
-  .proc-grid {
-    display: grid;
-    grid-template-columns: 5fr 7fr;
-    gap: clamp(2rem, 6vw, 6rem);
-    align-items: start;
-  }
-  .proc-head {
-    position: sticky;
-    top: calc(var(--nav-h) + 3rem);
-    display: grid;
-    gap: 1.5rem;
-  }
-  .proc-list { position: relative; display: grid; }
-  .proc-track {
-    position: absolute;
-    left: 7px;
-    top: 0.75rem;
-    bottom: 0.75rem;
-    width: 1px;
-    background: var(--line);
-  }
-  .proc-fill {
-    position: absolute;
-    inset: 0;
-    background: var(--accent);
-    transform-origin: top;
-    transform: scaleY(0);
-  }
-  .proc-step {
-    position: relative;
-    display: grid;
-    grid-template-columns: 15px 4.5rem 1fr;
-    gap: 1.25rem;
-    padding: 2rem 0;
-    border-bottom: 1px solid var(--line);
-  }
-  .proc-step:first-of-type { padding-top: 0.25rem; }
-  .proc-dot {
-    width: 15px;
-    height: 15px;
-    margin-top: 0.6rem;
-    border-radius: 50%;
-    border: 1px solid var(--mist);
-    background: var(--paper);
-    transition: background 0.4s, border-color 0.4s, box-shadow 0.4s;
-  }
-  .proc-step.on .proc-dot {
-    background: var(--accent);
-    border-color: var(--accent);
-    box-shadow: 0 0 0 5px rgba(89, 128, 166, 0.16);
-  }
-  .proc-n {
-    font-size: 2.5rem;
-    line-height: 1;
-    color: var(--mist);
-    transition: color 0.5s;
-  }
-  .proc-step.on .proc-n { color: var(--accent); }
-  .proc-body { display: grid; gap: 0.5rem; }
-  .proc-body p { color: var(--text-muted); max-width: 48ch; }
-  .proc-row { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; flex-wrap: wrap; }
-  .proc-w { color: var(--text-muted); white-space: nowrap; }
+  .proc { position: relative; height: 420vh; }
+  .proc-sticky { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; display: grid; align-items: center; padding-block: calc(var(--nav-h) + 0.5rem) 1.5rem; }
+  .proc-sticky::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(8, 50, 168, 0.8), rgba(8, 50, 168, 0.36) 45%, transparent 66%); -webkit-mask-image: linear-gradient(transparent, rgba(0, 0, 0, 0.3) 9vh, rgba(0, 0, 0, 0.82) 23vh, #000 34vh, #000 calc(100% - 34vh), rgba(0, 0, 0, 0.82) calc(100% - 23vh), rgba(0, 0, 0, 0.3) calc(100% - 9vh), transparent); mask-image: linear-gradient(transparent, rgba(0, 0, 0, 0.3) 9vh, rgba(0, 0, 0, 0.82) 23vh, #000 34vh, #000 calc(100% - 34vh), rgba(0, 0, 0, 0.82) calc(100% - 23vh), rgba(0, 0, 0, 0.3) calc(100% - 9vh), transparent); pointer-events: none; }
+  .proc-grid { position: relative; display: grid; gap: clamp(1.25rem, 4vh, 2.5rem); }
+  .proc-grid > * { max-width: min(600px, 50vw); }
+  .proc-head { display: grid; gap: 1.1rem; }
+  .proc-h { font-size: clamp(2.6rem, min(5.4vw, 9.5vh), 5.8rem); }
 
-  @media (max-width: 900px) {
-    .proc-grid { grid-template-columns: 1fr; }
-    .proc-head { position: static; }
-    .proc-step { grid-template-columns: 15px 1fr; }
-    .proc-n { display: none; }
+  .proc-list { position: relative; padding-left: 2.1rem; }
+  .proc-track { position: absolute; left: 5px; top: 1.4rem; bottom: 1.4rem; width: 4px; border-radius: 4px; background: rgba(255, 255, 255, 0.34); overflow: hidden; }
+  .proc-track span { position: absolute; inset: 0; background: var(--gold); transform-origin: top; transform: scaleY(0); }
+  .proc-step { padding-block: clamp(0.5rem, 1.35vh, 0.9rem); }
+  .proc-step h3 {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1rem;
+    font-size: clamp(1.35rem, 1.1rem + 0.9vw, 1.95rem);
+    font-weight: 700;
+    letter-spacing: -0.035em;
+    line-height: 1.2;
+    transition: color 0.4s;
   }
+  .proc-step.is-on h3 { color: var(--gold); }
+  .proc-w { font-size: 1rem; font-weight: 600; letter-spacing: 0; white-space: nowrap; color: #fff; }
+  .proc-body { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 0.6s var(--ease-out), opacity 0.4s; }
+  .proc-step.is-on .proc-body { grid-template-rows: 1fr; opacity: 1; }
+  .proc-body p { overflow: hidden; min-height: 0; font-size: 1.08rem; font-weight: 500; line-height: 1.5; max-width: 44ch; }
+  .proc-note { font-size: 0.9rem; font-weight: 500; }
 
-  @media (max-width: 480px) {
-    .proc-step { padding: 1.35rem 0; gap: 0.85rem; }
-    .proc-body h3 { font-size: 1.3rem; }
-    .proc-body p { font-size: 0.92rem; }
+  @media (max-width: 899px), (max-aspect-ratio: 19/20) {
+    .proc-sticky { align-items: end; }
+    .proc-sticky::before { background: linear-gradient(transparent 18%, rgba(8, 50, 168, 0.86) 48%); -webkit-mask-image: linear-gradient(#000 66%, rgba(0, 0, 0, 0.72) 80%, rgba(0, 0, 0, 0.25) 92%, transparent); mask-image: linear-gradient(#000 66%, rgba(0, 0, 0, 0.72) 80%, rgba(0, 0, 0, 0.25) 92%, transparent); }
+    .proc-grid > * { max-width: none; }
+    .proc-h { font-size: clamp(2.2rem, 9.6vw, 4.4rem); }
+    .proc-body p { font-size: 1rem; line-height: 1.4; }
+    .proc-w { font-size: 0.9rem; }
   }
 </style>
 
 <script>
-  import { gsap, ScrollTrigger } from '../../scripts/motion';
+  import { ScrollTrigger } from '../../scripts/motion';
 
-  const list = document.querySelector<HTMLElement>('.proc-list')!;
-  gsap.to('[data-proc-fill]', {
-    scaleY: 1,
-    ease: 'none',
-    scrollTrigger: { trigger: list, start: 'top 60%', end: 'bottom 60%', scrub: true },
-  });
-  gsap.utils.toArray<HTMLElement>('[data-proc-step]').forEach((step) => {
-    ScrollTrigger.create({
-      trigger: step,
-      start: 'top 60%',
-      onToggle: (self) => step.classList.toggle('on', self.isActive || self.progress === 1),
-      onUpdate: (self) => step.classList.toggle('on', self.progress > 0),
-      end: 'max',
-    });
-  });
+  const section = document.querySelector<HTMLElement>('[data-proc]')!;
+  const steps = [...section.querySelectorAll<HTMLElement>('[data-proc-step]')];
+  const fill = section.querySelector<HTMLElement>('[data-proc-fill]')!;
+  const draw = (p: number) => {
+    const k = Math.min(1, Math.max(0, p / 0.94));
+    const i = Math.min(steps.length - 1, Math.floor(k * steps.length));
+    steps.forEach((s, n) => s.classList.toggle('is-on', n === i));
+    fill.style.transform = `scaleY(${k})`;
+  };
+  ScrollTrigger.create({ trigger: section, start: 'top top', end: 'bottom bottom', onUpdate: (s) => draw(s.progress), onRefresh: (s) => draw(s.progress) });
 </script>

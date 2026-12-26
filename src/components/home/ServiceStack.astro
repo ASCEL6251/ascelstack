@@ -15,11 +15,11 @@ const items = cats.map((c) => {
 <section class="svc section" id="services" aria-labelledby="svc-title">
   <div class="wrap">
     <header class="svc-head">
-      <p class="eyebrow" data-reveal>What we do</p>
-      <h2 id="svc-title" class="display h2" data-reveal>
+      <p class="eyebrow" data-rise>What we do</p>
+      <h2 id="svc-title" class="display svc-h" data-split>
         {counts.core} services.<br /><em>Eight disciplines.</em> One team.
       </h2>
-      <p class="lead" data-reveal>
+      <p class="lead" data-rise style="--d: 5">
         Pick one service or stack several. Every discipline shares one team, one roadmap and one set of systems.
       </p>
     </header>
@@ -32,12 +32,15 @@ const items = cats.map((c) => {
             style={`--i:${i}`}
             data-svc-card
           >
+            <svg class="svc-mark" viewBox="0 0 100 100" aria-hidden="true">
+              <path class:list={{ on: c.layer === 'build' }} d="M50 6 L66 38 L34 38 Z" />
+              <path class:list={{ on: c.layer === 'grow' }} d="M32 42 L68 42 L80 66 L60 66 L50 46 L40 66 L20 66 Z" />
+              <path class:list={{ on: c.layer === 'run' }} d="M18 70 L38 70 L26 94 L6 94 Z M82 70 L62 70 L74 94 L94 94 Z" />
+            </svg>
             <div class="svc-card-inner">
               <div class="svc-meta">
-                <span class="mono">
-                  {String(i + 1).padStart(2, '0')} / {String(items.length).padStart(2, '0')}
-                </span>
-                <span class="mono">{LAYERS[c.layer].title} layer</span>
+                <span>{LAYERS[c.layer].title} layer</span>
+                <span>{i + 1} of {items.length}</span>
               </div>
 
               <div class="svc-main">
@@ -67,117 +70,76 @@ const items = cats.map((c) => {
 </section>
 
 <style>
-  .svc-head {
-    display: grid;
-    gap: 1.5rem;
-    margin-bottom: clamp(3rem, 8vw, 6rem);
-    max-width: 60rem;
-  }
+  .svc { padding-block: clamp(7rem, 18vh, 12rem) clamp(5rem, 14vh, 9rem); }
+  .svc-head { display: grid; gap: 1.4rem; margin-bottom: clamp(3rem, 9vh, 6rem); max-width: 68rem; }
+  .svc-h { font-size: clamp(2.7rem, 7.4vw, 8rem); line-height: 0.95; }
 
   .svc-cards { display: grid; gap: 2rem; }
-
   .svc-card {
     position: sticky;
-    top: calc(var(--nav-h) + 1rem + var(--i) * 12px);
-    min-height: min(78vh, 640px);
-    border-radius: var(--radius-l);
+    top: calc(var(--nav-h) + 0.5rem + var(--i) * 10px);
+    min-height: min(76vh, 640px);
+    display: grid;
+    border-radius: 40px;
     transform-origin: 50% 0%;
     will-change: transform;
-    --fg: var(--ink);
-    --fg-muted: rgba(29, 45, 61, 0.7);
-    --rule: rgba(29, 45, 61, 0.18);
     background: var(--bg);
     color: var(--fg);
-    box-shadow: 0 -1px 0 rgba(255, 255, 255, 0.2) inset, 0 30px 60px -30px rgba(29, 45, 61, 0.35);
+    box-shadow: 0 40px 80px -40px rgba(10, 40, 120, 0.6);
     overflow: hidden;
   }
-  .svc-card--build { --bg: var(--tint); }
-  .svc-card--build.is-alt { --bg: #b5d9fd; }
-  .svc-card--grow {
-    --bg: var(--accent);
-    --fg: var(--paper);
-    --fg-muted: rgba(242, 242, 243, 0.78);
-    --rule: rgba(242, 242, 243, 0.22);
-  }
-  .svc-card--grow.is-alt { --bg: #4d7398; }
-  .svc-card--run {
-    --bg: var(--ink);
-    --fg: var(--paper);
-    --fg-muted: var(--text-on-ink-muted);
-    --rule: var(--line-on-ink);
-  }
-  .svc-card--run.is-alt { --bg: var(--ink-raised); }
+  .svc-card--build { --bg: #fff; --fg: #0b1f4b; --fg-muted: #4a5b80; --rule: rgba(11, 31, 75, 0.14); --ghost: #e4edfb; }
+  .svc-card--build.is-alt { --bg: #e8f1ff; --ghost: #d3e2fa; }
+  .svc-card--grow { --bg: #ffc247; --fg: #0b1f4b; --fg-muted: #4d3a0c; --rule: rgba(11, 31, 75, 0.18); --ghost: #ffd27a; --btn: #0b1f4b; --btn-fg: #fff; }
+  .svc-card--grow.is-alt { --bg: #ffd27a; --ghost: #ffe0a1; }
+  .svc-card--run { --bg: #0b1f4b; --fg: #fff; --fg-muted: rgba(226, 235, 255, 0.82); --rule: rgba(200, 216, 255, 0.24); --ghost: #1b3269; }
+  .svc-card--run.is-alt { --bg: #122b63; --ghost: #233f80; }
 
-  /* Layered-A stratum watermark */
-  .svc-card::after {
-    content: '';
-    position: absolute;
-    right: -4%;
-    bottom: -12%;
-    width: 46%;
-    aspect-ratio: 1;
-    background: currentColor;
-    opacity: 0.06;
-    pointer-events: none;
-    clip-path: polygon(50% 6%, 66% 38%, 34% 38%);
-  }
-  .svc-card--grow::after { clip-path: polygon(32% 42%, 68% 42%, 80% 66%, 60% 66%, 50% 46%, 40% 66%, 20% 66%); }
-  .svc-card--run::after {
-    clip-path: polygon(18% 70%, 38% 70%, 26% 94%, 6% 94%, 18% 70%, 82% 70%, 94% 94%, 74% 94%, 62% 70%, 82% 70%);
-  }
+  /* The Layered A, with this card's layer lit */
+  .svc-mark { position: absolute; right: -5%; top: -14%; width: min(44%, 520px); height: auto; }
+  .svc-mark path { fill: var(--ghost); stroke: var(--ghost); stroke-width: 2.5; stroke-linejoin: round; }
+  /* Brand colours; the base layer uses the logo's light variant on the navy cards. */
+  .svc-mark .on { fill: var(--c); stroke: var(--c); }
+  .svc-mark path:nth-child(1) { --c: #94bce3; }
+  .svc-mark path:nth-child(2) { --c: #5980a6; }
+  .svc-mark path:nth-child(3) { --c: #1d2d3d; }
+  .svc-card--run .svc-mark path:nth-child(3) { --c: #f2f2f3; }
 
-  .svc-card-inner {
-    position: relative;
-    z-index: 1;
-    height: 100%;
-    display: flex;
-    flex-direction: column;
-    gap: 2rem;
-    padding: clamp(1.5rem, 4vw, 3.5rem);
-  }
-  .svc-meta {
-    display: flex;
-    justify-content: space-between;
-    color: var(--fg-muted);
-    text-transform: uppercase;
-  }
-  .svc-main {
-    flex: 1;
-    display: grid;
-    grid-template-columns: 1.1fr 1fr;
-    gap: clamp(2rem, 5vw, 5rem);
-    align-items: end;
-  }
-  .svc-left { display: grid; gap: 1.25rem; align-content: end; }
-  .svc-name { font-size: clamp(2.25rem, 1.4rem + 3.2vw, 4.75rem); line-height: 0.98; }
-  .svc-blurb { color: var(--fg-muted); max-width: 40ch; font-size: 1.05rem; }
+  .svc-card-inner { position: relative; display: flex; flex-direction: column; gap: 2rem; padding: clamp(1.5rem, 4vw, 3.5rem); }
+  .svc-meta { display: flex; gap: 1.5rem; font-weight: 600; color: var(--fg-muted); }
+  .svc-main { flex: 1; display: grid; grid-template-columns: 1.25fr 1fr; gap: clamp(2rem, 5vw, 5rem); align-items: end; }
+  .svc-left { display: grid; gap: 1.3rem; align-content: end; }
+  .svc-name { font-size: clamp(2.3rem, 4.9vw, 5.2rem); line-height: 0.95; }
+  .svc-blurb { color: var(--fg-muted); max-width: 40ch; font-size: 1.1rem; font-weight: 500; line-height: 1.5; }
   .svc-link {
     display: inline-flex;
     gap: 0.6rem;
     align-items: center;
     width: fit-content;
-    padding-bottom: 0.3rem;
-    border-bottom: 1px solid currentColor;
-    font-weight: 500;
+    min-height: 50px;
+    padding: 0 1.4rem;
+    border-radius: 999px;
+    background: var(--btn, var(--gold));
+    color: var(--btn-fg, #0b1f4b);
+    font-weight: 700;
+    transition: background 0.3s;
   }
+  .svc-link:hover { background: color-mix(in srgb, var(--btn, var(--gold)) 86%, #fff); }
   .svc-link .arrow { transition: transform 0.4s var(--ease-out); }
   .svc-link:hover .arrow { transform: translateX(5px); }
 
-  .svc-list { border-top: 1px solid var(--rule); }
-  .svc-list li {
-    display: grid;
-    grid-template-columns: 5.5rem 1fr;
-    gap: 1rem;
-    align-items: baseline;
-    padding: 0.8rem 0;
-    border-bottom: 1px solid var(--rule);
-  }
-  .svc-list .mono { color: var(--fg-muted); }
-  .svc-more { color: var(--fg-muted); display: block !important; font-size: 0.9rem; }
+  .svc-list { padding: 0.5rem 1.4rem; border-radius: 24px; background: color-mix(in srgb, var(--bg) 88%, transparent); box-shadow: inset 0 0 0 1px var(--rule); }
+  .svc-list li { display: flex; flex-direction: row-reverse; justify-content: space-between; gap: 1rem; align-items: baseline; padding: 0.75rem 0; border-bottom: 1px solid var(--rule); font-weight: 600; letter-spacing: -0.01em; }
+  .svc-list li:last-child { border: 0; }
+  .svc-list .mono { color: var(--fg-muted); font-weight: 500; font-size: 0.8rem; white-space: nowrap; }
+  .svc-more { color: var(--fg-muted); display: block !important; }
 
   @media (max-width: 860px) {
-    .svc-card { min-height: 0; top: calc(var(--nav-h) + 0.5rem + var(--i) * 8px); }
+    .svc-card { min-height: 0; border-radius: 28px; top: calc(var(--nav-h) + 0.25rem + var(--i) * 7px); }
     .svc-main { grid-template-columns: 1fr; }
+    .svc-mark { width: 62%; top: -8%; right: -14%; }
+    .svc-meta { max-width: 60%; flex-wrap: wrap; gap: 0 1rem; }
+    .svc-left { padding-top: 4.5rem; }
     .svc-list li:nth-child(n + 4):not(.svc-more) { display: none; }
   }
 </style>
@@ -187,13 +149,20 @@ const items = cats.map((c) => {
 
   if (!reducedMotion) {
     const cards = gsap.utils.toArray<HTMLElement>('[data-svc-card]');
+    // Each card swings up into the stack; its lit layer slides into the mark.
+    cards.forEach((card) => {
+      const enter = { trigger: card, start: 'top 105%', end: 'top 35%', scrub: true };
+      gsap.from(card.querySelector('.svc-mark .on'), { x: 34, y: -26, ease: 'power2.out', scrollTrigger: enter });
+      gsap.from(card.querySelectorAll('.svc-list li'), { y: 34, autoAlpha: 0, stagger: 0.08, ease: 'power2.out', scrollTrigger: { ...enter, start: 'top 80%' } });
+    });
     cards.forEach((card, i) => {
       const next = cards[i + 1];
       if (!next) return;
       // As the next card slides over, the current one recedes. Scrubbed, so it reverses.
-      gsap.to(card, {
-        scale: 0.92,
-        filter: 'brightness(0.82)',
+      gsap.fromTo(card, { scale: 1, filter: 'brightness(1)' }, {
+        scale: 0.9,
+        filter: 'brightness(0.94)',
+        immediateRender: false,
         ease: 'none',
         scrollTrigger: {
           trigger: next,

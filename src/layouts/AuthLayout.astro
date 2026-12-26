@@ -3,6 +3,7 @@ import UiDialogs from '../components/UiDialogs.astro';
 import GoogleTag from '../components/GoogleTag.astro';
 import Logo from '../components/Logo.astro';
 import '../styles/global.css';
+import '../styles/sky-auth.css';
 
 interface Props {
   title: string;
@@ -15,6 +16,8 @@ interface Props {
   noindex?: boolean;
 }
 const { title, description = 'Sign in to your Ascelstack account.', eyebrow, headline, emphasis, lead, points = [], noindex = true } = Astro.props;
+// Public account screens wear the sky theme; the admin console keeps its own look.
+const sky = !Astro.url.pathname.startsWith('/admin');
 ---
 
 <!doctype html>
@@ -31,15 +34,20 @@ const { title, description = 'Sign in to your Ascelstack account.', eyebrow, hea
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
-    <meta name="theme-color" content="#1d2d3d" />
+    <meta name="theme-color" content={sky ? '#1557d8' : '#1d2d3d'} />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Bacasime+Antique&family=Inter:wght@400..700&family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Bacasime+Antique&family=Figtree:wght@400..800&family=Inter:wght@400..700&family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
   </head>
-  <body class="auth-page">
+  <body class:list={['auth-page', sky && 'auth-sky']}>
     <div class="auth-shell">
       <aside class="auth-side">
         <div class="auth-glow" aria-hidden="true"></div>
+        {sky && (
+          <div class="auth-mark" aria-hidden="true">
+            {[1, 2, 3].map((i) => <img src={`/sky/mark-${i}.webp`} alt="" width="900" height="900" />)}
+          </div>
+        )}
         <a href="/" class="auth-logo" aria-label="Ascelstack home"><Logo tone="light" size={30} /></a>
         <div class="auth-side-body">
           <span class="auth-eyebrow">{eyebrow}</span>
@@ -60,6 +68,9 @@ const { title, description = 'Sign in to your Ascelstack account.', eyebrow, hea
       </main>
     </div>
     <UiDialogs />
+    <script>
+      if (document.body.classList.contains('auth-sky')) import('../scripts/meadow-wind').then((m) => m.initMeadows());
+    </script>
   </body>
 </html>
 

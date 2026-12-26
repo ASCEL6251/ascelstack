@@ -8,7 +8,11 @@ export const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)
 
 let lenis: Lenis | null = null;
 
+let started = false;
+
 export function initMotion() {
+  if (started) return;
+  started = true;
   document.documentElement.classList.add('js');
 
   if (!reducedMotion && !lenis) {

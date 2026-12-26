@@ -26,11 +26,11 @@ const steps = [
 ];
 ---
 
-<section class="run on-ink" id="automation" data-run aria-labelledby="run-title">
-  <div class="run-sticky">
+<section class="run" id="automation" data-run aria-labelledby="run-title">
+  <div class="run-sticky" data-sticky>
     <div class="wrap run-grid">
       <div class="run-copy">
-        <h2 id="run-title" class="run-title">Watch one order <span>run itself.</span></h2>
+        <h2 id="run-title" class="display run-title" data-split>Watch one order <span>run itself.</span></h2>
 
         <div class="run-progress" aria-hidden="true">
           {steps.map((_, i) => <span data-run-bar={i}><i /></span>)}
@@ -138,6 +138,11 @@ const steps = [
 <style>
   .run {
     position: relative;
+    --ink: #0b1f4b;
+    --ink-raised: rgba(13, 26, 66, 0.9);
+    --accent: #2b6af0;
+    --text-on-ink-muted: rgba(222, 232, 255, 0.82);
+    --line-on-ink: rgba(170, 196, 255, 0.24);
     height: 480vh;
     --bold: var(--font-display);
   }
@@ -152,6 +157,9 @@ const steps = [
     justify-content: center;
     padding-top: var(--nav-h);
   }
+  /* Feathered to nothing at both ends, so no edge shows as the section scrolls in or out */
+  .run-sticky::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(8, 14, 48, 0.62), rgba(8, 14, 48, 0.12) 60%, transparent); -webkit-mask-image: linear-gradient(transparent, rgba(0, 0, 0, 0.3) 9vh, rgba(0, 0, 0, 0.82) 23vh, #000 34vh, #000 calc(100% - 34vh), rgba(0, 0, 0, 0.82) calc(100% - 23vh), rgba(0, 0, 0, 0.3) calc(100% - 9vh), transparent); mask-image: linear-gradient(transparent, rgba(0, 0, 0, 0.3) 9vh, rgba(0, 0, 0, 0.82) 23vh, #000 34vh, #000 calc(100% - 34vh), rgba(0, 0, 0, 0.82) calc(100% - 23vh), rgba(0, 0, 0, 0.3) calc(100% - 9vh), transparent); pointer-events: none; }
+  .run-grid, .run-foot { position: relative; }
   .run-grid {
     width: 100%;
     display: grid;
@@ -162,18 +170,11 @@ const steps = [
 
   /* ---------- Copy ---------- */
   .run-copy { display: grid; gap: 1.5rem; }
-  .run-title {
-    font-family: var(--bold);
-    font-weight: 700;
-    font-size: clamp(2.2rem, 1.3rem + 2.8vw, 4rem);
-    line-height: 1;
-    letter-spacing: -0.035em;
-    margin: 0;
-  }
-  .run-title span { color: var(--tint); }
+  .run-title { font-size: clamp(2.6rem, min(5.2vw, 9.5vh), 5.6rem); margin: 0; }
+  .run-title :global(span .wi) { color: var(--gold); }
 
   .run-progress { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-  .run-progress span { height: 4px; border-radius: 4px; background: rgba(242, 242, 243, 0.12); overflow: hidden; }
+  .run-progress span { height: 4px; border-radius: 4px; background: rgba(222, 232, 255, 0.28); overflow: hidden; }
   .run-progress i { display: block; height: 100%; background: var(--tint); transform: scaleX(0); transform-origin: left; }
 
   .run-steps { display: grid; min-height: 15rem; }
@@ -244,7 +245,7 @@ const steps = [
     overflow: visible;
     pointer-events: none;
   }
-  .board-wires path { fill: none; stroke: rgba(242, 242, 243, 0.12); stroke-width: 2; stroke-dasharray: 4 6; }
+  .board-wires path { fill: none; stroke: rgba(222, 232, 255, 0.34); stroke-width: 2; stroke-dasharray: 4 6; }
   .board-wires path.lit { stroke: var(--tint); stroke-dasharray: none; stroke-linecap: round; }
   .packet { fill: var(--paper); stroke: var(--tint); stroke-width: 3; opacity: 0; }
 
@@ -255,12 +256,12 @@ const steps = [
     align-content: start;
     gap: 0.9rem;
     padding: 1.1rem;
-    border-radius: 20px;
+    border-radius: 24px;
     background: var(--ink-raised);
     border: 1px solid var(--line-on-ink);
     box-shadow: 0 30px 60px -30px rgba(0, 0, 0, 0.6);
-    opacity: 0.35;
-    transform: scale(0.96);
+    opacity: 0.42;
+    transform: scale(0.94);
     transition: opacity 0.5s var(--ease-out), transform 0.6s var(--ease-out), border-color 0.4s, box-shadow 0.5s;
     font-size: 0.88rem;
     min-height: 15.5rem;
@@ -268,8 +269,8 @@ const steps = [
   .wg.is-on {
     opacity: 1;
     transform: none;
-    border-color: rgba(148, 188, 227, 0.55);
-    box-shadow: 0 30px 70px -28px rgba(0, 0, 0, 0.7), 0 0 0 4px rgba(148, 188, 227, 0.1);
+    border-color: rgba(255, 178, 28, 0.85);
+    box-shadow: 0 30px 70px -28px rgba(0, 0, 0, 0.7), 0 0 0 5px rgba(255, 178, 28, 0.16);
   }
   .wg.is-done { opacity: 0.75; transform: none; }
 
@@ -283,7 +284,7 @@ const steps = [
     width: 34px;
     height: 34px;
     border-radius: 10px;
-    background: rgba(148, 188, 227, 0.14);
+    background: rgba(255, 178, 28, 0.16);
   }
   .wg-icon svg { width: 18px; height: 18px; fill: none; stroke: var(--tint); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
@@ -315,7 +316,7 @@ const steps = [
     width: 18px;
     height: 18px;
     border-radius: 50%;
-    background: var(--tint) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.5l2.5 2.5L12 5.5' fill='none' stroke='%231D2D3D' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/12px no-repeat;
+    background: var(--tint) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.5l2.5 2.5L12 5.5' fill='none' stroke='%230b1f4b' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/12px no-repeat;
   }
 
   .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
@@ -325,7 +326,7 @@ const steps = [
     padding: 0.75rem;
     border-radius: 12px;
     background: rgba(242, 242, 243, 0.05);
-    border-left: 3px solid var(--tint);
+    
   }
   .tile small { color: var(--text-on-ink-muted); font-size: 0.74rem; font-weight: 600; }
   .tile b { font-weight: 700; font-size: 0.95rem; }
@@ -336,11 +337,11 @@ const steps = [
   .sum small { color: var(--text-on-ink-muted); font-size: 0.74rem; font-weight: 600; }
   .sum .needs b { color: var(--tint); }
   .spark { display: flex; align-items: end; gap: 5px; height: 46px; }
-  .spark span { flex: 1; height: var(--h); border-radius: 3px 3px 0 0; background: linear-gradient(var(--tint), var(--accent)); }
+  .spark span { flex: 1; height: var(--h); border-radius: 3px 3px 0 0; background: linear-gradient(var(--gold), #ff8a3c); }
   .sum-note {
     padding: 0.55rem 0.7rem;
     border-radius: 10px;
-    background: rgba(148, 188, 227, 0.12);
+    background: rgba(255, 178, 28, 0.16);
     font-weight: 600;
     font-size: 0.8rem;
     line-height: 1.4;
@@ -357,7 +358,7 @@ const steps = [
     .run-sticky { justify-content: flex-start; padding-top: calc(var(--nav-h) + 1rem); }
     .run-grid { grid-template-columns: 1fr; gap: 1.25rem; }
     .run-copy { gap: 0.9rem; }
-    .run-title { font-size: 2rem; }
+    .run-title { font-size: clamp(2.1rem, 9vw, 3.4rem); }
     .run-steps { min-height: 12.5rem; }
     .run-step h3 { font-size: 1.3rem; }
     .run-body { font-size: 0.95rem; line-height: 1.5; }
@@ -376,7 +377,6 @@ const steps = [
     .run-steps { min-height: 7rem; }
   }
   @media (max-width: 480px) {
-    .run-title { font-size: 1.7rem; }
     .run-progress { gap: 4px; }
     .wg { padding: 0.9rem; }
     .sum { gap: 0.35rem; }

@@ -5,40 +5,47 @@ const order: Layer[] = ['build', 'grow', 'run'];
 const byLayer = (l: Layer) => coreCategories.filter((c) => c.layer === l);
 ---
 
-<section class="stack" data-stack aria-label="Introduction">
-  <div class="stack-sticky">
-    <div class="stack-bg" aria-hidden="true"></div>
-    <canvas class="stack-canvas" data-stack-canvas aria-hidden="true"></canvas>
-    <img class="stack-fallback" src="/brand/mark.svg" alt="" aria-hidden="true" data-stack-fallback />
+<section class="hero" data-hero aria-label="Introduction">
+  <div class="hero-sticky" data-sticky>
+    <!-- Survey lines and glass tiles; they drift a little with the pointer -->
+    <div class="hero-lines" data-hero-lines aria-hidden="true">
+      <i class="ln v1"></i><i class="ln v2"></i><i class="ln h1l"></i>
+      <b class="tile t1" data-depth="26"></b><b class="tile t2" data-depth="-18"></b><b class="tile t3" data-depth="40"></b>
+    </div>
+    <div class="hero-shade" aria-hidden="true"></div>
+    <img class="hero-fallback" src="/brand/mark-light.svg" alt="" aria-hidden="true" />
 
-    <div class="stack-copy wrap">
-      <div class="panel panel--intro" data-panel="0">
-        <p class="eyebrow">Software · Growth · Operations</p>
-        <h1 class="display h1">
-          Every layer of your business, <em>built to run itself.</em>
-        </h1>
-        <p class="lead">
-          Ascelstack designs the software, drives the growth and automates the operations, so the work keeps moving
-          when nobody is at the desk.
-        </p>
-        <div class="panel-ctas">
-          <a href="/contact" class="btn">Start a project <span class="arrow">→</span></a>
-          <a href="/services" class="btn btn-ghost">Explore {counts.core} services</a>
+    <div class="hero-copy wrap">
+      <div class="panel panel--intro is-on" data-panel="0">
+        <div class="intro-top">
+          <p class="eyebrow" data-rise data-pinned>Software · Growth · Operations</p>
+          <h1 class="display intro-h" data-split data-pinned style="--wait: 150ms">
+            Every layer of your business, <br class="wide" /><em>built to run itself.</em>
+          </h1>
+        </div>
+        <div class="intro-foot">
+          <p class="lead" data-rise data-pinned style="--d: 9">
+            Ascelstack designs the software, drives the growth and automates the operations, so the work keeps moving
+            when nobody is at the desk.
+          </p>
+          <div class="panel-ctas" data-rise data-pinned style="--d: 11">
+            <a href="/contact" class="btn">Start a project <span class="arrow">→</span></a>
+            <a href="/services" class="btn btn-ghost">Explore {counts.core} services</a>
+          </div>
         </div>
       </div>
 
       {
         order.map((l, i) => (
           <div class="panel panel--layer" data-panel={i + 1}>
-            <p class="eyebrow">{LAYERS[l].label}</p>
-            <h2 class="display h2">{LAYERS[l].title}</h2>
-            <p class="lead">{LAYERS[l].summary}</p>
+            <h2 class="display layer-h" data-split data-pinned>{LAYERS[l].title}</h2>
+            <p class="lead" data-rise data-pinned style="--d: 1">{LAYERS[l].summary}</p>
             <ul class="panel-cats">
-              {byLayer(l).map((c) => (
-                <li>
+              {byLayer(l).map((c, k) => (
+                <li data-rise data-pinned style={`--d: ${2 + k}`}>
                   <a href={`/services/${c.slug}`}>
                     <span>{c.short}</span>
-                    <span class="mono">{String(c.services.length).padStart(2, '0')}</span>
+                    <span class="cat-n">{c.services.length} services <span class="arrow" aria-hidden="true">→</span></span>
                   </a>
                 </li>
               ))}
@@ -48,332 +55,176 @@ const byLayer = (l: Layer) => coreCategories.filter((c) => c.layer === l);
       }
 
       <div class="panel panel--outro" data-panel="4">
-        <p class="eyebrow">The Layered A</p>
-        <h2 class="display h2">Three layers.<br /><em>One stack.</em></h2>
-        <p class="lead">Each layer holds up the next. We build all three, so nothing falls between vendors.</p>
+        <p class="eyebrow" data-rise data-pinned>The Layered A</p>
+        <h2 class="display outro-h" data-split data-pinned>Three layers.<br /><em>One stack.</em></h2>
+        <p class="lead" data-rise data-pinned style="--d: 4">Each layer holds up the next. We build all three, so nothing falls between vendors.</p>
       </div>
     </div>
 
-    <div class="stack-rail" aria-hidden="true">
-      <span data-rail="1">Build</span>
-      <span data-rail="2">Grow</span>
-      <span data-rail="3">Run</span>
-    </div>
-
-    <div class="stack-hint mono" data-hint aria-hidden="true">
-      <span class="hint-line"></span> Scroll to unstack
-    </div>
+    <ol class="hero-rail" aria-hidden="true">
+      {order.map((l, i) => <li data-rail={i + 1}><i></i>{LAYERS[l].title}</li>)}
+    </ol>
   </div>
 </section>
 
 <style>
-  .stack {
-    position: relative;
-    height: 520vh;
-  }
-  .stack-sticky {
-    position: sticky;
-    top: 0;
-    height: 100vh;
-    height: 100svh;
-    overflow: hidden;
-  }
-  .stack-bg {
-    position: absolute;
-    inset: 0;
-    background:
-      radial-gradient(60% 55% at 70% 45%, rgba(148, 188, 227, 0.35), transparent 70%),
-      radial-gradient(40% 40% at 20% 90%, rgba(89, 128, 166, 0.12), transparent 70%),
-      var(--paper);
-  }
-  .stack-bg::after {
-    /* fine engineering grid */
-    content: '';
-    position: absolute;
-    inset: 0;
-    background-image:
-      linear-gradient(var(--line) 1px, transparent 1px),
-      linear-gradient(90deg, var(--line) 1px, transparent 1px);
-    background-size: 64px 64px;
-    mask-image: radial-gradient(70% 60% at 65% 45%, #000 10%, transparent 75%);
-    opacity: 0.5;
-  }
-  .stack-canvas {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-  }
-  .stack-fallback {
-    display: none;
-    position: absolute;
-    right: 8vw;
-    top: 50%;
-    width: min(38vw, 440px);
-    transform: translateY(-50%);
-  }
-  .no-webgl .stack-fallback { display: block; }
-  .no-webgl .stack-canvas { display: none; }
+  .hero { position: relative; height: 560vh; }
+  .hero-sticky { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; }
 
-  .stack-copy {
-    position: relative;
-    height: 100%;
-    pointer-events: none;
+  .hero-lines { position: absolute; inset: 0; transition: opacity 0.8s; }
+  .hero.is-deep .hero-lines { opacity: 0.35; }
+  .ln { position: absolute; background: var(--hair); }
+  .v1, .v2 { top: 0; bottom: 0; width: 1px; }
+  .v1 { left: 14%; } .v2 { right: 14%; }
+  .h1l { left: 0; right: 0; top: var(--nav-h); height: 1px; }
+  .tile {
+    position: absolute;
+    border-radius: 6px;
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.1));
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.24);
+    transform: translate3d(calc(var(--px, 0) * 1px), calc(var(--py, 0) * 1px), 0);
   }
+  .t1 { width: clamp(54px, 6.5vw, 104px); aspect-ratio: 1; left: 14%; top: calc(var(--nav-h) + 44%); }
+  .t2 { width: clamp(40px, 4.4vw, 70px); aspect-ratio: 1; right: calc(14% - 1px); top: var(--nav-h); }
+  .t3 { width: clamp(30px, 3vw, 48px); aspect-ratio: 1; left: calc(14% - clamp(30px, 3vw, 48px)); top: 34%; }
+
+  /* Keeps white text readable: soft at the foot of the hero, from the left on the layer panels. */
+  .hero-shade { position: absolute; inset: 0; pointer-events: none; }
+  .hero.is-deep .hero-shade { mask-image: linear-gradient(#000 45%, transparent); }
+  .hero-shade::before, .hero-shade::after { content: ''; position: absolute; inset: 0; transition: opacity 0.8s; }
+  .hero-shade::before { background: linear-gradient(transparent 58%, rgba(8, 40, 14, 0.62)), linear-gradient(rgba(8, 50, 170, 0.28), transparent 45%); }
+  .hero-shade::after { background: linear-gradient(90deg, rgba(8, 50, 168, 0.78), rgba(8, 50, 168, 0.34) 42%, transparent 62%); opacity: 0; }
+  .hero.is-deep .hero-shade::before { opacity: 0; }
+  .hero.is-deep .hero-shade::after { opacity: 1; }
+
+  .hero-fallback { display: none; position: absolute; left: 50%; top: 56%; width: min(30vw, 280px); transform: translate(-50%, -50%); }
+  :global(.no-webgl) .hero-fallback { display: block; }
+
+  .hero-copy { position: relative; height: 100%; }
   .panel {
     position: absolute;
     left: var(--gutter);
     top: 50%;
-    transform: translateY(-50%);
-    width: min(560px, 46vw);
+    width: min(520px, 42vw);
+    transform: translateY(-46%);
     display: grid;
-    gap: 1.5rem;
-    opacity: 0;
+    gap: 1.35rem;
     visibility: hidden;
+    pointer-events: none;
+    transition: visibility 0s 0.35s;
   }
+  .panel.is-on { visibility: visible; pointer-events: auto; transition: none; }
+
   .panel--intro {
-    opacity: 1;
-    visibility: visible;
-    width: min(660px, 52vw);
-  }
-  .panel :is(a, button) { pointer-events: auto; }
-  .panel-ctas {
+    inset: calc(var(--nav-h) + clamp(1.25rem, 4.5vh, 3.25rem)) var(--gutter) clamp(1.5rem, 4.5vh, 3rem);
+    width: auto;
+    transform: none;
     display: flex;
-    flex-wrap: wrap;
-    gap: 0.75rem;
-    margin-top: 0.5rem;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: center;
+    text-align: center;
   }
-  .panel--layer .h2 { font-size: clamp(3.5rem, 2rem + 6vw, 8rem); line-height: 0.9; }
-  .panel-cats { border-top: 1px solid var(--line); }
+  .intro-top { display: grid; justify-items: center; gap: clamp(0.75rem, 2vh, 1.4rem); }
+  .intro-h { font-size: clamp(2.6rem, min(6.5vw, 11.2vh), 7.4rem); line-height: 0.94; margin: 0; }
+  .intro-foot { display: grid; justify-items: center; gap: 1.25rem; }
+  .intro-foot .lead { max-width: 52ch; font-size: clamp(1rem, 0.9rem + 0.4vw, 1.2rem); line-height: 1.45; }
+  .panel-ctas { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; }
+
+  .layer-h { font-size: clamp(4.5rem, 11.5vw, 12rem); line-height: 0.86; margin-left: -0.05em; }
+  .outro-h { font-size: clamp(3rem, 6.4vw, 7rem); line-height: 0.94; }
+  .panel--outro { width: min(640px, 50vw); }
+  .panel-cats { border-top: 1px solid rgba(255, 255, 255, 0.4); margin-top: 0.5rem; }
   .panel-cats a {
     display: flex;
     justify-content: space-between;
     align-items: baseline;
-    padding: 0.85rem 0;
-    border-bottom: 1px solid var(--line);
-    font-size: 1.05rem;
-    transition: padding 0.4s var(--ease-out), color 0.3s;
+    padding: 0.95rem 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.4);
+    font-size: clamp(1.15rem, 1rem + 0.5vw, 1.4rem);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    transition: padding 0.5s var(--ease-out), color 0.3s;
   }
-  .panel-cats a:hover { padding-left: 0.6rem; color: var(--accent); }
-  .panel-cats .mono { color: var(--text-muted); }
+  .panel-cats a:hover { padding-left: 0.75rem; color: var(--gold); }
+  .cat-n { font-size: 0.95rem; font-weight: 500; letter-spacing: 0; opacity: 0.9; }
+  .cat-n .arrow { display: inline-block; transition: transform 0.4s var(--ease-out); }
+  .panel-cats a:hover .arrow { transform: translateX(5px); }
 
-  .stack-rail {
+  .hero-rail {
     position: absolute;
     right: var(--gutter);
     top: 50%;
     transform: translateY(-50%);
     display: grid;
-    gap: 1.25rem;
-    font-family: var(--font-mono);
-    font-size: 0.7rem;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--text-muted);
+    gap: 1rem;
+    font-weight: 600;
+    font-size: 0.95rem;
+    padding: 0.9rem 1rem;
+    border-radius: 20px;
+    background: rgba(10, 47, 134, 0.62);
+    opacity: 0;
+    transition: opacity 0.5s;
   }
-  .stack-rail span {
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
-    justify-content: flex-end;
-    opacity: 0.35;
-    transition: opacity 0.4s, color 0.4s;
-  }
-  .stack-rail span::after {
-    content: '';
-    width: 18px;
-    height: 2px;
-    background: currentColor;
-    transition: width 0.5s var(--ease-out);
-  }
-  .stack-rail span.on { opacity: 1; color: var(--ink); }
-  .stack-rail span.on::after { width: 36px; background: var(--accent); }
+  .hero.is-deep .hero-rail { opacity: 1; }
+  .hero-rail li { display: flex; align-items: center; justify-content: flex-end; flex-direction: row-reverse; gap: 0.6rem; opacity: 0.8; transition: opacity 0.4s; }
+  .hero-rail i { width: 10px; height: 10px; border-radius: 50%; border: 2px solid #fff; transition: background 0.4s, border-color 0.4s, transform 0.5s var(--ease-out); }
+  .hero-rail .on { opacity: 1; }
+  .hero-rail .on i { background: var(--gold); border-color: var(--gold); transform: scale(1.35); }
 
-  .stack-hint {
-    position: absolute;
-    left: var(--gutter);
-    bottom: 2rem;
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    color: var(--text-muted);
-    text-transform: uppercase;
+  @media (max-width: 899px), (max-aspect-ratio: 19/20) {
+    .panel, .panel--outro { width: auto; right: var(--gutter); top: auto; bottom: max(1.5rem, env(safe-area-inset-bottom)); transform: none; gap: 0.8rem; }
+    .panel--intro { inset: calc(var(--nav-h) + 1.25rem) var(--gutter) max(1.25rem, env(safe-area-inset-bottom)); }
+    .intro-h { font-size: clamp(2.5rem, min(11.4vw, 7vh), 5.5rem); }
+    .intro-h .wide { display: none; }
+    .layer-h { font-size: clamp(4rem, 21vw, 9rem); }
+    .outro-h { font-size: clamp(2.8rem, 12.5vw, 6rem); }
+    .panel-cats a { padding: 0.75rem 0; }
+    .hero-rail, .t3 { display: none; }
+    .v1 { left: 8%; } .v2 { right: 8%; }
+    .t1 { left: 8%; } .t2 { right: 8%; }
+    .hero-shade::after { background: linear-gradient(transparent 30%, rgba(8, 50, 168, 0.82) 62%); }
   }
-  .hint-line {
-    width: 1px;
-    height: 36px;
-    background: linear-gradient(var(--accent), transparent);
-    animation: hint 2s var(--ease-out) infinite;
-    transform-origin: top;
-  }
-  @keyframes hint {
-    0% { transform: scaleY(0); }
-    60% { transform: scaleY(1); opacity: 1; }
-    100% { transform: scaleY(1); opacity: 0; }
-  }
-
-  @media (max-width: 900px) {
-    .panel,
-    .panel--intro {
-      width: auto;
-      right: var(--gutter);
-      top: auto;
-      bottom: 4.5rem;
-      transform: none;
-      gap: 1rem;
-    }
-    .panel--intro .h1 { font-size: clamp(2.4rem, 1.5rem + 5vw, 3.5rem); }
-    .panel-cats a { padding: 0.55rem 0; font-size: 0.95rem; }
-    .stack-rail { display: none; }
-    .panel--intro .lead { font-size: 1rem; }
-    .panel-ctas .btn { padding: 0.8rem 1.15rem; font-size: 0.875rem; }
-    .panel--layer .h2 { font-size: clamp(2.5rem, 2rem + 3vw, 3.25rem); }
-    .panel .lead { font-size: 1rem; }
-    .stack-fallback { right: 50%; top: 28%; width: 44vw; transform: translate(50%, -50%); }
-    .stack-hint { display: none; }
-  }
-
   @media (max-width: 500px) {
-    .panel,
-    .panel--intro {
-      bottom: max(2.25rem, calc(env(safe-area-inset-bottom, 0px) + 1.5rem));
-      gap: 0.75rem;
-    }
-    .panel-ctas {
-      flex-direction: column;
-      width: 100%;
-    }
-    .panel-ctas .btn {
-      width: 100%;
-      justify-content: center;
-    }
+    .panel-ctas { display: grid; width: 100%; gap: 0.6rem; }
+    .panel-ctas .btn { justify-content: center; }
+    .intro-foot { width: 100%; gap: 1rem; }
+  }
+  @media (max-height: 640px) and (min-width: 900px) {
+    .intro-foot .lead { display: none; }
+    .panel-cats a { padding: 0.55rem 0; }
   }
 </style>
 
 <script>
-  import { gsap, reducedMotion } from '../../scripts/motion';
-  import { ScrollTrigger } from 'gsap/ScrollTrigger';
+  import { ScrollTrigger, reducedMotion } from '../../scripts/motion';
 
-  const section = document.querySelector<HTMLElement>('[data-stack]')!;
-  const canvas = section.querySelector<HTMLCanvasElement>('[data-stack-canvas]')!;
-  const panels = gsap.utils.toArray<HTMLElement>('[data-panel]', section);
-  const rail = gsap.utils.toArray<HTMLElement>('[data-rail]', section);
-  const hint = section.querySelector('[data-hint]');
+  const section = document.querySelector<HTMLElement>('[data-hero]')!;
+  const panels = [...section.querySelectorAll<HTMLElement>('[data-panel]')];
+  const rail = [...section.querySelectorAll<HTMLElement>('[data-rail]')];
+  // Scroll share at which each panel takes over; −1 means "between panels".
+  const at = (p: number) => (p < 0.11 ? 0 : p < 0.17 ? -1 : p < 0.38 ? 1 : p < 0.6 ? 2 : p < 0.81 ? 3 : p < 0.85 ? -1 : 4);
 
-  const supportsWebGL = (() => {
-    try {
-      const c = document.createElement('canvas');
-      return !!(c.getContext('webgl2') || c.getContext('webgl'));
-    } catch {
-      return false;
-    }
-  })();
+  let now = 0;
+  const show = (i: number) => {
+    if (i === now) return;
+    now = i;
+    panels.forEach((el, k) => el.classList.toggle('is-on', k === i));
+    rail.forEach((el, k) => el.classList.toggle('on', k + 1 === i || i === 4));
+    section.classList.toggle('is-deep', i !== 0);
+  };
+  ScrollTrigger.create({ trigger: section, start: 'top top', end: 'bottom bottom', onUpdate: (s) => show(at(s.progress)), onRefresh: (s) => show(at(s.progress)) });
 
-  async function init() {
-    let stack: import('../../scripts/stack-scene').Stack | null = null;
-    if (supportsWebGL && !reducedMotion) {
-      const { createStack } = await import('../../scripts/stack-scene');
-      stack = createStack(canvas);
-    }
-    if (!stack) section.classList.add('no-webgl');
-
-    const narrow = () => window.innerWidth < 900;
-
-    const tl = gsap.timeline({
-      defaults: { ease: 'power2.inOut' },
-      scrollTrigger: {
-        trigger: section,
-        start: 'top top',
-        end: 'bottom bottom',
-        scrub: reducedMotion ? true : 0.8,
-        invalidateOnRefresh: true,
-        onUpdate(self) {
-          const p = self.progress;
-          const active = p < 0.2 ? 0 : p < 0.41 ? 1 : p < 0.62 ? 2 : p < 0.86 ? 3 : 0;
-          rail.forEach((r, i) => r.classList.toggle('on', i + 1 === active));
-          hint && gsap.set(hint, { autoAlpha: p > 0.03 ? 0 : 1 });
-        },
-      },
-    });
-
-    // ---- DOM panels (each step is reversible because the timeline is scrubbed)
-    const show = (el: HTMLElement, at: number) =>
-      tl.fromTo(el, { autoAlpha: 0, y: 40 }, { autoAlpha: 1, y: 0, duration: 0.05, ease: 'power3.out' }, at);
-    const hide = (el: HTMLElement, at: number) =>
-      tl.to(el, { autoAlpha: 0, y: -40, duration: 0.05, ease: 'power3.in' }, at);
-
-    tl.set({}, {}, 1); // timeline length = 1 so positions read as progress
-    hide(panels[0], 0.12);
-    show(panels[1], 0.19);
-    hide(panels[1], 0.37);
-    show(panels[2], 0.41);
-    hide(panels[2], 0.58);
-    show(panels[3], 0.62);
-    hide(panels[3], 0.8);
-    show(panels[4], 0.88);
-
-    if (!stack) return;
-    const { group, layers, materials, edges, state } = stack;
-
-    // ---- Placement: mark sits to the right on desktop, top on mobile
-    const place = () => {
-      state.offsetX = narrow() ? 0 : 2.3;
-      // On phones the mark sits in the top third, clear of the copy.
-      const vis = Math.tan((14 * Math.PI) / 180) * 21; // half-height in world units at camera z=21
-      state.offsetY = narrow() ? vis * (1 - (210 / window.innerHeight) * 2) : 0;
-      state.scale = narrow() ? 0.62 : 1;
-    };
-    place();
-    window.addEventListener('resize', place);
-
-    group.rotation.set(0.05, -0.35, 0);
-
-    // Positions for the "unstacked" state: layers fan out in depth and height.
-    const spread = [
-      { y: 1.3, z: 1.6, rx: 0.12 },
-      { y: 0, z: 0, rx: 0 },
-      { y: -1.3, z: -1.6, rx: -0.12 },
-    ];
-
-    // 0 → 0.17 : unstack and turn to a three-quarter view
-    tl.to(group.rotation, { x: -0.42, y: -0.75, duration: 0.17 }, 0);
-    layers.forEach((l, i) => {
-      tl.to(l.position, { y: spread[i].y, z: spread[i].z, duration: 0.17 }, 0);
-      tl.to(l.rotation, { x: spread[i].rx, duration: 0.17 }, 0);
-    });
-
-    // Focus each layer in turn: pull it forward, dim the others.
-    const focus = (idx: number, at: number) => {
-      // Re-centre the group on the active layer so it stays in frame.
-      const lift = spread[idx].y + (spread[idx].z + 0.8) * 0.41;
-      tl.to(group.position, { y: -lift * 0.9, duration: 0.06 }, at);
-      layers.forEach((l, i) => {
-        const on = i === idx;
-        tl.to(l.position, { x: on ? -0.35 : 0, z: spread[i].z + (on ? 0.8 : 0), duration: 0.06 }, at);
-        tl.to(l.scale, { x: on ? 1.08 : 1, y: on ? 1.08 : 1, z: on ? 1.08 : 1, duration: 0.06 }, at);
-        tl.to(materials[i], { opacity: on ? 1 : 0.28, duration: 0.06 }, at);
-        tl.to(edges[i], { opacity: on ? 0.35 : 0.06, duration: 0.06 }, at);
+  if (!reducedMotion && window.matchMedia('(hover: hover)').matches) {
+    const tiles = [...section.querySelectorAll<HTMLElement>('[data-depth]')];
+    window.addEventListener('pointermove', (e) => {
+      if (now !== 0) return;
+      const x = e.clientX / window.innerWidth - 0.5;
+      const y = e.clientY / window.innerHeight - 0.5;
+      tiles.forEach((t) => {
+        t.style.setProperty('--px', String(x * Number(t.dataset.depth)));
+        t.style.setProperty('--py', String(y * Number(t.dataset.depth)));
       });
-    };
-    focus(0, 0.19);
-    tl.to(group.rotation, { y: -0.25, duration: 0.2 }, 0.2);
-    focus(1, 0.41);
-    tl.to(group.rotation, { y: 0.25, duration: 0.2 }, 0.41);
-    focus(2, 0.62);
-    tl.to(group.rotation, { y: 0.55, x: -0.25, duration: 0.2 }, 0.62);
-
-    // 0.82 → 0.95 : restack into the mark, face forward
-    tl.to(group.rotation, { x: 0, y: Math.PI * 2 - 0.2, duration: 0.13 }, 0.82);
-    tl.to(group.position, { y: 0, duration: 0.13 }, 0.82);
-    layers.forEach((l, i) => {
-      tl.to(l.position, { x: 0, y: 0, z: 0, duration: 0.13 }, 0.82);
-      tl.to(l.rotation, { x: 0, duration: 0.13 }, 0.82);
-      tl.to(l.scale, { x: 1, y: 1, z: 1, duration: 0.13 }, 0.82);
-      tl.to(materials[i], { opacity: 1, duration: 0.08 }, 0.82);
-      tl.to(edges[i], { opacity: 0.18, duration: 0.08 }, 0.82);
-    });
-
-    ScrollTrigger.refresh();
+    }, { passive: true });
   }
-
-  init();
 </script>

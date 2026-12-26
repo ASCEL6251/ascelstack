@@ -1,5 +1,5 @@
 /**
- * Contact page: the enquiry form opens first, in a popup.
+ * Contact page: the enquiry form opens first, filling the whole screen.
  * The visitor answers it step by step, or presses "Skip for now" and the very same
  * form (with anything already typed) goes back into the page, next to the email,
  * phone and office details.
@@ -72,6 +72,20 @@ export function contactPopup(form: HTMLElement) {
   };
 
   pop.querySelectorAll('[data-cpop-skip]').forEach((b) => b.addEventListener('click', close));
+
+  // The sky behind the form moves from day to night as the visitor answers, and the mark assembles.
+  const steps = [...form.querySelectorAll<HTMLElement>('[data-step]')];
+  const paint = () => {
+    const sent = !!form.querySelector<HTMLElement>('[data-wiz-done]:not([hidden])');
+    const at = Math.max(0, steps.findIndex((s) => !s.hidden));
+    const p = sent ? 1 : at / Math.max(1, steps.length - 1);
+    pop.style.setProperty('--p', p.toFixed(3));
+    pop.dataset.sky = sent || p < 0.4 ? 'day' : p < 0.8 ? 'dusk' : 'night';
+    if (!pop.hidden) pop.querySelector('.cpop-panel')?.scrollTo({ top: 0 });
+  };
+  const watch = new MutationObserver(paint);
+  [...steps, form.querySelector('[data-wiz-done]')].forEach((el) => el && watch.observe(el, { attributes: true, attributeFilter: ['hidden'] }));
+  paint();
 
   // Once the message is sent, "Skip for now" becomes a plain close.
   const done = form.querySelector<HTMLElement>('[data-wiz-done]');

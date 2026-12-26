@@ -1,6 +1,7 @@
 ---
 import Logo from './Logo.astro';
 import { coreCategories, counts } from '../data/catalog';
+import { office } from '../data/office';
 const year = new Date().getFullYear();
 ---
 
@@ -13,6 +14,10 @@ const year = new Date().getFullYear();
           One stack for the whole business. {counts.core} services live today, more on the way.
         </p>
         <a href="mailto:support@ascelstack.com" class="footer-mail">support@ascelstack.com</a>
+        <address class="footer-office">
+          <span class="mono footer-office-h">{office.label}</span>
+          {office.street},<br />{office.region}
+        </address>
       </div>
 
       <div class="footer-cols">
@@ -90,6 +95,13 @@ const year = new Date().getFullYear();
     transition: border-color 0.3s, color 0.3s;
   }
   .footer-mail:hover { color: var(--tint); border-color: var(--tint); }
+  .footer-office {
+    margin-top: 1.75rem;
+    font-style: normal;
+    line-height: 1.6;
+    color: var(--text-on-ink-muted);
+  }
+  .footer-office-h { display: block; margin-bottom: 0.4rem; color: var(--tint); }
   .footer-cols {
     display: grid;
     grid-template-columns: repeat(3, 1fr);

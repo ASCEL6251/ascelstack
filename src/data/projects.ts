@@ -49,7 +49,7 @@ export const projects: Project[] = [
       "Ranaghat's first premium gaming hub, online: a cinematic 3D hero, live PS5 arena availability, quick slot reservations, café menu and pricing in one bold, dark experience.",
     services: ['Brand experience', 'Web development', 'Booking flow', '3D & motion'],
     stack: ['Next.js', 'Tailwind CSS', 'Three.js'],
-    image: '/projects/virtux.jpg',
+    image: '/projects/virtux-gaming-hub.webp',
     url: 'https://www.virtuxgaminghub.com',
   },
   {

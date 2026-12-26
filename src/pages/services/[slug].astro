@@ -20,7 +20,7 @@ const layer = LAYERS[cat.layer];
 ---
 
 <Base title={cat.name} description={`${cat.blurb} ${cat.services.length} services from Ascelstack.`} navTone={cat.layer === 'build' ? 'light' : 'dark'}>
-  <section class:list={['hero', `hero--${cat.layer}`]}>
+  <section class:list={['sky-hero', 'hero', `hero--${cat.layer}`]}>
     <div class="wrap hero-inner">
       <a href="/services" class="mono hero-back" data-reveal>← All services</a>
       <p class="eyebrow" data-reveal>
@@ -58,7 +58,7 @@ const layer = LAYERS[cat.layer];
 
     {cat.services[0]?.notes && <p class="note">Note: {cat.services[0].notes}</p>}
 
-    <aside class="bundle on-ink">
+    <aside class="sky-cta bundle on-ink">
       <div>
         <p class="eyebrow">Need more than one?</p>
         <h2 class="display h3">Most clients combine services from all three layers.</h2>

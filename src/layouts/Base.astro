@@ -2,6 +2,7 @@
 import UiDialogs from '../components/UiDialogs.astro';
 import GoogleTag from '../components/GoogleTag.astro';
 import '../styles/global.css';
+import '../styles/sky.css';
 import Nav from '../components/Nav.astro';
 import Footer from '../components/Footer.astro';
 import CartUI from '../components/CartUI.astro';
@@ -12,8 +13,10 @@ interface Props {
   description?: string;
   /** Nav starts transparent over a light hero. */
   navTone?: 'light' | 'dark';
-  /** 'brand' keeps the original landing-page look; 'panel' (default) uses the client-panel type system inside <main>. */
-  look?: 'brand' | 'panel';
+  /** 'sky' is the landing page (3D world behind transparent sections); 'brand' is the older serif look; 'panel' (default) uses the client-panel type system inside <main>. */
+  look?: 'brand' | 'panel' | 'sky';
+  /** Sky theme (colours, type, cards) on top of the panel look. On by default for every public page. */
+  sky?: boolean;
 }
 
 const {
@@ -21,6 +24,7 @@ const {
   description = 'Ascelstack builds, grows and runs businesses: software, web and apps, marketing and brand, operations, AI automation and compliance — under one roof.',
   navTone = 'light',
   look = 'panel',
+  sky = look === 'panel',
 } = Astro.props;
 
 const fullTitle = title ? `${title} · Ascelstack` : 'Ascelstack — Build, grow and run your business on one stack';
@@ -45,7 +49,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <meta name="apple-mobile-web-app-title" content="AscelStack" />
     <link rel="manifest" href="/site.webmanifest" />
     <link rel="sitemap" href="/sitemap.xml" />
-    <meta name="theme-color" content="#1D1D1D" />
+    <meta name="theme-color" content="#1557D8" />
 
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Ascelstack" />
@@ -56,11 +60,12 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Bacasime+Antique&family=Inter:wght@400..700&family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Bacasime+Antique&family=Figtree:wght@400..800&family=Inter:wght@400..700&family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
       rel="stylesheet"
     />
   </head>
-  <body class={look === 'panel' ? 'ui-panel' : undefined}>
+  <body class:list={[{ 'ui-panel': look === 'panel', 'look-sky': look === 'sky', 'ui-sky': sky }]}>
+    <slot name="backdrop" />
     <Nav tone={navTone} />
     <main id="main">
       <slot />
@@ -72,6 +77,8 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <script>
       import { initMotion } from '../scripts/motion';
       initMotion();
+      // Pages with a painted hill get the landing page's wind; the landing page has its own 3D world.
+      if (document.querySelector('.sky-hero, .sky-cta')) import('../scripts/meadow-wind').then((m) => m.initMeadows());
     </script>
     <UiDialogs />
   </body>

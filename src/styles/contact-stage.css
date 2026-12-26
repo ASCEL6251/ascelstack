@@ -1,0 +1,223 @@
+/* ==========================================================================
+   Contact page: the enquiry form as a full-screen scene.
+   One question at a time over the sky, which moves from day to dusk to night.
+   ========================================================================== */
+html.cpop-lock, html.cpop-lock body { overflow: hidden; }
+
+.ui-sky.ui-panel #main .cpop {
+  --text: #fff;
+  --ink: #fff;
+  --text-muted: rgba(255, 255, 255, 0.92);
+  --accent: #ffd27a;
+  --line: rgba(255, 255, 255, 0.34);
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  overflow: hidden;
+  color: #fff;
+  background: #1c63e0;
+  opacity: 0;
+  transition: opacity 0.45s;
+}
+.ui-sky.ui-panel #main .cpop[hidden] { display: none; }
+.ui-sky.ui-panel #main .cpop.is-in { opacity: 1; }
+
+/* ---------- Scene */
+#main .cpop-scene { position: absolute; inset: 0; overflow: hidden; }
+#main .cpop-sky {
+  position: absolute;
+  inset: -2% -7%;
+  background: 50% 100% / cover no-repeat;
+  /* The view pans a little with every answer. */
+  transform: translate3d(calc(5% - var(--p, 0) * 10%), 0, 0) scale(1.06);
+  transition: transform 1.6s var(--ease-out), opacity 1.6s ease;
+}
+#main .cpop-sky--day { background-image: url('/sky/meadow.webp'); }
+#main .cpop-sky--dusk { background-image: url('/sky/meadow-dusk.webp'); }
+#main .cpop-sky--night { background-image: url('/sky/night.webp'); }
+#main .cpop:not([data-sky='day']) .cpop-sky--day { opacity: 0; }
+#main .cpop[data-sky='night'] .cpop-sky--dusk { opacity: 0; }
+#main .cpop-scene::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(8, 38, 130, 0.86), rgba(8, 38, 130, 0.66) 52%, rgba(8, 38, 130, 0.08) 82%);
+  transition: background-color 1s;
+}
+#main .cpop:not([data-sky='day']) .cpop-scene::after {
+  background: linear-gradient(90deg, rgba(22, 18, 78, 0.84), rgba(22, 18, 78, 0.62) 52%, rgba(22, 18, 78, 0.08) 82%);
+}
+/* The mark starts apart and closes up as the brief fills in. */
+#main .cpop-mark {
+  position: absolute;
+  right: 3vw;
+  bottom: 12vh;
+  width: min(32vw, 62vh);
+  aspect-ratio: 1;
+  z-index: 1;
+  animation: cpop-float 7s ease-in-out infinite alternate;
+}
+#main .cpop-mark img { position: absolute; inset: 0; width: 100%; height: 100%; transition: transform 1.2s var(--ease-out); }
+#main .cpop-mark img:nth-child(1) { transform: translate(calc((1 - var(--p, 0)) * 7%), calc((1 - var(--p, 0)) * -15%)) rotate(calc((1 - var(--p, 0)) * 9deg)); z-index: 3; }
+#main .cpop-mark img:nth-child(2) { transform: translate(calc((1 - var(--p, 0)) * -4%), calc((1 - var(--p, 0)) * -6%)) rotate(calc((1 - var(--p, 0)) * -4deg)); z-index: 2; }
+@keyframes cpop-float { to { transform: translateY(-12px); } }
+
+/* ---------- Frame */
+#main .cpop-panel {
+  position: relative;
+  height: 100dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  padding: max(1.25rem, env(safe-area-inset-top)) clamp(1.15rem, 5vw, 5.5rem) max(1.25rem, env(safe-area-inset-bottom));
+}
+#main .cpop-top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.ui-sky.ui-panel #main .cpop-k { display: inline-flex; align-items: center; gap: 0.6rem; font-size: 1rem; color: #fff; }
+#main .cpop-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--gold); }
+#main .cpop-x {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  color: #0b1f4b;
+  font-size: 1.6rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.3s var(--ease-out);
+}
+#main .cpop-x:hover { background: var(--gold); transform: rotate(90deg); }
+#main .cpop-slot { display: grid; align-items: center; padding-block: clamp(1rem, 3vh, 2.5rem); }
+#main .cpop-foot { display: flex; align-items: center; gap: 0.4rem 1.1rem; flex-wrap: wrap; }
+#main .cpop-skip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 46px;
+  padding: 0 1.3rem;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(6, 20, 70, 0.55);
+  color: #fff;
+  font: 600 0.98rem var(--font-body);
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+}
+#main .cpop-skip:hover { background: #fff; color: #0b1f4b; }
+#main .cpop-note { font-size: 0.92rem; color: rgba(255, 255, 255, 0.92); }
+.ui-sky.ui-panel #main .cpop :focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+
+/* ---------- The form, without its card */
+.ui-sky.ui-panel #main .cpop .form {
+  width: min(780px, 100%);
+  min-height: 0;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+#main .cpop .wz-track { height: 5px; background: rgba(255, 255, 255, 0.24); margin-bottom: clamp(1.25rem, 4vh, 2.75rem); }
+#main .cpop .wz-bar { background: var(--gold); }
+.ui-sky.ui-panel #main .cpop :is(.wz-kicker, .wz-count) { color: #fff; font-size: 0.98rem; text-transform: none; letter-spacing: 0; }
+.ui-sky.ui-panel #main .cpop .wz-n { color: var(--gold); font-size: 1rem; }
+.ui-sky.ui-panel #main .cpop .wz-q { font-size: clamp(2rem, min(1.2rem + 3vw, 7.4vh), 4.1rem); line-height: 1; letter-spacing: -0.045em; color: #fff; text-wrap: balance; }
+.ui-sky.ui-panel #main .cpop .wz-q:focus-visible { outline: 0; }
+#main .cpop .wz-help { margin-top: 0; font-size: 1.1rem; color: rgba(255, 255, 255, 0.94); }
+#main .cpop .wz-step { min-height: 0; gap: clamp(0.7rem, 1.8vh, 1.15rem); }
+#main .cpop .wz-body { gap: clamp(1rem, 2.6vh, 1.75rem); }
+#main .cpop .wz-options { gap: 0.6rem; }
+#main .cpop .wz-opt {
+  min-height: 54px;
+  padding: 0.7rem 1.1rem 0.7rem 0.8rem;
+  border: 0;
+  border-radius: 18px;
+  background: #fff;
+  color: #0b1f4b;
+  font-size: 1.05rem;
+  transition: background 0.2s, transform 0.25s var(--ease-out);
+}
+#main .cpop .wz-opt:hover { transform: translateX(6px); }
+#main .cpop .wz-opt kbd { width: 1.9rem; height: 1.9rem; border: 0; border-radius: 9px; background: #e2ecff; color: #1557d8; }
+#main .cpop .wz-tick { border-color: #9db3dc; }
+#main .cpop .wz-opt:has(input:checked) { background: var(--gold); }
+#main .cpop .wz-opt:has(input:checked) kbd { background: #0b1f4b; color: #fff; }
+#main .cpop .wz-opt:has(input:checked) .wz-tick { background-color: #0b1f4b; border-color: #0b1f4b; }
+#main .cpop .wz-opt:has(input:focus-visible) { outline: 3px solid var(--gold); outline-offset: 3px; }
+.ui-sky.ui-panel #main .cpop .field > .mono { color: #fff; text-transform: none; font-size: 1rem; }
+.ui-sky.ui-panel #main .cpop .wz-field :is(input, textarea) {
+  padding: 1.05rem 1.3rem;
+  border: 0;
+  border-radius: 20px;
+  background: #fff;
+  color: #0b1f4b;
+  font-size: 1.25rem;
+}
+.ui-sky.ui-panel #main .cpop .wz-field :is(input, textarea)::placeholder { color: #5b6c95; opacity: 1; }
+.ui-sky.ui-panel #main .cpop .wz-field :is(input, textarea):focus { box-shadow: 0 0 0 4px var(--gold); }
+.ui-sky.ui-panel #main .cpop :is(.wz-hint, .wz-enter, .wz-enter b) { color: #fff; font-size: 0.92rem; }
+#main .cpop .wz-err { justify-self: start; padding: 0.5rem 0.9rem; border-radius: 12px; background: #fff; color: #a3281c; font-weight: 600; }
+#main .cpop .form-picked { background: #0b1f4b; color: #fff; }
+#main .cpop .wz-summary { border: 0; border-radius: 22px; background: #fff; color: #0b1f4b; }
+#main .cpop .wz-row { border-color: #dbe5f5; }
+#main .cpop :is(.wz-row-q, .wz-empty) { color: #51618a; }
+#main .cpop .wz-row-q { font: 600 0.88rem var(--font-body); text-transform: none; }
+#main .cpop .wz-edit { color: #1557d8; }
+#main .cpop .wz-legal { color: #fff; font-size: 0.92rem; }
+.ui-sky.ui-panel #main .cpop .btn { min-height: 56px; padding-inline: 1.8rem; font-size: 1.1rem; }
+.ui-sky.ui-panel #main .cpop .wz-next { background: var(--gold); border-color: var(--gold); }
+.ui-sky.ui-panel #main .cpop .btn-ghost { --fg: #0b1f4b; border-color: transparent; }
+
+/* Each question arrives line by line */
+#main .cpop .wz-in-f, #main .cpop .wz-in-b { animation: none; }
+#main .cpop :is(.wz-in-f, .wz-in-b) > *,
+#main .cpop :is(.wz-in-f, .wz-in-b) .wz-opt { animation: cpop-rise 0.6s var(--ease-out) backwards; }
+#main .cpop .wz-in-b > *, #main .cpop .wz-in-b .wz-opt { --from: -26px; }
+#main .cpop .wz-step > :nth-child(2) { animation-delay: 0.06s; }
+#main .cpop .wz-step > :nth-child(n + 3) { animation-delay: 0.12s; }
+#main .cpop .wz-opt:nth-child(n + 2) { animation-delay: 0.17s; }
+#main .cpop .wz-opt:nth-child(n + 4) { animation-delay: 0.23s; }
+#main .cpop .wz-opt:nth-child(n + 6) { animation-delay: 0.29s; }
+@keyframes cpop-rise { from { opacity: 0; transform: translateY(var(--from, 26px)); } }
+
+/* Sending and sent */
+#main .cpop .wz-loader { position: fixed; border-radius: 0; background: rgba(9, 24, 78, 0.93); }
+#main .cpop .wz-loader-text { color: #fff; font-size: clamp(1.5rem, 1.2rem + 1.4vw, 2.4rem); font-weight: 700; letter-spacing: -0.03em; }
+#main .cpop .wz-loader-bar { background: rgba(255, 255, 255, 0.24); }
+#main .cpop .wz-loader-bar span { background: var(--gold); }
+#main .cpop .wz-done { min-height: 0; padding: 0; align-items: flex-start; text-align: left; background: none; }
+#main .cpop .done-icon { background: #fff; border: 0; }
+.ui-sky.ui-panel #main .cpop .wz-done h2 { font-size: clamp(2.6rem, 1.6rem + 4vw, 5rem); color: #fff; }
+#main .cpop :is(.done-lead, .done-sub) { color: #fff; }
+#main .cpop .ticket-box { background: #0b1f4b; color: #fff; }
+
+@media (max-width: 900px) {
+  #main .cpop-sky { background-position: 34% 100%; }
+  #main .cpop-sky--day { background-image: url('/sky/meadow-sm.webp'); }
+  #main .cpop-sky--dusk { background-image: url('/sky/meadow-dusk-sm.webp'); }
+  #main .cpop-sky--night { background-image: url('/sky/night-sm.webp'); }
+  #main .cpop-mark { display: none; }
+  #main .cpop-scene::after { background: rgba(8, 38, 130, 0.6); }
+  #main .cpop:not([data-sky='day']) .cpop-scene::after { background: rgba(22, 18, 78, 0.6); }
+}
+@media (max-width: 600px) {
+  #main .cpop-slot { align-items: start; }
+  #main .cpop .wz-help { font-size: 1rem; }
+  #main .cpop .wz-opt { min-height: 50px; padding-block: 0.5rem; }
+  .ui-sky.ui-panel #main .cpop .wz-field :is(input, textarea) { font-size: 1.1rem; }
+  /* Back / Continue stay under the thumb, as in the old popup */
+  #main .cpop .wz-nav { position: sticky; bottom: 0; }
+  #main .cpop-skip { width: 100%; justify-content: center; }
+  #main .cpop-foot { justify-content: center; text-align: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-sky.ui-panel #main .cpop, #main .cpop-sky, #main .cpop-mark img { transition: none; }
+  #main .cpop-mark { animation: none; }
+  #main .cpop :is(.wz-in-f, .wz-in-b) > *, #main .cpop :is(.wz-in-f, .wz-in-b) .wz-opt { animation: none; }
+}

@@ -2,6 +2,7 @@
 import Base from '../layouts/Base.astro';
 import Logo from '../components/Logo.astro';
 import { counts } from '../data/catalog';
+import { office } from '../data/office';
 
 const stats = [
   { value: `${counts.core}`, label: 'Live services', sub: 'Across 8 core disciplines today' },
@@ -89,7 +90,7 @@ const comparison = [
   description="Ascelstack replaces the agency patchwork with one connected stack. Software, marketing, operations, AI automation, and compliance under one roof."
 >
   <!-- Hero -->
-  <section class="about-hero">
+  <section class="sky-hero about-hero">
     <div class="wrap">
       <div class="hero-content">
         <p class="eyebrow" data-reveal>About Ascelstack</p>
@@ -337,8 +338,22 @@ const comparison = [
     </div>
   </section>
 
+  <!-- Office -->
+  <section class="section office-section">
+    <div class="wrap office-grid">
+      <div class="office-head">
+        <p class="eyebrow" data-reveal>Our office</p>
+        <h2 class="display h2" data-reveal>{office.city}</h2>
+      </div>
+      <address class="office-card" data-reveal>
+        <span class="mono office-label">{office.label}</span>
+        <span class="display office-addr">{office.street},{' '}<br />{office.region}</span>
+      </address>
+    </div>
+  </section>
+
   <!-- Final CTA -->
-  <section class="section about-cta">
+  <section class="section sky-cta about-cta">
     <div class="wrap cta-wrap" data-reveal>
       <p class="eyebrow">Ready for clarity?</p>
       <h2 class="display h1 cta-h1">
@@ -763,6 +778,30 @@ const comparison = [
     font-size: 0.88rem;
     line-height: 1.65;
     color: var(--text-on-ink-muted);
+  }
+
+  /* ------------------------------------------------------------- Office */
+  .office-grid {
+    display: grid;
+    grid-template-columns: 5fr 7fr;
+    gap: clamp(1.75rem, 5vw, 6rem);
+    align-items: center;
+  }
+  .office-head { display: grid; gap: 1.25rem; }
+  .office-card {
+    display: grid;
+    gap: 0.9rem;
+    padding: clamp(1.5rem, 3vw, 2.5rem);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-l);
+    background: var(--paper-raised);
+    font-style: normal;
+  }
+  .office-label { color: var(--accent); }
+  .office-addr { font-size: clamp(1.2rem, 1rem + 0.9vw, 1.7rem); line-height: 1.4; color: var(--ink); }
+  @media (max-width: 900px) {
+    .office-grid { grid-template-columns: 1fr; }
+    .office-addr br { display: none; }
   }
 
   /* ------------------------------------------------------------- CTA */

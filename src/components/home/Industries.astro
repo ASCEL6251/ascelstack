@@ -4,12 +4,12 @@ const n = industries.length;
 ---
 
 <section class="ind" id="industries" aria-labelledby="ind-title" data-ind style={`--n:${n}`}>
-  <div class="ind-sticky">
+  <div class="ind-sticky" data-sticky>
     <div class="wrap ind-frame">
       <header class="ind-head">
         <div>
-          <p class="eyebrow">Industries</p>
-          <h2 id="ind-title" class="display ind-h">Packaged for the way <em>you already work.</em></h2>
+          <p class="eyebrow" data-rise>Industries</p>
+          <h2 id="ind-title" class="display ind-h" data-split>Packaged for the way <em>you already work.</em></h2>
         </div>
         <p class="mono ind-count" aria-hidden="true"><span data-ind-index>01</span> / 0{n}</p>
       </header>
@@ -101,8 +101,7 @@ const n = industries.length;
   .ind {
     position: relative;
     height: calc(100vh + var(--n) * 110vh);
-    background: var(--paper-sunk);
-  }
+    }
   .ind-sticky {
     position: sticky;
     top: 0;
@@ -110,9 +109,6 @@ const n = industries.length;
     height: 100svh;
     overflow: hidden;
     padding-top: calc(var(--nav-h) + 1.25rem);
-    background:
-      radial-gradient(45% 60% at 72% 55%, rgba(148, 188, 227, 0.35), transparent 70%),
-      var(--paper-sunk);
   }
   .ind-frame {
     height: 100%;
@@ -129,9 +125,8 @@ const n = industries.length;
     gap: 1rem;
   }
   .ind-head > div { display: grid; gap: 0.6rem; }
-  .ind-h { font-size: clamp(1.9rem, 1.2rem + 2.2vw, 3.25rem); }
-  .ind-count { color: var(--text-muted); font-size: 0.85rem; }
-  .ind-count span { color: var(--ink); }
+  .ind-h { font-size: clamp(2.2rem, min(4.2vw, 6.6vh), 4.9rem); }
+  .ind-count { font-size: 1rem; padding: 0.4rem 0.9rem; border-radius: 999px; background: rgba(10, 47, 134, 0.62); }
 
   .ind-grid {
     min-height: 0;
@@ -148,24 +143,31 @@ const n = industries.length;
     display: flex;
     flex-direction: column;
     justify-content: center;
-    gap: 0.9rem;
+    gap: clamp(0.45rem, 1.1vh, 0.9rem);
+    margin-block: auto;
+    height: fit-content;
+    max-height: 100%;
+    padding: clamp(1.1rem, 2vw, 1.75rem);
+    border-radius: var(--radius-l);
+    background: #fff;
+    color: var(--text);
     clip-path: inset(0 0 0 100%);
     visibility: hidden;
   }
-  .ind-tag { color: var(--accent); text-transform: uppercase; }
-  .ind-title { font-size: clamp(2rem, 1.3rem + 2.2vw, 3.4rem); line-height: 1; }
+  .ind-tag { color: var(--accent);  }
+  .ind-title { font-size: clamp(1.8rem, min(1.2rem + 1.8vw, 4.4vh), 2.9rem); line-height: 1; }
   .ind-body { color: var(--text-muted); max-width: 42ch; }
 
   .ind-stats {
     display: flex;
     gap: 1.75rem;
     margin: 0.25rem 0 0;
-    padding-block: 0.9rem;
+    padding-block: clamp(0.45rem, 1vh, 0.9rem);
     border-block: 1px solid var(--line);
   }
   .ind-stats div { display: grid; gap: 0.1rem; }
-  .ind-stats dt { font-size: 2.1rem; line-height: 1; color: var(--ink); }
-  .ind-stats dd { margin: 0; color: var(--text-muted); text-transform: uppercase; font-size: 0.68rem; }
+  .ind-stats dt { font-size: clamp(1.5rem, 3.2vh, 2.1rem); line-height: 1; color: var(--ink); }
+  .ind-stats dd { margin: 0; color: var(--text-muted);  font-size: 0.85rem; }
 
   .ind-branches { display: none; }
 
@@ -174,7 +176,7 @@ const n = industries.length;
     align-items: center;
     gap: 0.5rem;
     color: var(--accent);
-    text-transform: uppercase;
+    
     margin-bottom: 0.4rem;
   }
   .pulse {
@@ -182,23 +184,22 @@ const n = industries.length;
     height: 7px;
     border-radius: 50%;
     background: var(--accent);
-    box-shadow: 0 0 0 0 rgba(89, 128, 166, 0.5);
+    box-shadow: 0 0 0 0 rgba(21, 87, 216, 0.5);
     animation: pulse 2s infinite;
   }
   @keyframes pulse {
-    70% { box-shadow: 0 0 0 8px rgba(89, 128, 166, 0); }
-    100% { box-shadow: 0 0 0 0 rgba(89, 128, 166, 0); }
+    70% { box-shadow: 0 0 0 8px rgba(21, 87, 216, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(21, 87, 216, 0); }
   }
   .ind-trend ol { display: grid; gap: 0.15rem; }
   .ind-trend li {
-    padding: 0.55rem 0.8rem;
-    border-radius: var(--radius-s);
-    border-left: 2px solid var(--tint);
-    background: color-mix(in srgb, var(--paper-raised) 70%, transparent);
+    padding: clamp(0.35rem, 0.9vh, 0.55rem) 0.8rem;
+    border-radius: 14px;
+    background: var(--paper-sunk);
   }
   .tr-top { display: flex; justify-content: space-between; align-items: baseline; gap: 0.75rem; }
   .tr-name { font-weight: 600; font-size: 0.95rem; }
-  .tr-id { color: var(--text-muted); font-size: 0.65rem; white-space: nowrap; }
+  .tr-id { color: var(--text-muted); font-size: 0.75rem; white-space: nowrap; }
   .tr-why { font-size: 0.82rem; line-height: 1.45; color: var(--text-muted); margin-top: 0.15rem; }
 
   .ind-link {
@@ -231,13 +232,11 @@ const n = industries.length;
     gap: 0.45rem;
     padding: 0.3rem 0.35rem 0.3rem 0.7rem;
     border-radius: 999px;
-    background: color-mix(in srgb, var(--paper-raised) 88%, transparent);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
+    background: #fff;
     border: 1px solid var(--line);
     box-shadow: 0 8px 20px -14px rgba(29, 45, 61, 0.5);
-    font-size: 0.78rem;
-    font-weight: 600;
+    font-size: 0.86rem;
+    font-weight: 700;
     color: var(--ink);
     white-space: nowrap;
     will-change: transform, opacity;
@@ -249,11 +248,12 @@ const n = industries.length;
     background: var(--ink);
     color: var(--paper);
     font-family: var(--font-mono);
-    font-size: 0.68rem;
+    font-size: 0.85rem;
     text-align: center;
   }
-  .ind-labels :global(.tree-label.is-build .tl-c) { background: var(--tint); color: var(--ink); }
-  .ind-labels :global(.tree-label.is-grow .tl-c) { background: var(--accent); }
+  .ind-labels :global(.tree-label.is-build .tl-c) { background: var(--gold); color: var(--ink); }
+  .ind-labels :global(.tree-label.is-grow .tl-c) { background: #ff7a50; color: var(--ink); }
+  .ind-labels :global(.tree-label.is-run .tl-c) { background: #2f7d1f; }
   .ind-labels :global(.tree-label--root) {
     background: color-mix(in srgb, var(--ink) 85%, transparent);
     color: var(--paper);
@@ -268,15 +268,18 @@ const n = industries.length;
     bottom: 0.25rem;
     display: grid;
     gap: 0.3rem;
-    font-size: 0.65rem;
-    color: var(--text-muted);
-    text-transform: uppercase;
+    padding: 0.7rem 0.9rem;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.92);
+    font-size: 0.8rem;
+    color: var(--text);
+    
   }
   .ind-legend span { display: flex; align-items: center; gap: 0.5rem; }
   .ind-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; }
-  .lg-branch { background: var(--accent); clip-path: polygon(50% 0, 100% 35%, 80% 100%, 20% 100%, 0 35%); border-radius: 0 !important; }
+  .lg-branch { background: #ff7a50; clip-path: polygon(50% 0, 100% 35%, 80% 100%, 20% 100%, 0 35%); border-radius: 0 !important; }
   .lg-leaf { background: var(--tint); }
-  .lg-root { background: var(--ink); transform: rotate(45deg) scale(0.8); border-radius: 1px !important; }
+  .lg-root { background: #8a5a34; transform: rotate(45deg) scale(0.8); border-radius: 1px !important; }
 
   /* ---------- Rail */
   .ind-rail {
@@ -293,16 +296,20 @@ const n = industries.length;
     text-align: left;
     cursor: pointer;
   }
-  .rail-bar { height: 2px; background: var(--line); border-radius: 2px; overflow: hidden; }
-  .rail-bar i { display: block; height: 100%; background: var(--accent); transform: scaleX(0); transform-origin: left; }
+  .rail-bar { height: 4px; background: rgba(255, 255, 255, 0.45); border-radius: 2px; overflow: hidden; }
+  .rail-bar i { display: block; height: 100%; background: var(--gold); transform: scaleX(0); transform-origin: left; }
   .rail-name {
-    font-size: 0.85rem;
-    font-weight: 600;
-    color: var(--text-muted);
-    transition: color 0.3s;
+    justify-self: start;
+    padding: 0.35rem 0.9rem;
+    border-radius: 999px;
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: var(--navy);
+    background: rgba(255, 255, 255, 0.86);
+    transition: background 0.3s;
   }
   .rail-item.on .rail-name,
-  .rail-item:hover .rail-name { color: var(--ink); }
+  .rail-item:hover .rail-name { background: var(--gold); }
 
   /* ---------- No WebGL / reduced motion: panels only */
   .ind.no-3d .ind-stage { display: none; }
@@ -325,7 +332,7 @@ const n = industries.length;
     .tr-why { font-size: 0.78rem; }
     .ind-labels :global(.tree-label) { padding: 0.15rem; }
     .ind-labels :global(.tl-n) { display: none; }
-    .ind-h { font-size: 1.6rem; }
+    .ind-h { font-size: clamp(1.8rem, 7.6vw, 3rem); }
     .ind-count { white-space: nowrap; }
     .ind-branches { display: flex; flex-wrap: wrap; gap: 0.35rem; }
     .ind-branches li {

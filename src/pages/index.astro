@@ -1,5 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
+import SkyWorld from '../components/home/SkyWorld.astro';
 import StackHero from '../components/home/StackHero.astro';
 import BusinessFlow from '../components/home/BusinessFlow.astro';
 import Automation from '../components/home/Automation.astro';
@@ -9,7 +10,8 @@ import Process from '../components/home/Process.astro';
 import Closing from '../components/home/Closing.astro';
 ---
 
-<Base>
+<Base look="sky">
+  <SkyWorld slot="backdrop" />
   <StackHero />
   <BusinessFlow />
   <Automation />

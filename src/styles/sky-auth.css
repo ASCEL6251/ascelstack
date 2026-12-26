@@ -1,0 +1,112 @@
+/* Sign-in, sign-up and account screens (public): one full-page sky, the 3D mark, and the form on a white sheet.
+   Look only: the form's markup and behaviour live in AuthPanel.astro. */
+.auth-page.auth-sky {
+  --font-display: 'Figtree', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --ink: #0b1f4b;
+  --ink-deep: #081739;
+  --text: #0b1f4b;
+  --text-muted: #51618a;
+  --accent: #1557d8;
+  --tint: #ffd27a;
+  --line: #d6e2f5;
+  --paper: #f3f8ff;
+  --text-on-ink: #fff;
+  --text-on-ink-muted: rgba(255, 255, 255, 0.92);
+  font-feature-settings: normal;
+  background: #1c63e0;
+}
+.auth-sky::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -3;
+  background: url('/sky/meadow.webp') 50% 100% / cover no-repeat;
+}
+/* Scrim, kept apart so the moving hill (meadow-wind.ts) can sit under it */
+.auth-sky::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(90deg, rgba(8, 46, 150, 0.6), rgba(8, 46, 150, 0.12) 70%);
+}
+.auth-sky .meadow-wind { pointer-events: none; }
+.auth-sky .auth-shell { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); max-width: 1440px; margin-inline: auto; }
+.auth-sky .auth-side { background: none; overflow: visible; justify-content: flex-start; gap: clamp(2rem, 9vh, 6rem); }
+.auth-sky .auth-glow { display: none; }
+
+/* Copy */
+.auth-sky .auth-side-body { max-width: 34rem; gap: 1.1rem; }
+.auth-sky .auth-eyebrow { display: flex; align-items: center; gap: 0.6rem; font-size: 1rem; letter-spacing: 0; text-transform: none; color: #fff; }
+.auth-sky .auth-eyebrow::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: #ffb21c; }
+.auth-sky .auth-side h1 { font-weight: 700; letter-spacing: -0.045em; line-height: 1; font-size: clamp(2.4rem, 1.2rem + 3.1vw, 4.1rem); text-wrap: balance; }
+.auth-sky .auth-side h1 em { display: block; color: inherit; }
+.auth-sky .auth-side p { font-size: 1.1rem; max-width: 30rem; }
+.auth-sky .auth-points { grid-template-columns: repeat(3, auto); justify-content: start; gap: 0.6rem; }
+.auth-sky .auth-points li { display: grid; gap: 0.1rem; padding: 0.7rem 1rem; border: 0; border-radius: 18px; background: #fff; color: #0b1f4b; }
+.auth-sky .auth-points li b { font-size: 1rem; }
+.auth-sky .auth-points li span:last-child { color: #51618a; font-size: 0.82rem; }
+.auth-sky .auth-points .dot { display: none; }
+.auth-sky .auth-side-foot { margin-top: auto; justify-content: flex-start; gap: 1.25rem; border: 0; padding: 0; }
+.auth-sky .auth-side-foot > * { padding: 0.35rem 0.8rem; border-radius: 999px; background: #0b1f4b; color: #fff; }
+
+/* The mark, standing on the hill */
+.auth-sky .auth-mark { position: absolute; right: -4%; bottom: 3%; width: min(24vw, 36vh); aspect-ratio: 1; animation: auth-float 7s ease-in-out infinite alternate; }
+.auth-sky .auth-mark img { position: absolute; inset: 0; width: 100%; height: 100%; animation: auth-build 1.3s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+.auth-sky .auth-mark img:nth-child(1) { z-index: 3; animation-delay: 0.45s; }
+.auth-sky .auth-mark img:nth-child(2) { z-index: 2; animation-delay: 0.3s; }
+.auth-sky .auth-mark img:nth-child(3) { animation-delay: 0.15s; }
+@keyframes auth-float { to { transform: translateY(-12px); } }
+@keyframes auth-build { from { opacity: 0; transform: translateY(-70%) rotate(16deg); } }
+
+/* Form sheet */
+.auth-sky .auth-main { padding: clamp(1rem, 2vw, 1.5rem); }
+.auth-sky .auth-main { margin: clamp(1rem, 2vw, 1.5rem); border-radius: 40px; background: #fff; animation: auth-rise 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+@keyframes auth-rise { from { opacity: 0; transform: translateY(60px); } }
+.auth-sky .auth-top { padding: 0.75rem 1rem 0; }
+.auth-sky .auth-legal { padding-bottom: 0.75rem; }
+.auth-sky .auth-center { padding-inline: clamp(0rem, 2vw, 2rem); }
+.auth-sky .auth-side-body > * { animation: auth-rise 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+.auth-sky .auth-side-body > :nth-child(2) { animation-delay: 0.08s; }
+.auth-sky .auth-side-body > :nth-child(3) { animation-delay: 0.16s; }
+.auth-sky .auth-side-body > :nth-child(4) { animation-delay: 0.24s; }
+
+.auth-page.auth-sky .ap-head h2 { font-weight: 700; letter-spacing: -0.04em; font-size: clamp(1.9rem, 1.5rem + 1.2vw, 2.5rem); line-height: 1.05; }
+.auth-page.auth-sky .ap-head p { font-size: 1rem; }
+.auth-page.auth-sky :is(.ap-primary, .ap-secondary, .ap-google) { min-height: 50px; border-radius: 999px; }
+.auth-page.auth-sky .ap-primary { background: #ffb21c; color: #0b1f4b; font-weight: 700; font-size: 1.02rem; }
+.auth-page.auth-sky .ap-primary:hover:not(:disabled) { background: #ffc44f; box-shadow: none; }
+.auth-page.auth-sky .ap-google:hover { border-color: #1557d8; box-shadow: none; }
+.auth-page.auth-sky .ap-field input { min-height: 50px; border-radius: 16px; background: #f3f8ff; }
+.auth-page.auth-sky .ap-field input:focus { background: #fff; box-shadow: 0 0 0 4px rgba(21, 87, 216, 0.16); }
+.auth-page.auth-sky .ap-or { text-transform: none; letter-spacing: 0; font-size: 0.88rem; }
+.auth-page.auth-sky .ap-new { border: 0; border-radius: 20px; background: #e6f0ff; padding: 0.9rem 1.1rem; }
+.auth-page.auth-sky .ap-new:hover { background: #d9e8ff; }
+.auth-page.auth-sky .ap-consent { border-radius: 20px; }
+.auth-page.auth-sky .ap-consent:not(.ap-consent-missing) { border-color: #d6e2f5; }
+.auth-page.auth-sky .ap-secure { letter-spacing: 0; font-size: 0.8rem; }
+.auth-sky :is(a, button, input):focus-visible { outline: 3px solid #1557d8; outline-offset: 2px; }
+.auth-sky .auth-side a:focus-visible { outline-color: #ffb21c; }
+
+/* Long sign-up form: the scene stays in view while the sheet scrolls */
+@media (min-width: 901px) and (min-height: 700px) {
+  .auth-sky .auth-side { position: sticky; top: 0; height: 100vh; height: 100dvh; box-sizing: border-box; }
+}
+@media (max-width: 1180px) and (min-width: 901px) {
+  .auth-sky .auth-points { grid-template-columns: 1fr; }
+  .auth-sky .auth-mark { display: none; }
+}
+@media (max-width: 900px) {
+  .auth-sky::before { background: url('/sky/meadow-sm.webp') 34% 100% / cover no-repeat; }
+  .auth-sky::after { background: linear-gradient(rgba(8, 46, 150, 0.5), rgba(8, 46, 150, 0.1)); }
+  .auth-sky .auth-shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .auth-sky .auth-side { gap: 1.25rem; padding-bottom: 1.5rem; }
+  .auth-sky .auth-side-body { padding-right: 6.5rem; }
+  .auth-sky .auth-side h1 { font-size: clamp(1.8rem, 7vw, 2.6rem); }
+  .auth-sky .auth-mark { right: 1.1rem; bottom: 1.1rem; width: 6.25rem; }
+  .auth-sky .auth-main { margin: 0; border-radius: 32px 32px 0 0; padding: 1rem 1.25rem 1.25rem; }
+  .auth-sky .auth-top { padding: 0.25rem 0 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-sky :is(.auth-mark, .auth-mark img, .auth-main, .auth-side-body > *) { animation: none; }
+}

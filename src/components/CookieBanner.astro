@@ -43,10 +43,10 @@
           Ascelstack uses essential cookies and local browser storage to keep your account session secure,
           remember your active service cart, and process estimate requests. With your approval, we also use
           analytical and personalization tools to measure performance and improve your workflow experience.
-          We never sell your data. Review our
-          <a href="/terms" class="asc-cookie-link">Terms &amp; Conditions</a>
-          and
-          <a href="/privacy#cookies" class="asc-cookie-link">Privacy Policy</a>
+          We never sell your data. Review our{' '}
+          <a href="/terms" class="asc-cookie-link">Terms &amp; Conditions</a>{' '}
+          and{' '}
+          <a href="/privacy#cookies" class="asc-cookie-link">Privacy Policy</a>{' '}
           or customize your preferences at any time.
         </p>
       </div>
@@ -251,7 +251,8 @@
 <style>
   /* ==========================================================================
      Ascelstack Cookie Banner & Preference Center
-     Follows brand tokens: Ink #1D2D3D, Tint #94BCE3, Accent #5980A6, Paper #F2F2F3
+     Sky theme: Navy #0B1F4B, Sky #1557D8, Marigold #FFB21C, White. Self-contained so it
+     looks the same on every page.
      ========================================================================== */
 
   /* Backdrop: covers main screen to draw crisp, professional focus */
@@ -259,7 +260,7 @@
     position: fixed;
     inset: 0;
     z-index: 9998;
-    background: rgba(14, 22, 32, 0.65);
+    background: rgba(8, 26, 74, 0.5);
     backdrop-filter: blur(4px);
     -webkit-backdrop-filter: blur(4px);
     opacity: 0;
@@ -280,10 +281,11 @@
     right: 0;
     width: 100%;
     z-index: 9999;
-    background: #142130;
-    color: #f2f2f3;
-    border-top: 1px solid rgba(148, 188, 227, 0.22);
-    box-shadow: 0 -12px 48px -10px rgba(10, 18, 28, 0.85);
+    background: #0a2f86 linear-gradient(100deg, #0b1f4b, #0a2f86 48%, #1557d8);
+    color: #ffffff;
+    border-radius: 32px 32px 0 0;
+    box-shadow: 0 -24px 70px -24px rgba(6, 20, 60, 0.7);
+    --asc-font: 'Figtree', 'Inter Tight', system-ui, sans-serif;
     transform: translateY(105%);
     opacity: 0;
     transition:
@@ -300,16 +302,16 @@
   /* Subtle accent glow beam across the top edge */
   .asc-cookie-beam {
     position: absolute;
-    top: -1px;
-    left: 0;
-    right: 0;
-    height: 1px;
+    top: 0;
+    left: 32px;
+    right: 32px;
+    height: 2px;
     background: linear-gradient(
       90deg,
       transparent 0%,
-      rgba(89, 128, 166, 0.4) 15%,
-      rgba(148, 188, 227, 0.85) 50%,
-      rgba(89, 128, 166, 0.4) 85%,
+      rgba(255, 255, 255, 0.35) 15%,
+      #ffb21c 50%,
+      rgba(255, 255, 255, 0.35) 85%,
       transparent 100%
     );
   }
@@ -350,15 +352,13 @@
   }
 
   .asc-cookie-badge {
-    font-family: var(--font-mono, 'JetBrains Mono', monospace);
-    font-size: 0.72rem;
+    font-family: var(--asc-font);
+    font-size: 0.9rem;
     font-weight: 600;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: #94bce3;
-    background: rgba(148, 188, 227, 0.12);
-    border: 1px solid rgba(148, 188, 227, 0.28);
-    padding: 0.2rem 0.65rem;
+    letter-spacing: 0;
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.16);
+    padding: 0.25rem 0.8rem;
     border-radius: 999px;
     display: inline-block;
   }
@@ -367,30 +367,29 @@
     width: 6px;
     height: 6px;
     border-radius: 50%;
-    background: #94bce3;
-    box-shadow: 0 0 8px #94bce3;
+    background: #ffb21c;
   }
 
   .asc-cookie-heading {
-    font-family: var(--font-body, 'Inter Tight', sans-serif);
-    font-size: clamp(1.15rem, 1rem + 0.6vw, 1.45rem);
+    font-family: var(--asc-font);
+    font-size: clamp(1.4rem, 1.1rem + 1vw, 2rem);
     font-weight: 700;
-    line-height: 1.25;
-    letter-spacing: -0.015em;
+    line-height: 1.1;
+    letter-spacing: -0.035em;
     color: #ffffff;
     margin: 0;
   }
 
   .asc-cookie-text {
-    font-family: var(--font-body, 'Inter Tight', sans-serif);
+    font-family: var(--asc-font);
     font-size: clamp(0.88rem, 0.82rem + 0.2vw, 0.96rem);
     line-height: 1.55;
-    color: #c7c7c9;
+    color: rgba(255, 255, 255, 0.86);
     margin: 0;
   }
 
   .asc-cookie-link {
-    color: #94bce3;
+    color: #ffd27a;
     font-weight: 600;
     text-decoration: underline;
     text-underline-offset: 3px;
@@ -416,10 +415,11 @@
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
-    font-family: var(--font-body, 'Inter Tight', sans-serif);
+    font-family: var(--asc-font);
     font-size: 0.92rem;
-    font-weight: 600;
+    font-weight: 700;
     letter-spacing: -0.01em;
+    min-height: 48px;
     padding: 0.75rem 1.4rem;
     border-radius: 999px;
     cursor: pointer;
@@ -440,44 +440,50 @@
     transform: translateY(0);
   }
 
-  /* Primary Button: High contrast white/paper */
+  /* Primary: marigold */
   .asc-btn-primary {
-    background: #f2f2f3;
-    color: #142130;
-    border-color: #f2f2f3;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+    background: #ffb21c;
+    color: #0b1f4b;
+    border-color: #ffb21c;
   }
 
   .asc-btn-primary:hover {
-    background: #94bce3;
-    border-color: #94bce3;
-    color: #142130;
+    background: #ffc44f;
+    border-color: #ffc44f;
+    color: #0b1f4b;
   }
 
-  /* Secondary Button: Outlined ink tone */
+  /* Secondary: white, as prominent as the primary so declining is just as easy */
   .asc-btn-secondary {
-    background: rgba(35, 55, 75, 0.6);
-    color: #f2f2f3;
-    border-color: rgba(148, 188, 227, 0.25);
+    background: #ffffff;
+    color: #0b1f4b;
+    border-color: #ffffff;
   }
 
   .asc-btn-secondary:hover {
-    background: rgba(35, 55, 75, 0.95);
-    border-color: #94bce3;
-    color: #ffffff;
+    background: #e4edfb;
+    border-color: #e4edfb;
+    color: #0b1f4b;
   }
 
   /* Ghost Button: Transparent with clean accent */
   .asc-btn-ghost {
     background: transparent;
-    color: #94bce3;
-    border-color: rgba(148, 188, 227, 0.28);
+    color: #ffffff;
+    border-color: rgba(255, 255, 255, 0.55);
   }
 
   .asc-btn-ghost:hover {
-    background: rgba(148, 188, 227, 0.12);
-    border-color: #94bce3;
+    background: rgba(255, 255, 255, 0.14);
+    border-color: #ffffff;
     color: #ffffff;
+  }
+
+  .asc-btn:focus-visible,
+  .asc-close-btn:focus-visible,
+  .asc-cookie-link:focus-visible {
+    outline: 3px solid #ffb21c;
+    outline-offset: 3px;
   }
 
   .asc-icon {
@@ -499,7 +505,7 @@
 
   .asc-customize-title {
     margin-top: 0.35rem;
-    font-size: clamp(1.25rem, 1.1rem + 0.8vw, 1.75rem);
+    font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2.2rem);
   }
 
   .asc-customize-sub {
@@ -508,11 +514,11 @@
   }
 
   .asc-close-btn {
-    background: rgba(35, 55, 75, 0.4);
-    border: 1px solid rgba(148, 188, 227, 0.2);
-    color: #9fb0c1;
-    width: 38px;
-    height: 38px;
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    color: #ffffff;
+    width: 44px;
+    height: 44px;
     border-radius: 50%;
     display: flex;
     align-items: center;
@@ -523,9 +529,9 @@
   }
 
   .asc-close-btn:hover {
-    background: rgba(148, 188, 227, 0.18);
-    color: #ffffff;
-    border-color: #94bce3;
+    background: #ffffff;
+    color: #0b1f4b;
+    border-color: #ffffff;
   }
 
   /* Cards Grid */
@@ -536,9 +542,9 @@
   }
 
   .asc-pref-card {
-    background: rgba(26, 40, 56, 0.85);
-    border: 1px solid rgba(148, 188, 227, 0.18);
-    border-radius: 14px;
+    background: #ffffff;
+    border: 1px solid transparent;
+    border-radius: 22px;
     padding: 1.25rem 1.35rem;
     display: flex;
     flex-direction: column;
@@ -547,13 +553,11 @@
   }
 
   .asc-pref-card:hover {
-    border-color: rgba(148, 188, 227, 0.35);
-    background: rgba(29, 45, 61, 0.95);
+    border-color: #ffb21c;
   }
 
   .asc-pref-card.asc-pref-locked {
-    background: rgba(20, 31, 44, 0.95);
-    border-color: rgba(148, 188, 227, 0.12);
+    background: #e4edfb;
   }
 
   .asc-pref-header {
@@ -576,39 +580,37 @@
   }
 
   .asc-pref-title {
-    font-family: var(--font-body, 'Inter Tight', sans-serif);
-    font-size: 1.02rem;
+    font-family: var(--asc-font);
+    font-size: 1.1rem;
     font-weight: 700;
-    color: #ffffff;
+    letter-spacing: -0.02em;
+    color: #0b1f4b;
     margin: 0;
   }
 
   .asc-status-badge {
-    font-family: var(--font-mono, 'JetBrains Mono', monospace);
-    font-size: 0.68rem;
+    font-family: var(--asc-font);
+    font-size: 0.78rem;
     font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
     padding: 0.18rem 0.5rem;
     border-radius: 999px;
   }
 
   .asc-status-active {
-    background: rgba(148, 188, 227, 0.15);
-    color: #94bce3;
-    border: 1px solid rgba(148, 188, 227, 0.3);
+    background: #0b1f4b;
+    color: #ffffff;
   }
 
   .asc-status-optional {
-    background: rgba(89, 128, 166, 0.18);
-    color: #c7c7c9;
-    border: 1px solid rgba(89, 128, 166, 0.3);
+    background: #ffe2a3;
+    color: #0b1f4b;
   }
 
   .asc-pref-desc {
-    font-size: 0.86rem;
+    font-family: var(--asc-font);
+    font-size: 0.9rem;
     line-height: 1.5;
-    color: #9fb0c1;
+    color: #4a5b80;
     margin: 0;
   }
 
@@ -631,8 +633,8 @@
     display: block;
     width: 48px;
     height: 28px;
-    background: #23374b;
-    border: 1px solid rgba(148, 188, 227, 0.3);
+    background: #8494b5;
+    border: 1px solid #8494b5;
     border-radius: 999px;
     cursor: pointer;
     position: relative;
@@ -645,14 +647,14 @@
     left: 3px;
     width: 20px;
     height: 20px;
-    background: #c7c7c9;
+    background: #ffffff;
     border-radius: 50%;
     transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), background 0.25s;
   }
 
   .asc-toggle-input:checked + .asc-toggle-label {
-    background: #5980a6;
-    border-color: #94bce3;
+    background: #1557d8;
+    border-color: #1557d8;
   }
 
   .asc-toggle-input:checked + .asc-toggle-label .asc-toggle-slider {
@@ -662,16 +664,14 @@
 
   .asc-toggle-label.is-locked {
     cursor: not-allowed;
-    background: #23374b;
-    border-color: rgba(148, 188, 227, 0.3);
   }
 
   .asc-toggle-input:disabled + .asc-toggle-label .asc-toggle-slider {
-    background: #94bce3;
+    background: #ffffff;
   }
 
   .asc-toggle-input:focus-visible + .asc-toggle-label {
-    outline: 2px solid #94bce3;
+    outline: 3px solid #ffb21c;
     outline-offset: 3px;
   }
 
@@ -683,15 +683,16 @@
     gap: 1.5rem;
     flex-wrap: wrap;
     padding-top: 1rem;
-    border-top: 1px solid rgba(148, 188, 227, 0.16);
+    border-top: 1px solid rgba(255, 255, 255, 0.24);
   }
 
   .asc-customize-legal {
     display: flex;
     align-items: center;
     gap: 0.65rem;
-    font-size: 0.82rem;
-    color: #9fb0c1;
+    font-family: var(--asc-font);
+    font-size: 0.9rem;
+    color: rgba(255, 255, 255, 0.86);
     flex-wrap: wrap;
   }
 
