@@ -659,3 +659,53 @@ export const inquiries = web.table(
   ]
 );
 export type Inquiry = typeof inquiries.$inferSelect;
+
+// Google review assistant: one settings row (id = 1), edited in /admin/reviews and read by the review server (review.ascelstack.com).
+export const reviewSettings = web.table('review_settings', {
+  id: integer('id').default(1).primaryKey(),
+  enabled: boolean('enabled').default(false).notNull(),
+  googleReviewUrl: text('google_review_url').default('').notNull(),
+  businessName: varchar('business_name', { length: 120 }).default('Ascelstack').notNull(),
+  businessContext: text('business_context').default('').notNull(),
+  topics: jsonb('topics').$type<string[]>().default([]).notNull(),
+  languages: jsonb('languages').$type<string[]>().default(['en', 'bn', 'hi']).notNull(),
+  tone: varchar('tone', { length: 20 }).default('natural').notNull(),
+  instructions: text('instructions').default('').notNull(),
+  aiDailyLimit: integer('ai_daily_limit').default(1500).notNull(),
+  askTitle: varchar('ask_title', { length: 120 }).default('').notNull(), // blank: built-in text in the customer's language
+  printHeadline: varchar('print_headline', { length: 80 }).default('How did we do?').notNull(),
+  printSubline: varchar('print_subline', { length: 140 }).default('Scan to share your experience on Google').notNull(),
+  updatedBy: varchar('updated_by', { length: 255 }),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+});
+export type ReviewSettings = typeof reviewSettings.$inferSelect;
+
+// Counts only. What customers write and the drafts themselves are never stored.
+export const reviewEvents = web.table(
+  'review_events',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    kind: varchar('kind', { length: 20 }).notNull(), // generate | open | test
+    source: varchar('source', { length: 10 }), // ai | preset | none
+    neurons: numeric('neurons', { precision: 10, scale: 2 }).default('0').notNull(),
+    rating: integer('rating'),
+    language: varchar('language', { length: 5 }),
+    ipHash: varchar('ip_hash', { length: 64 }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index('review_events_created_idx').on(table.createdAt),
+    index('review_events_ip_idx').on(table.ipHash, table.createdAt),
+  ]
+);
+
+// Ready-made drafts for when the AI is unavailable. Each is shown once: usedAt is set and it never appears again.
+export const reviewPresets = web.table('review_presets', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  language: varchar('language', { length: 5 }).notNull(),
+  mood: varchar('mood', { length: 5 }).notNull(), // good | mid | bad
+  lead: text('lead').notNull(),
+  detail: text('detail').notNull(),
+  usedAt: timestamp('used_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+});

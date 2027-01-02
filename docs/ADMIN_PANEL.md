@@ -14,6 +14,7 @@ The **Ascelstack Admin Panel** is fully implemented and integrated directly insi
 | `/admin/users/[id]` | **User Profile** | Detailed customer account view, organization details, quotation history (strictly isolated to the user), and activity timeline. |
 | `/admin/quotations` | **Quotations** | Comprehensive list of customer-submitted inquiries and scopes with multi-field search, filters for Quotation Status and Payment Status, and sorting. |
 | `/admin/quotations/[id]` | **Quotation Detail & Editor** | Full management suite: customer information, scope requirements, editable quotation status, editable payment status with verification, independent project progress (0–100%), editable pricing breakdown, internal notes (hidden), customer notes (visible), and change history. |
+| `/admin/reviews` | **Google reviews** | Review assistant settings (Google link, topics, languages, tone), draft test, QR code, printable cards and a design prompt. Customers use `https://review.ascelstack.com`, a separate Worker. |
 | `/admin/logs` | **Activity Logs** | Complete audit trail of quotation modifications (delta tracking with previous/new values) and administrative actions with timestamps and admin identity. |
 | `/admin/settings` | **Settings** | Cloudflare `ADMIN_EMAILS` allowlist status, active administrator count, instant revocation documentation, and system diagnostics. |
 | `/admin/login` | **Admin Sign-In** | Professional Sign in with Google interface, Google Identity Services client, unauthorized access notices, and local development helper. |

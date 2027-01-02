@@ -12,6 +12,8 @@
   },
   // Headless Chrome (Cloudflare Browser Rendering) prints agreement PDFs for the "Email client" button.
   "browser": { "binding": "BROWSER" },
+  // Google review server (repository ASCEL6251/Google-business-review). Used by /admin/reviews to test drafts.
+  "services": [{ "binding": "REVIEWS", "service": "google-business-review", "entrypoint": "ReviewAdmin" }],
   "observability": {
     "enabled": true
   },

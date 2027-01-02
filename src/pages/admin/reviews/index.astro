@@ -1,0 +1,275 @@
+---
+export const prerender = false;
+
+import { eq, sql } from 'drizzle-orm';
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { db, reviewEvents, reviewPresets, reviewSettings } from '../../../db';
+import { getAdminSession } from '../../../lib/admin-auth';
+import { LANGUAGES, PRINT_SIZES, PRINT_STYLES, REVIEW_URL, TONES, isGoogleReviewUrl, qrPath } from '../../../lib/review-config';
+
+const session = await getAdminSession(Astro);
+if (!session) return Astro.redirect('/admin/login');
+
+const [s] = await db.select().from(reviewSettings).where(eq(reviewSettings.id, 1)).limit(1);
+const [stats] = await db.select({
+  drafts: sql<number>`count(*) filter (where kind = 'generate')::int`,
+  opened: sql<number>`count(*) filter (where kind = 'open')::int`,
+  today: sql<number>`count(*) filter (where kind = 'open' and created_at > now() - interval '1 day')::int`,
+}).from(reviewEvents).where(sql`${reviewEvents.createdAt} > now() - interval '30 days'`);
+const [ai] = await db.select({
+  used: sql<number>`count(*) filter (where kind = 'generate' and source = 'ai')::int`,
+  presets: sql<number>`count(*) filter (where source = 'preset')::int`,
+  neurons: sql<number>`coalesce(sum(neurons), 0)::float`,
+}).from(reviewEvents).where(sql`${reviewEvents.createdAt} >= date_trunc('day', now(), 'UTC')`);
+const presetRows = await db.select({ language: reviewPresets.language, mood: reviewPresets.mood, total: sql<number>`count(*)::int`, left: sql<number>`count(*) filter (where used_at is null)::int` })
+  .from(reviewPresets).groupBy(reviewPresets.language, reviewPresets.mood);
+const MOODS = { good: '4–5 stars' } as const; // 1–3 stars get no draft: those customers write for themselves
+const left = (language: string, mood: string) => presetRows.find((r) => r.language === language && r.mood === mood)?.left ?? 0;
+const presetsLeft = presetRows.reduce((n, r) => n + r.left, 0);
+const presetsTotal = presetRows.reduce((n, r) => n + r.total, 0);
+const FREE_NEURONS = 10_000; // Cloudflare's free Workers AI allowance per day, shared by the whole account
+const share = (n: number, of: number) => `${of ? Math.min(100, (n / of) * 100) : 100}%`;
+const num = (n: number) => Math.round(n).toLocaleString('en-IN');
+const live = s.enabled && isGoogleReviewUrl(s.googleReviewUrl);
+const qr = qrPath(REVIEW_URL);
+---
+
+<AdminLayout title="Google reviews" activeNav="reviews" breadcrumbs={[{ label: 'Google reviews' }]} session={session}>
+  <div class="rv">
+    <div class="o-page-head">
+      <div><h1>Google reviews</h1><p class="o-sub">Customers scan the code, say how it went, and get two drafts to post on Google.</p></div>
+      <div class="o-actions"><a class="o-btn o-btn-secondary" href={REVIEW_URL} target="_blank" rel="noopener">Open review page</a></div>
+    </div>
+
+    <section class="o-kpis rv-kpis" style="--n:4" aria-label="Last 30 days">
+      <div class="o-kpi"><span class="o-kpi-l">Review page</span><b class="o-kpi-v" id="rv-state">{live ? 'On' : 'Off'}</b><span class="o-kpi-d" id="rv-state-d">{live ? 'Taking reviews' : s.googleReviewUrl ? 'Turned off' : 'Needs your Google link'}</span></div>
+      <div class="o-kpi"><span class="o-kpi-l">Drafts written</span><b class="o-kpi-v">{stats.drafts}</b><span class="o-kpi-d">Last 30 days</span></div>
+      <div class="o-kpi"><span class="o-kpi-l">Continued to Google</span><b class="o-kpi-v">{stats.opened}</b><span class="o-kpi-d">Last 30 days</span></div>
+      <div class="o-kpi"><span class="o-kpi-l">Continued today</span><b class="o-kpi-v">{stats.today}</b><span class="o-kpi-d">Last 24 hours</span></div>
+    </section>
+
+    <section class="o-card rv-limits">
+      <div class="o-card-h"><h2>AI limit today</h2><span class:list={['o-pill', ai.used < s.aiDailyLimit ? 'good' : presetsLeft ? 'warn' : 'bad']}>{ai.used < s.aiDailyLimit ? 'AI is writing' : presetsLeft ? 'Limit reached, using ready-made drafts' : 'Drafts finished, asking for an honest opinion'}</span></div>
+      <div class="o-card-b rv-limit-grid">
+        <div>
+          <p><b>{num(ai.used)}</b> of {num(s.aiDailyLimit)} AI requests</p><div class="rv-bar"><i style={`width:${share(ai.used, s.aiDailyLimit)}`}></i></div>
+          <small class="o-faint">{num(Math.max(0, s.aiDailyLimit - ai.used))} left. Each request writes two drafts.</small>
+        </div>
+        <div>
+          <p><b>{num(ai.neurons)}</b> of {num(FREE_NEURONS)} free neurons</p><div class="rv-bar"><i style={`width:${share(ai.neurons, FREE_NEURONS)}`}></i></div>
+          <small class="o-faint">Used by reviews only. Your other Cloudflare apps share the same allowance. Resets at 5:30 AM IST.</small>
+        </div>
+        <div>
+          <p><b id="rv-left">{presetsLeft}</b> of <span id="rv-total">{presetsTotal}</span> ready-made drafts left</p><div class="rv-bar"><i style={`width:${share(presetsLeft, presetsTotal)}`}></i></div>
+          <small class="o-faint">Shown when the AI is unavailable, {ai.presets} {ai.presets === 1 ? 'time' : 'times'} today. Each one is shown once, then never again.</small>
+        </div>
+      </div>
+    </section>
+
+    <div class="o-grid o-g-1-1 rv-grid">
+      <section class="o-card">
+        <div class="o-card-h"><h2>Settings</h2></div>
+        <form class="o-card-b o-form" id="rv-form">
+          <label class="o-check"><input type="checkbox" name="enabled" checked={s.enabled} /> Review page is on</label>
+          <label>Google review link<input type="url" name="googleReviewUrl" value={s.googleReviewUrl} placeholder="https://g.page/r/…/review" maxlength="600" /><small class="o-faint">In your Google Business Profile, choose “Ask for reviews” and copy the link.</small></label>
+          <label>Business name<input name="businessName" value={s.businessName} maxlength="120" required /></label>
+          <label>About the business<textarea name="businessContext" rows="2" maxlength="400">{s.businessContext}</textarea><small class="o-faint">Background for the AI. It is not added to reviews as something the customer said.</small></label>
+          <label>Topics customers can tap, one per line<textarea name="topics" rows="7">{s.topics.join('\n')}</textarea></label>
+          <fieldset class="rv-set"><legend>Languages</legend>{Object.entries(LANGUAGES).map(([k, label]) => <label class="o-check"><input type="checkbox" name="languages" value={k} checked={s.languages.includes(k)} /> {label}</label>)}</fieldset>
+          <label>Writing style<select name="tone">{Object.entries(TONES).map(([k, label]) => <option value={k} selected={s.tone === k}>{label}</option>)}</select></label>
+          <label>Extra notes for the AI<textarea name="instructions" rows="2" maxlength="500" placeholder="e.g. Write the name as Ascelstack">{s.instructions}</textarea><small class="o-faint">Drafts always follow the customer’s own rating and words. These notes cannot change that.</small></label>
+          <label>AI requests per day<input type="number" name="aiDailyLimit" value={s.aiDailyLimit} min="0" max="20000" step="1" required /><small class="o-faint">After this many, customers get ready-made drafts until 5:30 AM. Set 0 to use only ready-made drafts.</small></label>
+          <label>Message when all drafts are finished<input name="askTitle" value={s.askTitle} maxlength="120" placeholder="Please give us your honest opinion" /><small class="o-faint">Leave blank to show this in the customer’s language. The page then opens with this message and a button to Google. <a class="o-link" href={`${REVIEW_URL}/?view=honest`} target="_blank" rel="noopener">Preview</a></small></label>
+          <div class="o-two">
+            <label>Card headline<input name="printHeadline" value={s.printHeadline} maxlength="80" required /></label>
+            <label>Card second line<input name="printSubline" value={s.printSubline} maxlength="140" /></label>
+          </div>
+          <div class="rv-end"><button class="o-btn o-btn-primary" type="submit">Save changes</button></div>
+        </form>
+      </section>
+
+      <div class="rv-col">
+        <section class="o-card">
+          <div class="o-card-h"><h2>QR code and print</h2></div>
+          <div class="o-card-b rv-print">
+            <svg id="rv-qr" xmlns="http://www.w3.org/2000/svg" viewBox={`0 0 ${qr.size} ${qr.size}`} role="img" aria-label={`QR code for ${REVIEW_URL}`} shape-rendering="crispEdges"><rect width={qr.size} height={qr.size} fill="#fff"/><path d={qr.path} fill="#0b1f4b"/></svg>
+            <div class="o-form">
+              <p class="o-muted">Opens <b>{REVIEW_URL.replace('https://', '')}</b>. The code never changes, so printed cards keep working when you edit settings.</p>
+              <div class="o-two">
+                <label>Size<select id="rv-size">{Object.entries(PRINT_SIZES).map(([k, v]) => <option value={k}>{v.label}</option>)}</select></label>
+                <label>Design<select id="rv-style">{Object.entries(PRINT_STYLES).map(([k, v]) => <option value={k}>{v}</option>)}</select></label>
+              </div>
+              <div class="rv-btns">
+                <button class="o-btn o-btn-primary" type="button" id="rv-print">Print or save PDF</button>
+                <button class="o-btn o-btn-secondary" type="button" data-dl="svg">QR as SVG</button>
+                <button class="o-btn o-btn-secondary" type="button" data-dl="png">QR as PNG</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="o-card">
+          <div class="o-card-h"><h2>Prompt for a new design</h2></div>
+          <div class="o-card-b o-form">
+            <p class="o-muted">Paste this into an image AI for a fresh background, then place the QR from above in the empty square. Image AIs draw codes that do not scan.</p>
+            <label>Look<select id="rv-look">
+              <option value="clean and modern, lots of empty space, crisp geometric shapes">Clean and modern</option>
+              <option value="warm and friendly, soft hand-painted textures, morning light">Warm and friendly</option>
+              <option value="premium and dark, deep navy, fine metallic gold lines">Premium dark</option>
+              <option value="festive Bengali, alpona line patterns, terracotta and marigold accents">Bengali festive</option>
+            </select></label>
+            <label>Prompt<textarea id="rv-prompt" rows="8" spellcheck="false"></textarea></label>
+            <div class="rv-end"><button class="o-btn o-btn-secondary" type="button" id="rv-copy">Copy prompt</button></div>
+          </div>
+        </section>
+
+        <section class="o-card">
+          <div class="o-card-h"><h2>Ready-made drafts</h2></div>
+          <div class="o-card-b">
+            <p class="o-muted">The customer’s own topics and words are filled in. Two are used each time. With 1–3 stars nothing is drafted: the customer sees your honest-opinion message, the support email and the Google link.</p>
+            <table class="o-t rv-presets"><thead><tr><th>Rating</th>{Object.values(LANGUAGES).map((l) => <th>{l}</th>)}</tr></thead>
+              <tbody>{Object.entries(MOODS).map(([mood, label]) => <tr><th scope="row">{label}</th>{Object.entries(LANGUAGES).map(([language, name]) => (
+                <td><b class:list={{ low: left(language, mood) < 4 }}>{left(language, mood)}</b><button class="o-btn o-btn-ghost o-btn-sm" type="button" data-refill={mood} data-language={language} aria-label={`Write 10 more in ${name} for ${label}`}>+10</button></td>
+              ))}</tr>)}</tbody></table>
+          </div>
+        </section>
+
+        <section class="o-card">
+          <div class="o-card-h"><h2>Test the drafts</h2></div>
+          <form class="o-card-b o-form" id="rv-test">
+            <div class="o-two">
+              <label>Stars<select name="rating"><option>5</option><option>4</option></select></label>
+              <label>Language<select name="language">{Object.entries(LANGUAGES).map(([k, label]) => <option value={k}>{label}</option>)}</select></label>
+            </div>
+            <label>Topic<select name="topic">{s.topics.map((t) => <option>{t}</option>)}</select></label>
+            <label>Customer’s words<input name="words" maxlength="400" placeholder="e.g. They fixed my site the same day" /></label>
+            <div class="rv-end"><button class="o-btn o-btn-secondary" type="submit">Write two drafts</button></div>
+            <div id="rv-out" class="rv-out" aria-live="polite" hidden></div>
+            <small class="o-faint">Uses saved settings. Works while the page is off and does not count as a customer request.</small>
+          </form>
+        </section>
+      </div>
+    </div>
+  </div>
+</AdminLayout>
+
+<style is:global>
+  .rv-kpis { margin-bottom: 14px; }
+  .rv-grid { align-items: start; }
+  .rv-col { display: grid; gap: var(--gap); min-width: 0; }
+  .rv .o-form small { font-weight: 400; }
+  .rv .o-form .o-check { display: flex; font-size: .88rem; color: var(--text); font-weight: 450; }
+  .rv-set { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 18px; }
+  .rv-set legend { padding: 0; margin-bottom: 6px; font-size: .8rem; font-weight: 560; color: var(--text-muted); }
+  .rv-limits { margin-bottom: var(--gap); }
+  .rv-limit-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 28px; }
+  .rv-limit-grid b { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+  .rv-bar { height: 6px; margin: 8px 0 6px; border-radius: 3px; background: var(--neutral-soft); overflow: hidden; }
+  .rv-bar i { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
+  .rv-presets { width: 100%; margin-top: 10px; border-collapse: collapse; }
+  .rv-presets :is(th, td) { padding-left: 0; }
+  .rv-presets td b { display: inline-block; min-width: 24px; font-variant-numeric: tabular-nums; }
+  .rv-presets td b.low { color: var(--red); }
+  .rv-end { display: flex; justify-content: flex-end; }
+  .rv-print { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 16px; align-items: start; }
+  .rv-print > svg { width: 150px; height: 150px; border: 1px solid var(--border); border-radius: var(--r); }
+  .rv-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+  .rv-out { display: grid; gap: 8px; }
+  .rv-out[hidden] { display: none; }
+  .rv-out p { padding: 10px 12px; border: 1px solid var(--border-subtle); border-radius: var(--r); background: var(--surface-sunken); font-size: .88rem; }
+  @media (max-width: 1000px) { .rv-grid { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 760px) { .rv-kpis { grid-template-columns: 1fr 1fr; } .rv-limit-grid { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 520px) { .rv-print { grid-template-columns: minmax(0, 1fr); } }
+</style>
+
+<script>
+  const toast = (m: string, t = 'success') => (window as any).showAdminToast(m, t);
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const form = $<HTMLFormElement>('rv-form');
+  const value = (name: string) => (form.elements.namedItem(name) as HTMLInputElement).value.trim();
+  const post = async (method: string, body: unknown) => {
+    const res = await fetch('/api/admin/reviews', { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Something went wrong. Please try again.');
+    return data;
+  };
+  const working = async (button: HTMLButtonElement, label: string, job: () => Promise<void>) => {
+    const old = button.textContent; button.disabled = true; button.textContent = label;
+    try { await job(); } catch (e) { toast(e instanceof Error ? e.message : 'Something went wrong.', 'error'); } finally { button.disabled = false; button.textContent = old; }
+  };
+
+  let dirty = false;
+  form.addEventListener('input', () => { dirty = true; prompt(); });
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const enabled = (form.elements.namedItem('enabled') as HTMLInputElement).checked;
+    working(form.querySelector('[type=submit]')!, 'Saving…', async () => {
+      const topics = value('topics').split('\n').map((t) => t.trim()).filter(Boolean);
+      await post('PUT', {
+        enabled, topics, googleReviewUrl: value('googleReviewUrl'), businessName: value('businessName'), businessContext: value('businessContext'),
+        languages: [...form.querySelectorAll<HTMLInputElement>('[name=languages]:checked')].map((c) => c.value),
+        tone: value('tone'), instructions: value('instructions'), aiDailyLimit: (form.elements.namedItem('aiDailyLimit') as HTMLInputElement).valueAsNumber, askTitle: value('askTitle'), printHeadline: value('printHeadline'), printSubline: value('printSubline'),
+      });
+      dirty = false;
+      $('rv-state').textContent = enabled ? 'On' : 'Off';
+      $('rv-state-d').textContent = enabled ? 'Taking reviews' : value('googleReviewUrl') ? 'Turned off' : 'Needs your Google link';
+      (test.elements.namedItem('topic') as HTMLSelectElement).replaceChildren(...topics.map((t) => new Option(t)));
+      toast('Review settings saved');
+    });
+  });
+
+  // Design prompt
+  const size = $<HTMLSelectElement>('rv-size'), look = $<HTMLSelectElement>('rv-look'), out = $<HTMLTextAreaElement>('rv-prompt');
+  const SHAPE: Record<string, string> = { a6: 'portrait A6 counter card, 105 x 148 mm', a4: 'portrait A4 poster, 210 x 297 mm', sticker: 'square sticker, 90 x 90 mm' };
+  function prompt() {
+    const sub = value('printSubline');
+    out.value = `Print design for a ${SHAPE[size.value]}, for "${value('businessName')}".\nLook: ${look.value}.\nBrand colours: navy #0B1F4B, blue #1557D8, gold #FFB21C, white.\nHeadline, spelled exactly: "${value('printHeadline')}".${sub ? `\nSmaller line under it, spelled exactly: "${sub}".` : ''}\nIn the centre leave one completely empty, flat white square, about half the width of the design. Do not draw a QR code, pattern, icon or text inside it.\nNo Google logo, no star rating claims, no other text. Flat artwork, straight-on, no mockup, no hands, no table. 300 dpi, 3 mm bleed.`;
+  }
+  size.addEventListener('change', prompt); look.addEventListener('change', prompt); prompt();
+  $('rv-copy').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(out.value); toast('Prompt copied'); } catch { out.select(); toast('Press copy on your keyboard', 'info'); }
+  });
+
+  // Print and downloads
+  $('rv-print').addEventListener('click', () => {
+    if (dirty) return toast('Save your changes first, then print.', 'info');
+    window.open(`/admin/reviews/print?size=${size.value}&style=${$<HTMLSelectElement>('rv-style').value}`, '_blank', 'noopener');
+  });
+  const save = (blob: Blob, name: string) => {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  };
+  document.querySelectorAll<HTMLButtonElement>('[data-dl]').forEach((b) => b.addEventListener('click', () => {
+    const svg = document.getElementById('rv-qr')!.cloneNode(true) as SVGElement;
+    svg.removeAttribute('id'); svg.setAttribute('width', '1600'); svg.setAttribute('height', '1600');
+    const blob = new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml' });
+    if (b.dataset.dl === 'svg') return save(blob, 'ascelstack-review-qr.svg');
+    const img = new Image(); const url = URL.createObjectURL(blob);
+    img.onload = () => {
+      const c = document.createElement('canvas'); c.width = c.height = 1600;
+      const g = c.getContext('2d')!; g.imageSmoothingEnabled = false; g.drawImage(img, 0, 0, 1600, 1600); URL.revokeObjectURL(url);
+      c.toBlob((p) => p && save(p, 'ascelstack-review-qr.png'), 'image/png');
+    };
+    img.src = url;
+  }));
+
+  // More ready-made drafts
+  document.querySelectorAll<HTMLButtonElement>('[data-refill]').forEach((b) => b.addEventListener('click', () => working(b, '…', async () => {
+    const { added } = await post('POST', { refill: { language: b.dataset.language } });
+    const count = b.previousElementSibling as HTMLElement;
+    count.textContent = String(Number(count.textContent) + added); count.classList.toggle('low', Number(count.textContent) < 4);
+    for (const id of ['rv-left', 'rv-total']) $(id).textContent = String(Number($(id).textContent) + added);
+    toast(`${added} new ready-made drafts added`);
+  })));
+
+  // Test drafts
+  const test = $<HTMLFormElement>('rv-test');
+  test.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const d = new FormData(test);
+    working(test.querySelector('[type=submit]')!, 'Writing…', async () => {
+      const { reviews } = await post('POST', { rating: Number(d.get('rating')), language: d.get('language'), topics: [d.get('topic')], words: String(d.get('words') || '') });
+      $('rv-out').replaceChildren(...reviews.map((r: string) => { const p = document.createElement('p'); p.textContent = r; return p; }));
+      $('rv-out').hidden = false;
+    });
+  });
+</script>
